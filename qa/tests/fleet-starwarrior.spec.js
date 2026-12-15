@@ -14,7 +14,7 @@ const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { boot, writeResult } = require('./harness');
+const { boot, writeResult } = require('./flight-probes');
 
 const BOSSES = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, nullstar: true };
 

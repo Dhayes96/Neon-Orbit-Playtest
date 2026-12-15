@@ -4,7 +4,7 @@
 // itself until the stack overflowed. Every frame of the flight threw, left thousands of canvas
 // save()s unrestored, and the play field stayed black for the rest of the run.
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot } = require('./flight-probes');
 
 const fxErrors = (errors) => errors.filter((e) => /\[fx\]|Maximum call stack|RangeError/.test(e));
 // how much of the play field is lit (0..1), sampled on a coarse grid of the canvas
