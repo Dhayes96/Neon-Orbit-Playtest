@@ -3,7 +3,8 @@
 //  - The top-centre combo panel is the mode indicator: its label reads the mode ("FEVER ×1.5",
 //    "SUPERNOVA ×2", "SINGULARITY ×3") above the combo count, and it keeps a subtle glow in the
 //    mode's colour.
-//  - Going UP a mode plays a ~1 s celebration on the panel (pulse, ring, energy sweep) that stays
+//  - Going UP a mode celebrates on the panel: Fever and Singularity pulse; Supernova lights
+//    the flame crown without moving the combo panel. Both effects stay
 //    inside the HUD: it never reaches the saucer, the boss, the boss name/bar or the stage chip.
 //  - It plays only when the mode goes up: not on combo increments, not when Singularity drops to
 //    Supernova, not when Fever ends. Winning Singularity back does celebrate.
@@ -59,7 +60,14 @@ for (const [name, w, h, dpr, touch] of SIZES) {
       const res = { levels: {} };
       for (const lv of [1, 2, 3]) {
         await page.evaluate((lv) => setFeverLevel(lv), lv);
-        const start = await page.evaluate(() => ({ cls: comboPanel.className, label: comboLabel.textContent }));
+        const start = await page.evaluate(() => {
+          const crown = comboPanel.querySelector('.nova-crown');
+          const plume = crown?.querySelector('.nf-plume');
+          return { cls: comboPanel.className, label: comboLabel.textContent,
+            fireVisible: !!crown && getComputedStyle(crown).display !== 'none',
+            fireAnimating: !!plume && /nfPlume/.test(getComputedStyle(plume).animationName),
+          };
+        });
         const bad = new Set(), scales = [];
         const t0 = Date.now();
         while (Date.now() - t0 < 1200) {
@@ -94,8 +102,16 @@ for (const [name, w, h, dpr, touch] of SIZES) {
         const L = res.levels[lv];
         expect(L.start.cls, `L${lv}: the panel takes the mode and celebrates`).toBe(`panel center mode-${lv} mode-up`);
         expect(L.start.label).toBe(LABELS[lv]);
-        expect(L.scales[1], `L${lv}: it pulses`).toBeGreaterThan(1.03);
-        expect(L.scales[1], `L${lv}: a small pulse`).toBeLessThan(1.12);
+        if (lv === 2) {
+          expect(L.start.fireVisible, 'Supernova lights the combo panel').toBe(true);
+          expect(L.start.fireAnimating, 'Supernova flame animates').toBe(true);
+          expect(L.scales[0], 'Supernova keeps the hit area still').toBeCloseTo(1, 2);
+          expect(L.scales[1], 'Supernova keeps the combo panel still').toBeCloseTo(1, 2);
+        } else {
+          expect(L.start.fireVisible, 'no flame outside Supernova').toBe(false);
+          expect(L.scales[1], `L${lv}: it pulses`).toBeGreaterThan(1.03);
+          expect(L.scales[1], `L${lv}: a small pulse`).toBeLessThan(1.12);
+        }
         expect(L.bad, `L${lv}: the celebration stays inside the HUD`).toEqual([]);
         expect(L.settled.up, `L${lv}: done after about a second`).toBe(false);
         expect(L.settled.cls).toBe(`panel center mode-${lv}`);
