@@ -9,7 +9,7 @@
 //   - the flight shield of 3, then the boss's own hit cost (14): it can end the run, like any boss
 //   - no rings to tap, taps judge nothing; the combo is never broken by a hit
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot } = require('./flight-probes');
 
 const UNLOCKS = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true };
 const real = (errors) => errors.filter((e) => !/Failed to load resource/.test(e));

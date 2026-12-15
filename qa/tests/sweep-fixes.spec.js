@@ -1,6 +1,6 @@
 // Fixes from the Nov 13 bug sweep that affect the live game.
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot } = require('./flight-probes');
 
 test('Hit Rate counts only your own taps: rings a power clears for you never take it past 100%', async ({ page }) => {
   test.setTimeout(60000);
