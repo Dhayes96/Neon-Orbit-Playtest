@@ -156,7 +156,7 @@ test('the celebration plays only when the mode goes up', async ({ page }) => {
   await page.waitForTimeout(100);
   const c3 = await page.evaluate(() => ({ ups: __ups, level: feverLevel, label: comboLabel.textContent }));
   await page.waitForTimeout(1300);
-  await page.evaluate(() => setFever(false));
+  await page.evaluate(() => { combo = 7; setFever(false); });
   await page.waitForTimeout(100);
   const c4 = await page.evaluate(() => ({ ups: __ups, cls: comboPanel.className, label: comboLabel.textContent }));
   writeResult('combo-mode-only-on-change', { c0, c1, c2, c3, c4 });
@@ -169,7 +169,7 @@ test('the celebration plays only when the mode goes up', async ({ page }) => {
   expect(c2.cls).toBe('panel center mode-2');
   expect(c2.label).toBe('Supernova ×2');
   expect(c3, 'winning Singularity back celebrates').toEqual({ ups: 3, level: 3, label: 'Singularity ×3' });
-  expect(c4, 'Fever ending is quiet and resets the panel').toEqual({ ups: 3, cls: 'panel center', label: 'Combo' });
+  expect(c4, 'Fever ending is quiet and shows the remaining hits').toEqual({ ups: 3, cls: 'panel center fever-pending', label: 'Fever in 18' });
 });
 
 test('presentation only: thresholds, multipliers and the milestone flow are unchanged', async ({ page }) => {
@@ -187,7 +187,7 @@ test('presentation only: thresholds, multipliers and the milestone flow are unch
     for (const c of [24, 25, 99, 100, 249, 250]) { combo = c; perfectRun = c; checkComboMilestones(); out.push([c, fever, feverLevel, comboLabel.textContent]); }
     return out;
   });
-  expect(steps).toEqual([[24, false, 0, 'Combo'], [25, true, 1, 'Fever ×1.5'], [99, true, 1, 'Fever ×1.5'], [100, true, 2, 'Supernova ×2'],
+  expect(steps).toEqual([[24, false, 0, 'Fever in 1'], [25, true, 1, 'Fever ×1.5'], [99, true, 1, 'Fever ×1.5'], [100, true, 2, 'Supernova ×2'],
     [249, true, 2, 'Supernova ×2'], [250, true, 3, 'Singularity ×3']]);
   expect(errors).toEqual([]);
 });
