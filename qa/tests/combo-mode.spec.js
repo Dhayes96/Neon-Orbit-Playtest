@@ -3,7 +3,8 @@
 //  - The top-centre combo panel is the mode indicator: its label reads the mode ("FEVER ×1.5",
 //    "SUPERNOVA ×2", "SINGULARITY ×3") above the combo count, and it keeps a subtle glow in the
 //    mode's colour.
-//  - Going UP a mode plays a ~1 s celebration on the panel (pulse, ring, energy sweep) that stays
+//  - Going UP a mode celebrates on the panel: Fever and Singularity pulse; Supernova lights
+//    the flame crown without moving the combo panel. Both effects stay
 //    inside the HUD: it never reaches the saucer, the boss, the boss name/bar or the stage chip.
 //  - It plays only when the mode goes up: not on combo increments, not when Singularity drops to
 //    Supernova, not when Fever ends. Winning Singularity back does celebrate.
@@ -59,7 +60,14 @@ for (const [name, w, h, dpr, touch] of SIZES) {
       const res = { levels: {} };
       for (const lv of [1, 2, 3]) {
         await page.evaluate((lv) => setFeverLevel(lv), lv);
-        const start = await page.evaluate(() => ({ cls: comboPanel.className, label: comboLabel.textContent }));
+        const start = await page.evaluate(() => {
+          const crown = comboPanel.querySelector('.nova-crown');
+          const plume = crown?.querySelector('.nf-plume');
+          return { cls: comboPanel.className, label: comboLabel.textContent,
+            fireVisible: !!crown && getComputedStyle(crown).display !== 'none',
+            fireAnimating: !!plume && /nfPlume/.test(getComputedStyle(plume).animationName),
+          };
+        });
         const bad = new Set(), scales = [];
         const t0 = Date.now();
         while (Date.now() - t0 < 1200) {
@@ -94,8 +102,16 @@ for (const [name, w, h, dpr, touch] of SIZES) {
         const L = res.levels[lv];
         expect(L.start.cls, `L${lv}: the panel takes the mode and celebrates`).toBe(`panel center mode-${lv} mode-up`);
         expect(L.start.label).toBe(LABELS[lv]);
-        expect(L.scales[1], `L${lv}: it pulses`).toBeGreaterThan(1.03);
-        expect(L.scales[1], `L${lv}: a small pulse`).toBeLessThan(1.12);
+        if (lv === 2) {
+          expect(L.start.fireVisible, 'Supernova lights the combo panel').toBe(true);
+          expect(L.start.fireAnimating, 'Supernova flame animates').toBe(true);
+          expect(L.scales[0], 'Supernova keeps the hit area still').toBeCloseTo(1, 2);
+          expect(L.scales[1], 'Supernova keeps the combo panel still').toBeCloseTo(1, 2);
+        } else {
+          expect(L.start.fireVisible, 'no flame outside Supernova').toBe(false);
+          expect(L.scales[1], `L${lv}: it pulses`).toBeGreaterThan(1.03);
+          expect(L.scales[1], `L${lv}: a small pulse`).toBeLessThan(1.12);
+        }
         expect(L.bad, `L${lv}: the celebration stays inside the HUD`).toEqual([]);
         expect(L.settled.up, `L${lv}: done after about a second`).toBe(false);
         expect(L.settled.cls).toBe(`panel center mode-${lv}`);
@@ -140,7 +156,7 @@ test('the celebration plays only when the mode goes up', async ({ page }) => {
   await page.waitForTimeout(100);
   const c3 = await page.evaluate(() => ({ ups: __ups, level: feverLevel, label: comboLabel.textContent }));
   await page.waitForTimeout(1300);
-  await page.evaluate(() => setFever(false));
+  await page.evaluate(() => { combo = 7; setFever(false); });
   await page.waitForTimeout(100);
   const c4 = await page.evaluate(() => ({ ups: __ups, cls: comboPanel.className, label: comboLabel.textContent }));
   writeResult('combo-mode-only-on-change', { c0, c1, c2, c3, c4 });
@@ -153,7 +169,7 @@ test('the celebration plays only when the mode goes up', async ({ page }) => {
   expect(c2.cls).toBe('panel center mode-2');
   expect(c2.label).toBe('Supernova ×2');
   expect(c3, 'winning Singularity back celebrates').toEqual({ ups: 3, level: 3, label: 'Singularity ×3' });
-  expect(c4, 'Fever ending is quiet and resets the panel').toEqual({ ups: 3, cls: 'panel center', label: 'Combo' });
+  expect(c4, 'Fever ending is quiet and shows the remaining hits').toEqual({ ups: 3, cls: 'panel center fever-pending', label: 'Fever in 18' });
 });
 
 test('presentation only: thresholds, multipliers and the milestone flow are unchanged', async ({ page }) => {
@@ -171,7 +187,7 @@ test('presentation only: thresholds, multipliers and the milestone flow are unch
     for (const c of [24, 25, 99, 100, 249, 250]) { combo = c; perfectRun = c; checkComboMilestones(); out.push([c, fever, feverLevel, comboLabel.textContent]); }
     return out;
   });
-  expect(steps).toEqual([[24, false, 0, 'Combo'], [25, true, 1, 'Fever ×1.5'], [99, true, 1, 'Fever ×1.5'], [100, true, 2, 'Supernova ×2'],
+  expect(steps).toEqual([[24, false, 0, 'Fever in 1'], [25, true, 1, 'Fever ×1.5'], [99, true, 1, 'Fever ×1.5'], [100, true, 2, 'Supernova ×2'],
     [249, true, 2, 'Supernova ×2'], [250, true, 3, 'Singularity ×3']]);
   expect(errors).toEqual([]);
 });

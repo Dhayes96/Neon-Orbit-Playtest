@@ -3,6 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.GAME_DIR || '..');
 const PORT = Number(process.env.PORT || 4173);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css',
+  '.mjs': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.jpg': 'image/jpeg' };
 http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);

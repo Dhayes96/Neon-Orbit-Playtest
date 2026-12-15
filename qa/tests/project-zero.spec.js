@@ -379,7 +379,7 @@ test('Zero Form rebirth (Nov 13): passive alongside any Boss Core; the orb opens
   expect(errors).toEqual([]);
 });
 
-test('the saucer has no Second Life; dev preview changes nothing saved', async ({ page }) => {
+test('the saucer has no Second Life; the former preview cannot unlock or equip Zero Form', async ({ page }) => {
   const { errors } = await bootZ(page, { level: 100, bestStage: 100, craft: 'saucer' });
   await page.evaluate(() => startGame(false));
   await page.waitForFunction(() => state === 'playing');
@@ -388,14 +388,15 @@ test('the saucer has no Second Life; dev preview changes nothing saved', async (
   expect(await page.evaluate(() => state)).toBe('gameover');
   await page.evaluate(() => returnToMenu());
   await page.waitForTimeout(300);
-  // preview: both lights forced green, nothing written
+  // Obsolete preview flags cannot force the two locks or grant the form.
   await page.evaluate(() => { save.zero.opened = false; save.level = 5; save.bestStage = 5; persist(); ZeroFiles.openCase({ preview: true }); });
   await page.waitForTimeout(200);
   await page.evaluate(() => ZeroFiles.skip());
   await page.waitForTimeout(200);
-  await page.click('#zfEquip');
+  await expect(page.locator('#zfEquip')).toBeHidden();
+  await page.evaluate(() => document.getElementById('zfEquip').click());
   const r = await page.evaluate(() => ({ granted: ZeroFiles.granted, opened: save.zero.opened, craft: save.craft, session: craftIsZero(), saved: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).craft }));
-  expect(r).toEqual({ granted: true, opened: false, craft: 'saucer', session: true, saved: 'saucer' });
+  expect(r).toEqual({ granted: false, opened: false, craft: 'saucer', session: false, saved: 'saucer' });
   expect(errors.filter((e) => !/project-zero/.test(e))).toEqual([]);
 });
 

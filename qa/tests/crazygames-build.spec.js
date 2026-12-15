@@ -2,7 +2,7 @@
 // Acceptance (Jarvis's brief): 0 external network requests on load and through a full run;
 // no googletagmanager / gtag( / playrhythmvoid.com / mailto: anywhere in the file; Shift+B and
 // ?mapper=1 do nothing; Rename hidden; the live index.html is unchanged by the build; the ZIP
-// holds index.html at the root and nothing else. Decision 4A: the CrazyGames build shows v1.0 on both
+// holds index.html at the root and ships only production assets. Decision 4A: the CrazyGames build shows v1.0 on both
 // version labels, while the live index.html keeps its own VERSION.
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('child_process');
@@ -54,9 +54,16 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
   const zip = zipEntries(path.join(OUT, 'rhythm-void-crazygames.zip'));
   writeResult('cg-build-static', { build: build.log, bannedFound: banned, zipEntries: zip, liveUnchanged: build.liveBefore === build.liveAfter });
   expect(banned, 'banned strings in the CrazyGames file').toEqual([]);
-  // index.html at the root, plus exactly the Project Zero media files when they exist (Nov 12)
-  const pz = fs.existsSync(path.join(GAME, 'assets', 'project-zero')) ? fs.readdirSync(path.join(GAME, 'assets', 'project-zero')).filter((f) => /\.(mp4|m4a|jpg)$/.test(f)).sort().map((f) => 'assets/project-zero/' + f) : [];
-  expect(zip, 'ZIP holds index.html (and the Project Zero media) only').toEqual(['index.html', ...pz]);
+  const essential = ['index.html','assets/project-zero/footage.mp4','assets/project-zero/poster.jpg','assets/project-zero/score.mp4',
+    'assets/void-metal-flight.mp3','assets/rift-v2.webp','hyperdrive/index.html','hyperdrive/vendor/three.module.min.js',
+    'rift/index.html','rift/game.js','rift/graveyard3d.mjs'];
+  expect(zip[0]).toBe('index.html');
+  expect(zip).toEqual(expect.arrayContaining(essential));
+  for(const file of zip.slice(1)){
+    expect(file).toMatch(/^(?:assets\/|hyperdrive\/|rift\/)/);
+    expect(file).not.toMatch(/(?:^|\/)(?:boss-concepts|preview|qa-phone|qa-pad|qa-audio)(?:[./-]|$)/i);
+    expect(fs.readFileSync(path.join(OUT,file))).toEqual(fs.readFileSync(path.join(GAME,file)));
+  }
   expect(build.liveAfter, 'live index.html unchanged by the build').toBe(build.liveBefore);
   expect(html).toContain('id="renameBtn" hidden');
   expect(html).not.toContain('id="feedbackLink"');
@@ -90,7 +97,7 @@ test('CrazyGames build: 0 external requests through load + a full run; share tex
   // Shift+B must not open the Beat Mapper
   await page.keyboard.press('Shift+KeyB');
   await page.waitForTimeout(300);
-  const mapperAfterShiftB = await page.evaluate(() => ({ open: Mapper.open, shown: getComputedStyle(document.getElementById('mapperOverlay')).display !== 'none' }));
+  const mapperAfterShiftB = await page.evaluate(() => ({ open: typeof Mapper !== 'undefined' && Mapper.open, shown: !!document.getElementById('mapperOverlay') && getComputedStyle(document.getElementById('mapperOverlay')).display !== 'none' }));
   // Decision 4A: what the player actually sees on the menu and in Settings.
   const labels = await page.evaluate(() => ({
     VERSION,
@@ -113,7 +120,7 @@ test('CrazyGames build: 0 external requests through load + a full run; share tex
 test('CrazyGames build: ?mapper=1 does nothing', async ({ page }) => {
   const { external, errors } = await bootCG(page, '?mapper=1');
   await page.waitForTimeout(2500);
-  const m = await page.evaluate(() => ({ open: Mapper.open, shown: getComputedStyle(document.getElementById('mapperOverlay')).display !== 'none' }));
+  const m = await page.evaluate(() => ({ open: typeof Mapper !== 'undefined' && Mapper.open, shown: !!document.getElementById('mapperOverlay') && getComputedStyle(document.getElementById('mapperOverlay')).display !== 'none' }));
   writeResult('cg-build-mapper-flag', { m, external, errors });
   expect(errors).toEqual([]);
   expect(external).toEqual([]);

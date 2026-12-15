@@ -227,12 +227,16 @@ test('Pause: one touchend + its synthetic click arm Main Menu once (no instant q
 });
 
 test('Pause: Main Menu mid boss fight, with Supernova and a power running, clears all of it', async ({ page }) => {
-  const errors = await boot(page, { save: SAVE });
+  // Rift Break's Eclipse core is no longer a boss combat power. Exercise an
+  // actual channel when checking that leaving the fight clears it.
+  const errors = await boot(page, { save: { ...SAVE, equippedAbility: 'triLaser' } });
   await page.evaluate(() => startGame(false));
   await page.waitForFunction(() => state === 'playing');
   await page.evaluate(() => { hitsTotal = stageHitsNeeded(10, diff); stageUp(10); });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
   await page.evaluate(() => { setFeverLevel(2); abReady = true; activateAbility(); });
+  await expect(page.locator('.panel.center .nova-crown')).toBeVisible();
+  expect(await page.evaluate(() => abActive), 'a combat ability is running before leaving').toBe(true);
   await page.waitForTimeout(400);
   await page.evaluate(() => pauseGame('button'));
   await page.click('#pauseMenuBtn');
@@ -240,7 +244,7 @@ test('Pause: Main Menu mid boss fight, with Supernova and a power running, clear
   await page.click('#pauseMenuBtn');
   await page.waitForFunction(() => state === 'menu', null, { timeout: 3000 });
   const s = await page.evaluate(() => ({ boss: bossActive, bossHud: bossHud.classList.contains('show'), fever, feverLevel,
-    ab: abActive, nova: !!skyNova, hyper: Hyper.active, mode: comboPanel.className, label: comboLabel.textContent }));
+    ab: abActive, nova: getComputedStyle(comboPanel.querySelector('.nova-crown')).display !== 'none', hyper: Hyper.active, mode: comboPanel.className, label: comboLabel.textContent }));
   expect(s).toEqual({ boss: false, bossHud: false, fever: false, feverLevel: 0, ab: false, nova: false, hyper: false, mode: 'panel center', label: 'Combo' });
   expect(errors).toEqual([]);
 });

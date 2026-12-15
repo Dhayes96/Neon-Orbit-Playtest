@@ -5,7 +5,7 @@
 //
 // Reads ./index.html (the live web game) and writes:
 //   dist/crazygames/index.html                 the CrazyGames build
-//   dist/crazygames/rhythm-void-crazygames.zip ZIP with index.html at the root and nothing else
+//   dist/crazygames/rhythm-void-crazygames.zip ZIP with index.html at the root and local gameplay assets
 //
 // The live index.html is never modified. Every edit below is an exact text replacement that
 // must match exactly the expected number of times; if the source has drifted, the build stops
@@ -23,7 +23,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,13 +64,15 @@ editRe('strip web-domain comment (SHARE_URL note)', /  \/\/ NOTE: this must matc
 // 3. Results-screen feedback mailto.
 editRe('remove results feedback mailto link', /\n\s*<a class="feedback-link" id="feedbackLink" href="mailto:[^"]*">[^<]*<\/a>/, '');
 
-// 4. Beat Mapper dev tool: unreachable.
-edit('Shift+B mapper toggle inert', "if (e.code === 'KeyB' && e.shiftKey && !e.repeat) {", "if (false && e.code === 'KeyB' && e.shiftKey && !e.repeat) {   // CrazyGames build: Beat Mapper disabled");
-edit('?mapper=1 inert', 'if (/[?&]mapper=1/.test(location.search)) {', 'if (false) {   // CrazyGames build: ?mapper=1 disabled');
-
-// 4b. Private dev mode: the whole block is deleted, not just hidden. The game keeps only
-//     `DevMode && ...` checks, which do nothing while DevMode stays null.
-editRe('remove dev mode block', /\n  \/\* DEV:BEGIN \*\/[\s\S]*?\/\* DEV:END \*\/\n/, '\n');
+// Older web builds shipped development UI. The public release no longer
+// includes those hooks. Keep exact rewrites for building an older checkout,
+// while rejecting any new partial/lurking dev route.
+if (s.includes("if (e.code === 'KeyB' && e.shiftKey && !e.repeat) {"))
+  edit('Shift+B mapper toggle inert', "if (e.code === 'KeyB' && e.shiftKey && !e.repeat) {", "if (false) {");
+if (s.includes("if (/[?&]mapper=1/.test(location.search)) {"))
+  edit('?mapper=1 inert', 'if (/[?&]mapper=1/.test(location.search)) {', 'if (false) {');
+if (s.includes('/* DEV:BEGIN */'))
+  editRe('remove dev mode block', /\n  \/\* DEV:BEGIN \*\/[\s\S]*?\/\* DEV:END \*\/\n/, '\n');
 
 // 5. Rename (free-text names) hidden.
 edit('hide Rename button', '<button class="btn tiny" id="renameBtn">Rename</button>', '<button class="btn tiny" id="renameBtn" hidden style="display:none">Rename</button>');
@@ -88,25 +90,38 @@ editRe('version label v1.0 (decision 4A)', /const VERSION = 'v[0-9][0-9A-Za-z.\-
   `const VERSION = '${CG_VERSION}';   // CrazyGames build: decision 4A (live site keeps its own VERSION)`);
 
 // Final guard: none of these may remain anywhere in the CrazyGames file.
-const BANNED = ['googletagmanager', 'gtag(', 'playrhythmvoid.com', 'mailto:', 'DEV:BEGIN', 'DevMode = (', 'devScreen', 'KEY_HASH', '4260230919282620'];
+const BANNED = ['googletagmanager', 'gtag(', 'playrhythmvoid.com', 'mailto:', 'DEV:BEGIN', 'DevMode = (', 'devScreen', 'KEY_HASH', '4260230919282620', 'polishLab', 'Visual Lab', 'boss-concepts', 'owner-only'];
 const left = BANNED.filter((b) => s.includes(b));
 if (left.length) throw new Error('[build-crazygames] banned strings still present: ' + left.join(', '));
 if (s === src) throw new Error('[build-crazygames] no changes applied');
 if (!s.includes(`const VERSION = '${CG_VERSION}';`)) throw new Error('[build-crazygames] version label not set to ' + CG_VERSION);
 
-// Write the build + ZIP: index.html at the root, plus the Project Zero media (the only other files
-// the game loads; same-origin, requested only once that secret is opened). Nothing else.
+// Only shipped runtime roots and named art/audio files; never include test
+// or design folders in an arcade portal package.
 mkdirSync(OUT_DIR, { recursive: true });
 const html = Buffer.from(s, 'utf8');
 writeFileSync(join(OUT_DIR, 'index.html'), html);
 const entries = [['index.html', html]];
-const PZ = join(ROOT, 'assets', 'project-zero');
-if (existsSync(PZ)) {
-  mkdirSync(join(OUT_DIR, 'assets', 'project-zero'), { recursive: true });
-  for (const f of readdirSync(PZ).filter((f) => /\.(mp4|m4a|jpg)$/.test(f)).sort()) {
-    copyFileSync(join(PZ, f), join(OUT_DIR, 'assets', 'project-zero', f));
-    entries.push(['assets/project-zero/' + f, readFileSync(join(PZ, f))]);
+function addFile(full){
+  const name = relative(ROOT, full).split(sep).join('/');
+  const to = join(OUT_DIR, name);
+  mkdirSync(dirname(to), { recursive: true });
+  copyFileSync(full, to);
+  entries.push([name, readFileSync(full)]);
+}
+function addRuntime(dir) {
+  if (!existsSync(dir)) return;
+  for (const row of readdirSync(dir, {withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
+    if (row.name.startsWith('.') || /(?:^|[-_.])(?:qa|test|preview|sandbox)(?:[-_.]|$)/i.test(row.name)) continue;
+    const full=join(dir,row.name);
+    if(row.isDirectory()) addRuntime(full);
+    else if(row.isFile() && (/\.(?:html|css|m?js|png|jpg|webp|svg|mp[34]|m4a|ogg|txt)$/i.test(row.name)||/^LICENSE(?:[-.].*)?$/i.test(row.name))) addFile(full);
   }
+}
+for (const dir of ['assets/project-zero', 'hyperdrive', 'rift']) addRuntime(join(ROOT,dir));
+for (const file of ['assets/void-metal-flight.mp3','assets/rift-v2.webp']) {
+  const full=join(ROOT,file);
+  if(existsSync(full))addFile(full);
 }
 writeFileSync(join(OUT_DIR, 'rhythm-void-crazygames.zip'), zipMany(entries));
 
@@ -135,7 +150,7 @@ function zipMany(files) {
   let offset = 0;
   for (const [name, data] of files) {
     const nameBuf = Buffer.from(name, 'utf8');
-    const stored = /\.(mp4|m4a|jpg)$/.test(name);                 // media is already compressed: store it
+    const stored = /\.(mp4|mp3|m4a|jpg|png|webp|ogg)$/.test(name);                 // media is already compressed: store it
     const comp = stored ? data : deflateRawSync(data, { level: 9 });
     const method = stored ? 0 : 8, crc = crc32(data);
     const local = Buffer.alloc(30);
