@@ -60,6 +60,8 @@ test('every local file the page and its modules name is shipped', () => {
     for (const m of s.matchAll(/['"](\.\/[\w./-]+\.(?:webp|png|mp3|mp4))['"]/g)) need(dir, m[1]);
   }
   for (const id of ['hexatron', 'triarch', 'vantaPrism', 'eclipseSovereign']) for (const k of ['', 'gate-', 'arena-', ...(id === 'hexatron' ? [] : ['terrain-'])]) need('assets/space', k + id + '.webp');
+  // names put together in code
+  for (const n of ['relief', 'highlands', 'bands']) need('hyperdrive', `luna-${n}.webp`);
   assert.deepStrictEqual(missing, []);
 });
 
