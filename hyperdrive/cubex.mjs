@@ -54,7 +54,7 @@ function create(){
   if(width===w&&height===h&&lite===low&&grain===fine)return;
   width=w;height=h;lite=low;grain=fine;
   cam.aspect=w/h;cam.fov=w/h>1.07?53:61;cam.updateProjectionMatrix();
-  const dpr=Math.min(devicePixelRatio||1,low?1:1.55,Math.sqrt((slow?285000:low?510000:1060000)*fine/(w*h)));
+  const dpr=Math.min(devicePixelRatio||1,low?1:1.55,Math.sqrt((slow?170000:low?510000:1060000)*fine/(w*h)));
   renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
   layer.style.width=w+'px';layer.style.height=h+'px';
  }
