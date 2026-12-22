@@ -46,10 +46,10 @@ test('the Sovereign transforms at its last phase: the row ends, the craft breaks
   const s = await page.evaluate(async (r0) => {
     const m0 = runStats.misses, c0 = combo; handleTap(null, true); handleTap(null, true);
     await new Promise((r) => setTimeout(r, 2500));
-    return { r: bossR() / r0, by: bossY(), vy: Flight._s().G.vy, notes: notes.length, misses: runStats.misses - m0, combo: combo - c0, st: state, ability: canActivateAbility() };
+    return { r: bossR() / r0, by: bossY(), vy: Flight._s().G.vy, lean: Math.abs(Flight._s().cy) * 10 + 4, notes: notes.length, misses: runStats.misses - m0, combo: combo - c0, st: state, ability: canActivateAbility() };
   }, r.r0);
   expect(s.r, 'the boss is far ahead (smaller than on the row)').toBeLessThan(0.9);
-  expect(Math.abs(s.by - s.vy), 'where everything comes from').toBeLessThan(30);
+  expect(Math.abs(s.by - s.vy), 'where everything comes from (it leans 10 px a unit against the way you fly)').toBeLessThan(s.lean);
   expect(s).toMatchObject({ notes: 0, misses: 0, combo: 0, st: 'bossBattle', ability: false });
   expect(real(errors)).toEqual([]);
 });
@@ -75,7 +75,8 @@ test('the arena: the guns take its anchors on the beat (0.25% a bolt, open 6 bea
   expect((r.kinds.ray || 0) + (r.kinds.sheet || 0), 'its gaze, its sweep').toBeGreaterThanOrEqual(2);
   expect(r).toMatchObject({ crashes: 0, shield: 3, breaks: 0, arena: true });
   expect(r.min).toBeGreaterThan(0.25);
-  // the normal victory: on to stage 51, the flight gone, the boss unlocked as beaten
+  // the normal victory: the Stage 50 choice, then on to stage 51, the flight gone, the boss unlocked as beaten
+  await page.click('#rvWinContinue', { timeout: 30000 });
   await page.waitForFunction(() => state === 'playing' && !bossActive && !Flight.on, null, { timeout: 30000 });
   const e = await page.evaluate(() => ({ stage, st: state, on: Flight.on, combo, breaks: window.__breaks, flightN: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).flightN || 0 }));
   expect(e).toMatchObject({ stage: 51, st: 'playing', on: false, breaks: 0, flightN: 0 });       // (the finale does not use up a Hyperdrive place)
