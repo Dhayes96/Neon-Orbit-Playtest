@@ -3,11 +3,11 @@
 // existing route shader keeps the exact colours it has on the plain path.
 import * as T from '../hyperdrive/vendor/three.module.min.js';
 const vs='varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}';
-export function createLens(renderer){
+export function createLens(renderer,{samples=4}={}){
  const quad=new T.Mesh(new T.PlaneGeometry(2,2)),stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1);
  quad.frustumCulled=false;stage.add(quad);
  const make=(o={})=>{const t=new T.WebGLRenderTarget(4,4,{depthBuffer:false,generateMipmaps:false,...o});return t};
- const shot=make({depthBuffer:true,samples:4});
+ const shot=make({depthBuffer:true,samples});
  // Documented three.js seam: this flag asks materials to tone-map and encode
  // for the target instead of leaving linear radiance in it.
  shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;

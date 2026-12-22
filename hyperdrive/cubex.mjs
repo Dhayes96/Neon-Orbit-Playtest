@@ -42,7 +42,7 @@ function create(){
  const {ship,animate}=createSaucer();scene.add(ship);
  const wake=slipstream(scene,rhythmBank);let response=0;
  let orbitOffset=0,inspected=0;
- let width,height,lite,reduced=false,live=false,actor=null,flight=null,last=null,exit=null;
+ let width,height,lite,grain,reduced=false,live=false,actor=null,flight=null,last=null,exit=null;
  const dir=new T.Vector3(),ndc=new T.Vector3(),focus=new T.Vector3();
  const vantage=new T.PerspectiveCamera();
  const slow=/SwiftShader|llvmpipe/i.test((()=>{
@@ -50,10 +50,11 @@ function create(){
   return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
  })());
  function resize(w,h,low){
-  if(width===w&&height===h&&lite===low)return;
-  width=w;height=h;lite=low;
+  const fine=titans?.grain??1;
+  if(width===w&&height===h&&lite===low&&grain===fine)return;
+  width=w;height=h;lite=low;grain=fine;
   cam.aspect=w/h;cam.fov=w/h>1.07?53:61;cam.updateProjectionMatrix();
-  const dpr=Math.min(devicePixelRatio||1,low?1:1.55,Math.sqrt((slow?285000:low?510000:1060000)/(w*h)));
+  const dpr=Math.min(devicePixelRatio||1,low?1:1.55,Math.sqrt((slow?285000:low?510000:1060000)*fine/(w*h)));
   renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
   layer.style.width=w+'px';layer.style.height=h+'px';
  }
@@ -202,7 +203,7 @@ function create(){
   // cosmetic orbital movement when the pilot returns to the song.
   if(inspected){orbitOffset+=inspected;inspected=0}
   if(slow&&last&&v.kind===last.kind&&['boss','drift'].includes(v.kind)&&
-    v.t>last.t&&v.t-last.t<.075&&width===v.w&&height===v.h&&Math.abs(v.x-last.x)+Math.abs(v.y-last.y)<1)return;
+    v.t>last.t&&v.t-last.t<.125&&width===v.w&&height===v.h&&Math.abs(v.x-last.x)+Math.abs(v.y-last.y)<1)return;
   resize(v.w,v.h,v.low);
   reduced=v.reduced;
   if(actor)actor.visible=false;
@@ -354,7 +355,7 @@ function create(){
   wake.hide();
   select('home');titans.reset();if(channel)channel.visible=false;orbitOffset=inspected=0;sector=0;last=exit=null;dropBoss();hide();
  }
- titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig});
+ titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});
  // A boss outside the campaign route: the same lens, craft and light rig.
  function duel(v){
   if(live)return false;

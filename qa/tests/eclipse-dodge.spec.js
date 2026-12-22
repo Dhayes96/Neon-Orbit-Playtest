@@ -37,7 +37,7 @@ async function toBoss(page, { stage = 50, seen = true, bot = 'tap', keepEnergy =
         dodgeStep(ns - dodge.st);
       }
     }, 8);
-    hitsTotal = stageHitsNeeded(stage, diff); stageUp(stage);
+    qaGate(stage);
   }, { stage, bot, keepEnergy });
   await page.waitForFunction(() => state === 'bossIntro', null, { timeout: 15000 });
   return errors;

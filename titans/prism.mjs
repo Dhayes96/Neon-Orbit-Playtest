@@ -182,7 +182,7 @@ export async function create({renderer,low}){
  deep.add(field.mesh(frost));
  await rest();
  // mirror: the same meshes, upside down under a thin dark sheet
- const under=new T.Group();if(!low)deep.children.forEach(m=>under.add(new T.Mesh(m.geometry,m.material)));under.scale.y=-1;under.position.y=-.02;world.add(under);
+ const under=new T.Group();if(!low)deep.children.forEach(m=>under.add(new T.Mesh(m.geometry,m.material)));under.userData.mirror=true;under.scale.y=-1;under.position.y=-.02;world.add(under);
  const cracks=once('icefloor',()=>{const n=512,a=crackField(n,3,8,.12),b=crackField(n,9,12,.06),c=noiseField(n,5,6,3);return dataMap(n,(x,y,i)=>{const w=Math.max(0,1-a[i]/(.012+.022*c[i])),v=Math.max(0,1-b[i]/.035)*ease(.5,.66,c[i])*.55,g=Math.max(0,1-a[i]/.28)**2*.22;return [Math.min(1,Math.max(w,v)+g),c[i],Math.max(w,v)]})});
  const floorMat=new T.ShaderMaterial({transparent:true,depthWrite:true,uniforms:{map:{value:cracks},time:{value:0},charge:{value:0},solid:{value:low?1:0},veil:{value:1},fogC:{value:new T.Color()}},
   vertexShader:'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',

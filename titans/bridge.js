@@ -26,8 +26,14 @@ function createTitanStage(){
   const solo=()=>on()&&!FirstJump.spatial;
 
   // Which giant is coming next. Built in slices, long before its entrance.
+  let wall=0;
   function warm(){
     const d=director();if(!d)return;
+    // Wall time is read only to judge the load, never to place anything.
+    const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle';
+    d.insist(save.settings.spaceQuality==='ultra');
+    if(run&&!document.hidden)d.pace(wall?now-wall:0,on());
+    wall=run?now:0;
     let next=name();
     if(!next){
       if(doomMode&&doomCfg)next=doomCfg.boss().id;

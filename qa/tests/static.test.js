@@ -78,3 +78,26 @@ test('every 3D boss module exports a builder and the stage knows all nine', () =
     assert.ok(/export async function create\(/.test(text[`titans/${file}.mjs`]), file);
   }
 });
+
+// ---- The 3D bosses must never cost the player the beat. The stage watches the frame rate of the fight against
+// the frame rate of the song before it, and lowers only the picture.
+const { pathToFileURL } = require('url');
+const director = async (o = {}) => { const m = await import(pathToFileURL(path.join(ROOT, 'titans/stage.mjs')).href);
+  return m.createDirector({ renderer: {}, cam: {}, resize() {}, saucer() {}, rig: {}, ...o }); };
+const feed = (d, ms, giant, sec) => { for (let i = 0; i < sec * 1000 / ms; i++) d.pace(ms, giant); };
+
+test('picture grades: a healthy phone keeps the full lens, on 60 Hz, 120 Hz and in a 30 fps battery saver', async () => {
+  for (const ms of [8.3, 16.7, 33.3]) { const d = await director(); feed(d, ms, false, 20); feed(d, ms, true, 90); assert.strictEqual(d.grade, 3, ms + ' ms'); }
+});
+test('picture grades: a fight slower than its song steps down one grade at a time and settles where it is smooth', async () => {
+  const d = await director(); feed(d, 16.7, false, 20);
+  feed(d, 40, true, 2); assert.strictEqual(d.grade, 2);
+  feed(d, 40, true, 3.2); assert.strictEqual(d.grade, 1);
+  feed(d, 17, true, 60); assert.strictEqual(d.grade, 1, 'smooth again: it stays');
+  feed(d, 60, true, 4); assert.strictEqual(d.grade, 0, 'still too slow: the flat portrait');
+});
+test('picture grades: one hitch or a tab switch changes nothing; Ultra holds the lens; software rendering starts flat', async () => {
+  const d = await director(); feed(d, 16.7, false, 20); feed(d, 16.7, true, 5); for (const ms of [180, 900, 5000, 120]) d.pace(ms, true); feed(d, 16.7, true, 5); assert.strictEqual(d.grade, 3);
+  const u = await director(); u.insist(true); feed(u, 16.7, false, 20); feed(u, 60, true, 60); assert.strictEqual(u.grade, 2);
+  const s = await director({ slow: true }); assert.strictEqual(s.grade, 0); assert.strictEqual(s.prepare('triarch'), null); s.insist(true); assert.strictEqual(s.grade, 1);
+});

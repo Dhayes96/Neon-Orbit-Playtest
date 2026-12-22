@@ -13,14 +13,42 @@ const cast={
 const clamp=x=>x<0?0:x>1?1:x,mix=(a,b,u)=>a+(b-a)*u,ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
 const LAMPS=['key','fill','kick'];
 
-export function createDirector({renderer,cam,resize,saucer,rig}){
+export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
+ // ------------------------------------------------------------------- pace
+ // The rhythm comes first. The picture has four grades: 3 the full lens, 2 a
+ // lighter lens, 1 the plain path, 0 the flat portrait. It starts at the top on
+ // any real GPU and steps down by itself if a fight runs slower than the song
+ // did before it. Software rendering starts flat unless Ultra asks otherwise.
+ let grade=slow?0:3,least=0,pinned=false,usual=16.7,pulse=0,strain=0,keen;
+ function regrade(n){
+  n=Math.max(0,Math.min(3,n));if(n===grade)return;
+  const was=grade;grade=n;pulse=strain=0;
+  if(lens&&(n<2||n!==was)){lens.dispose();lens=null}
+  if(n<2)for(const s of slots.values())if(s.titan)thrift(s.titan);
+ }
+ // ms between drawn frames, and whether a giant was on screen for them
+ function pace(ms,giant){
+  if(pinned||!(ms>0)||ms>400)return;
+  if(!giant){pulse=strain=0;usual+=(Math.min(ms,60)-usual)*.02;return}
+  pulse=pulse?pulse+(ms-pulse)*.08:ms;
+  const limit=Math.max(23,usual*1.35)*(grade===1?1.3:1);
+  strain=pulse>limit?strain+ms:Math.max(0,strain-ms*2);
+  if(strain>(grade===3?1400:2400)&&grade>least)regrade(grade-1);
+ }
+ function insist(ultra){
+  if(pinned||keen===ultra)return;keen=ultra;
+  if(slow)regrade(ultra?1:0);else least=ultra?2:0;
+ }
+ // Reflections are a second copy of the hall. They are the first thing to go.
+ function thrift(t){t.world.traverse(o=>{if(o.userData.mirror)o.visible=false;const u=o.material?.uniforms?.solid;if(u)u.value=1})}
  const slots=new Map(),up=new T.Vector3(0,1,0),v=new T.Vector3(),m=new T.Matrix4(),c=new T.Color();
  let lens=null,tilt=null,tiltAt=0,mounted=null,solo=null;
  const quiet=e=>console.warn('This boss will use its flat portrait.',e);
  // One giant is built at a time, in slices, well before it is needed.
  let queue=Promise.resolve();
  function prepare(id,low=false){
-  if(!cast[id])return null;
+  if(!cast[id]||!grade)return null;
+  low=low||grade<2;
   let s=slots.get(id);if(s)return s.promise;
   s={id,titan:null,failed:false,used:0};slots.set(id,s);
   s.promise=queue=queue.catch(()=>{}).then(async()=>{
@@ -46,7 +74,7 @@ export function createDirector({renderer,cam,resize,saucer,rig}){
   seen.forEach(o=>o.dispose?.());t.dispose?.();
  }
  function retire(id){const s=slots.get(id);if(!s)return;slots.delete(id);if(s.titan){if(mounted?.titan===s.titan)mounted=null;release(s.titan)}}
- const ready=id=>slots.get(id)?.titan||null;
+ const ready=id=>grade&&slots.get(id)?.titan||null;
 
  // ---------------------------------------------------------------- placement
  // Standing giants touch the ground; floating ones are kept clear of it.
@@ -120,6 +148,8 @@ export function createDirector({renderer,cam,resize,saucer,rig}){
    solo.titan?.boss.removeFromParent();solo.titan?.world.removeFromParent();
    solo.titan=t;solo.scene.add(t.boss,t.world);t.world.position.set(0,0,0);skies(t,1);tilt=null;
   }
+  if(slow&&solo.at&&solo.at.id===o.id&&o.t>solo.at.t&&o.t-solo.at.t<.1&&solo.at.w===o.w&&solo.at.h===o.h&&Math.abs(o.x-solo.at.x)+Math.abs(o.y-solo.at.y)<1)return true;
+  solo.at={id:o.id,t:o.t,w:o.w,h:o.h,x:o.x,y:o.y};
   resize(o.w,o.h,o.low);
   // borrow the one light rig so both stages share every compiled program
   for(const l of[rig.hemi,...rig.lamps])solo.scene.add(l);
@@ -144,13 +174,13 @@ export function createDirector({renderer,cam,resize,saucer,rig}){
 
  // ------------------------------------------------------------------ camera
  function shoot(scene,o,t,k){
-  if(o.low||k<=.002||api.lens===false){renderer.setRenderTarget(null);renderer.render(scene,cam);return}
-  lens||=createLens(renderer);
+  if(o.low||grade<2||k<=.002||api.lens===false){renderer.setRenderTarget(null);renderer.render(scene,cam);return}
+  lens||=createLens(renderer,{samples:grade===3?4:2});
   const s=o.titan;
   lens.render(scene,cam,{bloom:(t.bloom??1)*k,vignette:(t.vignette??.26)*k,knee:t.knee,shock:s&&!o.reduced?s.shock||0:0,focus:s?[s.x,s.y]:[.5,.34]});
  }
- function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null}tilt=null}
+ function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}tilt=null}
  function lost(){lens?.dispose();lens=null}
- const api={prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,pitch,light,atmosphere,shoot,lens:true,has:id=>!!cast[id],get mounted(){return mounted},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
+ const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return mounted?.titan.boss.visible||solo?.titan?[.6,.6,.74,1][grade]:1},prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,pitch,light,atmosphere,shoot,lens:true,has:id=>!!cast[id],get mounted(){return mounted},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;
 }

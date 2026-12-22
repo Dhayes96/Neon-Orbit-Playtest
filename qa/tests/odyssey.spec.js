@@ -9,11 +9,12 @@ const webgl = (page) => page.evaluate(() => {
   gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl;
 });
 async function run(page, save = {}) {
-  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, ...(save.settings || {}) } } });
+  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', ...(save.settings || {}) } } });
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
   return errors;
 }
+// (Ultra: machines without a GPU otherwise start with the flat portraits. static.test.js covers the grades.)
 // a steady pair of hands: taps each ring at its own time, and never runs dry
 const bot = (page) => page.evaluate(() => { window.__bot ||= setInterval(() => {
   if (state !== 'playing' && state !== 'bossBattle') return;
@@ -155,3 +156,24 @@ for (const choice of ['Continue', 'Finish']) {
     expect(real(errors)).toEqual([]);
   });
 }
+
+test('the full lens draws a giant at every size, and a drop in grade keeps the fight going', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = await run(page);
+  test.skip(!(await webgl(page)), 'needs WebGL 2');
+  await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
+  await page.evaluate(() => { RVCubex.titans.grade = 3; return RVCubex.titans.prepare('metronox', false); });
+  await bot(page); await enter(page, 'metronox');
+  await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 45000 });
+  for (const [width, height] of [[390, 844], [844, 390], [820, 1180], [1280, 720]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(1500);
+    const lit = await page.evaluate(() => { const c = document.getElementById('rvFoundry'), k = document.createElement('canvas'); k.width = k.height = 32;
+      return new Promise((r) => requestAnimationFrame(() => { TitanStage.begin(clockNow() - startTime); const g = k.getContext('2d'); g.drawImage(c, 0, 0, 32, 32); const d = g.getImageData(0, 0, 32, 32).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 24) n++; r({ lit: n / 1024, w: c.clientWidth, h: c.clientHeight }); })); });
+    expect(lit).toMatchObject({ w: width, h: height }); expect(lit.lit, `${width}x${height} is not blank`).toBeGreaterThan(.2);
+  }
+  for (const grade of [2, 1, 0]) {
+    await page.evaluate((g) => { RVCubex.titans.grade = g; }, grade); await page.waitForTimeout(900);
+    expect(await page.evaluate(() => ({ on: TitanStage.on, state }))).toEqual({ on: grade > 0, state: 'bossBattle' });
+  }
+  expect(real(errors)).toEqual([]);
+});

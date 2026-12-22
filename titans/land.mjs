@@ -230,7 +230,7 @@ export function mirrored(group,y=-.02){
  group.updateMatrixWorld(true);
  const copy=o=>{const c=o.isMesh?(o.isInstancedMesh?o.clone():new T.Mesh(o.geometry,o.material)):new T.Group();c.position.copy(o.position);c.quaternion.copy(o.quaternion);c.scale.copy(o.scale);c.visible=o.visible;c.renderOrder=Math.min(0,o.renderOrder);if(o.onBeforeRender&&o.isMesh)c.onBeforeRender=o.onBeforeRender;c.frustumCulled=false;for(const k of o.children)if(!k.isSprite&&!k.isPoints)c.add(copy(k));o.userData.twin=c;return c};
  for(const o of group.children)if(!o.isSprite&&!o.isPoints)g.add(copy(o));
- g.scale.y=-1;g.position.y=y;return g;
+ g.scale.y=-1;g.position.y=y;g.userData.mirror=true;return g;
 }
 // Follow moving originals (only for the few pieces that move).
 export const follow=list=>{for(const o of list){const c=o.userData.twin;if(c){c.position.copy(o.position);c.quaternion.copy(o.quaternion);c.scale.copy(o.scale);c.visible=o.visible}}};

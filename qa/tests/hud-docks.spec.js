@@ -232,7 +232,7 @@ test('Pause: Main Menu mid boss fight, with Supernova and a power running, clear
   const errors = await boot(page, { save: { ...SAVE, equippedAbility: 'triLaser' } });
   await page.evaluate(() => startGame(false));
   await page.waitForFunction(() => state === 'playing');
-  await page.evaluate(() => { hitsTotal = stageHitsNeeded(10, diff); stageUp(10); });
+  await page.evaluate(() => { qaGate(10); });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
   await page.evaluate(() => { setFeverLevel(2); abReady = true; activateAbility(); });
   await expect(page.locator('.panel.center .nova-crown')).toBeVisible();

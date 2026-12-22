@@ -21,7 +21,7 @@ async function toArena(page, { line = true } = {}) {
     window.__breaks = 0; const bc = breakCombo; window.breakCombo = function () { window.__breaks++; return bc.apply(this, arguments); };
     setInterval(() => { if (state === 'bossBattle' && !Flight.on && energy < 50) energy = 100; }, 50);
     if (line) setInterval(() => { if (!Flight.arena || !Flight.main || state !== 'bossBattle') return; const [x, y] = Flight._safe(clockNow() - startTime); Flight._set({ gx: x, gy: y, snap: true }); }, 4);
-    hitsTotal = stageHitsNeeded(50, diff); stageUp(50);
+    qaGate(50);
   }, line);
   await page.waitForFunction(() => state === 'bossBattle' && !!dodge, null, { timeout: 30000 });
   await page.waitForTimeout(600);
@@ -131,7 +131,7 @@ test('pause in the arena: nothing moves while paused; the other bosses, and the 
   const errors2 = await boot(page, { save: { level: 60, flightDone: true, bossUnlocks: UNLOCKS } });
   await page.evaluate(() => { startGame(false); });
   await page.waitForFunction(() => state === 'playing');
-  await page.evaluate(() => { setInterval(() => { if (energy < 50) energy = 100; }, 50); hitsTotal = stageHitsNeeded(10, diff); stageUp(10); });
+  await page.evaluate(() => { setInterval(() => { if (energy < 50) energy = 100; }, 50); qaGate(10); });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 30000 });
   const o = await page.evaluate(() => { damageBoss(bossHealth - bossMaxHealth * 0.1, false, true); return { phase: bossPhase, arena: Flight.arena, on: Flight.on, dodge: !!dodge, id: activeBoss.id }; });
   expect(o).toEqual({ phase: 3, arena: false, on: false, dodge: true, id: 'cubex' });

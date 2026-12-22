@@ -9492,11 +9492,15 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
   // ================= resize =================
 
   let _sizeSig = '';
+  // One reading of the screen for the layout and for the loop's safety net. Two different readings
+  // disagree on phones with fractional CSS widths, and the net then re-measures twice a second.
+  function viewSize() {
+    const v = window.visualViewport, fitted = v && Math.abs(v.scale - 1) < .005 && v.width > 0 && v.height > 0;
+    return [Math.round(fitted ? v.width : innerWidth), Math.round(fitted ? v.height : innerHeight)];
+  }
   function resize() {
     const nDPR = Math.min(window.devicePixelRatio || 1, 2);
-    const viewport = window.visualViewport;
-    const fitted = viewport && Math.abs(viewport.scale-1)<.005 && viewport.width>0 && viewport.height>0;
-    const nW = Math.round(fitted?viewport.width:innerWidth), nH = Math.round(fitted?viewport.height:innerHeight);
+    const [nW, nH] = viewSize();
     const si = safeInsets();
     const sig = [nDPR, nW, nH, si.top, si.left, si.right, si.bottom].map(Math.round).join(',');
     if (sig === _sizeSig) return;       // settle passes re-measure often; only act on a real change
@@ -25749,7 +25753,8 @@ void main(){
     if (_wallMs - _geoCheckAt > 500) {
       _geoCheckAt = _wallMs;
       const vv = window.visualViewport;
-      if (Math.floor(window.innerWidth) !== W || Math.floor(window.innerHeight) !== H ||
+      const [vw, vh] = viewSize();
+      if (vw !== W || vh !== H ||
           window.scrollX || window.scrollY || (vv && (Math.abs(vv.offsetTop) > 0.5 || Math.abs(vv.offsetLeft) > 0.5))) scheduleResize();
     }
     const showPB = inRunState();

@@ -149,7 +149,7 @@ test('STAR-FLEET COMMAND in a boss fight: the fleet fights for you for 12 s and 
     window.__dmg = [];
     const orig = window.damageBoss;
     window.damageBoss = function (amount, isPerfect, fromAbility) { window.__dmg.push({ amount, t: clockNow() - startTime, ability: abActive && abilityId === 'starWarrior' }); return orig.apply(this, arguments); };
-    hitsTotal = stageHitsNeeded(30, diff); stageUp(30);
+    qaGate(30);
   });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
   await page.waitForTimeout(800);
@@ -184,7 +184,7 @@ test('STAR-FLEET COMMAND in a boss fight: the fleet fights for you for 12 s and 
 test('STAR-FLEET COMMAND: hits call volleys; the fleet leaves when the boss falls', async ({ page }) => {
   test.setTimeout(60000);
   const errors = await start(page, 'starWarrior', { ...BOSSES, fleet: true });
-  await page.evaluate(() => { setInterval(() => { energy = 100; }, 100); hitsTotal = stageHitsNeeded(20, diff); stageUp(20); });
+  await page.evaluate(() => { setInterval(() => { energy = 100; }, 100); qaGate(20); });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
   await page.waitForTimeout(800);
   // a perfect player (the autoplayer is on): count the squadron's shots with and without hits
