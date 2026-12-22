@@ -197,8 +197,10 @@ test('leaving the fight ends the dodge: defeat, and a fresh run', async ({ page 
   test.setTimeout(60000);
   const errors = await toBoss(page, { bot: 'tap' });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 15000 });
-  await page.evaluate(() => damageBoss(bossHealth + 1, true, true));
-  await page.click('#rvWinContinue', { timeout: 30000 });       // (v0.5.0: winning Stage 50 asks whether to go on)
+  // (v0.5.0: no single hit skips the finale. It opens the arena with an eighth of its health left...)
+  expect(await page.evaluate(() => { damageBoss(bossHealth + 1, true, true); return { arena: Flight.arena, dodge: !!dodge, left: bossHealth > 0, state }; })).toEqual({ arena: true, dodge: false, left: true, state: 'bossBattle' });
+  await page.evaluate(() => damageBoss(bossHealth + 1, false, true, true));
+  await page.click('#rvWinContinue', { timeout: 30000 });       // (...and winning Stage 50 asks whether to go on)
   await page.waitForFunction(() => !bossActive, null, { timeout: 20000 });
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => ({ dodge: !!dodge, ecl: !!ecl, ducked: music._ducking }))).toEqual({ dodge: false, ecl: false, ducked: false });

@@ -216,6 +216,7 @@ test('STAR-FLEET COMMAND: three squadrons and four classes, spread out, strafers
   await page.evaluate(() => {
     window.__las = []; window.__pos = [];
     abReady = true; activateAbility();
+    setTimeout(() => { window.__m0 = runStats.misses; }, 300);      // (a ring already past its time when the call goes out is not the fleet's)
     setInterval(() => {
       const A = Fleet._allies(); if (!A) return;
       for (const l of A.lasers) if (!l.__seen) { l.__seen = 1; window.__las.push({ col: l.col, land: l.land, x1: l.x1, y1: l.y1 }); }
@@ -225,7 +226,7 @@ test('STAR-FLEET COMMAND: three squadrons and four classes, spread out, strafers
   await page.waitForTimeout(11000);
   const r = await page.evaluate(() => {
     const ships = [].concat(...window.__pos);
-    return { las: window.__las, ships, perfects, misses: runStats.misses, w: W, h: H, tx: tgt.x, ty: tgt.y, tr: targetR };
+    return { las: window.__las, ships, perfects, misses: runStats.misses - window.__m0, w: W, h: H, tx: tgt.x, ty: tgt.y, tr: targetR };
   });
   const sq = new Set(r.ships.map((s) => s.sq)), cls = new Set(r.ships.map((s) => s.cls)), cols = new Set(r.las.map((l) => l.col));
   expect([...sq].sort(), 'three squadrons').toEqual([0, 1, 2]);

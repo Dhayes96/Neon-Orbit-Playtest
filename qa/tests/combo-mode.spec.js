@@ -59,7 +59,19 @@ for (const [name, w, h, dpr, touch] of SIZES) {
       expect(await page.evaluate(() => document.getElementById('feverBanner')), 'no floating Fever banner').toBeNull();
       const res = { levels: {} };
       for (const lv of [1, 2, 3]) {
-        await page.evaluate((lv) => setFeverLevel(lv), lv);
+        // Sampled in the page, once a drawn frame: the pulse peaks 154 ms in, and a poll from out here can step over it.
+        await page.evaluate((lv) => { setFeverLevel(lv); window.__seen = new Promise((done) => {
+          const bad = new Set(), scales = [], t0 = performance.now();
+          (function look() {
+            const r = comboPanel.getBoundingClientRect(), k = r.width / comboPanel.offsetWidth;
+            const cx = (r.left + r.right) / 2, rw = comboPanel.offsetWidth, rh = comboPanel.offsetHeight;
+            // the ring at its widest (2 px out on the sides and top, scale(1.12, 1.06) from the bottom
+            // edge), on top of the panel's pulse as drawn right now (also from the bottom edge)
+            const hw = (rw / 2 + 2) * 1.12 * k, hh = (rh + 2) * 1.06 * k;
+            clearOf({ l: cx - hw, r: cx + hw, t: r.bottom - hh, b: r.bottom }).forEach((b) => bad.add(b)); scales.push(k);
+            if (performance.now() - t0 < 1200) requestAnimationFrame(look); else done({ bad: [...bad], scales });
+          })();
+        }); }, lv);
         const start = await page.evaluate(() => {
           const crown = comboPanel.querySelector('.nova-crown');
           const plume = crown?.querySelector('.nf-plume');
@@ -68,21 +80,8 @@ for (const [name, w, h, dpr, touch] of SIZES) {
             fireAnimating: !!plume && /nfPlume/.test(getComputedStyle(plume).animationName),
           };
         });
-        const bad = new Set(), scales = [];
-        const t0 = Date.now();
-        while (Date.now() - t0 < 1200) {
-          const s = await page.evaluate(() => {
-            const r = comboPanel.getBoundingClientRect(), k = r.width / comboPanel.offsetWidth;
-            const cx = (r.left + r.right) / 2, rw = comboPanel.offsetWidth, rh = comboPanel.offsetHeight;
-            // the ring at its widest (2 px out on the sides and top, scale(1.12, 1.06) from the bottom
-            // edge), on top of the panel's pulse as drawn right now (also from the bottom edge)
-            const hw = (rw / 2 + 2) * 1.12 * k, hh = (rh + 2) * 1.06 * k;
-            const z = { l: cx - hw, r: cx + hw, t: r.bottom - hh, b: r.bottom };
-            return { k, bad: clearOf(z), up: comboPanel.classList.contains('mode-up') };
-          });
-          scales.push(s.k); s.bad.forEach((b) => bad.add(b));
-          await page.waitForTimeout(40);
-        }
+        const seen = await page.evaluate(() => window.__seen);
+        const bad = new Set(seen.bad), scales = seen.scales;
         await page.waitForTimeout(150);
         const settled = await page.evaluate(() => {
           const cs = getComputedStyle(comboPanel), lab = getComputedStyle(comboLabel);
