@@ -131,6 +131,12 @@ function createTitanStage(){
       const top=safeInsets().top+190,g=ctx.createLinearGradient(0,0,0,top);
       g.addColorStop(0,'rgba(16,18,26,.74)');g.addColorStop(.62,'rgba(16,18,26,.50)');g.addColorStop(1,'rgba(16,18,26,0)');
       ctx.save();ctx.globalAlpha=k;ctx.fillStyle=g;ctx.fillRect(-40,-40,W+80,top+40);ctx.restore();
+      // and the words of its fall
+      if(deadAt!==null){
+        const y0=H*.22,y1=H*.66,q=ctx.createLinearGradient(0,y0,0,y1);
+        q.addColorStop(0,'rgba(16,18,26,0)');q.addColorStop(.35,'rgba(16,18,26,.66)');q.addColorStop(.7,'rgba(16,18,26,.60)');q.addColorStop(1,'rgba(16,18,26,0)');
+        ctx.save();ctx.globalAlpha=k*smooth((t-deadAt)/.45);ctx.fillStyle=q;ctx.fillRect(-40,y0,W+80,y1-y0);ctx.restore();
+      }
     }
     return true;
   }

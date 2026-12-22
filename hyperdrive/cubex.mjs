@@ -371,7 +371,7 @@ function create(){
  wake.update(cam,ship,0,false,1);
  renderer.render(scene,cam);
  wake.hide();
- return {pulse:wake.pulse,titans,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,slow,titans,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},get travel(){return exit?.travel||0}};
 }

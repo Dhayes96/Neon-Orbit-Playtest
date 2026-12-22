@@ -25,7 +25,7 @@ export async function create({renderer,low}){
  // ivory with gold in the breaks
  const vein=once('kintsugi',()=>{const n=512,a=crackField(n,3,23,.08),b=crackField(n,8,37,.07),c=noiseField(n,5,6,9),h=new Float32Array(n*n),k=new Float32Array(n*n);for(let i=0;i<h.length;i++){k[i]=Math.max(Math.max(0,1-a[i]/.020)*(.35+.65*ease(.4,.6,c[i])),Math.max(0,1-b[i]/.028)*ease(.5,.64,c[i])*.7);h[i]=c[i]*.10-k[i]*.10}
   return {n:normals(h,n,2.4),map:dataMap(n,(x,y,i)=>{const g=.90+.22*(c[i]-.5),q=k[i];return [mix(g,.70,q),mix(g*.985,.52,q),mix(g*.96,.30,q)]},true),orm:dataMap(n,(x,y,i)=>[1,clamp(.42+.3*(c[i]-.4)-k[i]*.2),k[i]*.8])}});
- const marble=new T.MeshStandardMaterial({vertexColors:true,map:vein.map,normalMap:vein.n,roughnessMap:vein.orm,metalnessMap:vein.orm,roughness:1,metalness:1,envMap:env,envMapIntensity:.62,fog:false});
+ const marble=new T.MeshStandardMaterial({vertexColors:true,color:0xdbe7f8,map:vein.map,normalMap:vein.n,roughnessMap:vein.orm,metalnessMap:vein.orm,roughness:1,metalness:1,envMap:env,envMapIntensity:.62,fog:false});
  const iron=alloy({plate:brushed(4),envMap:env,envMapIntensity:1.0,roughness:.7,metalness:.9,fog:false});
  const enamel=alloy({plate:brushed(9),envMap:env,envMapIntensity:.7,roughness:.8,metalness:.35,fog:false});
  await rest();

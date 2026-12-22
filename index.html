@@ -4203,6 +4203,11 @@ function createContinuity(){
     let phase='base',start=0,end=0,first=null,route=null,win=null;
     let transfer=null;
     const spatial=()=>!!(window.RVCubex?.ready && eligible() && !Hyper.active && stage>=1 && stage<=50);
+    // Without a GPU the song comes first: while there are rings to hit, the realm is painted flat.
+    // The flights, the docking and the crossings between realms still run in 3D. Ultra overrides this.
+    const frugal=()=>!!window.RVCubex?.slow&&save.settings.spaceQuality!=='ultra'&&!transfer&&
+      ['base','arrival','route','equip'].includes(phase);
+    const shown=()=>spatial()&&!frugal();
     const showing=on=>{
       document.body.classList.toggle('rv-first-jump',on);
       document.body.classList.toggle('rv-approach',on&&phase==='descent');
@@ -4344,7 +4349,7 @@ function createContinuity(){
       const boss=!!(bossActive&&activeBoss===BOSSES[world.stage]);
       const u=clamp((t-start)/(end-start||1));
       const departing=phase==='dock'||phase==='crown';
-      if(spatial()){
+      if(shown()){
         const po=phantomOffset(t);
         const kind=transfer||(departing?phase:boss?'boss':'drift');
         window.RVCubex.outside({kind,realm:world.id,stage,u,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),
@@ -4418,7 +4423,8 @@ function createContinuity(){
     return {reset,warm,descend,land,finalDock,dock,begin,depart,step,blocksNote,accept,protects,backdrop,film,front,
       get source(){return win?.source},get destination(){return win?.destination},get reward(){return win?.core},
       get phase(){return phase},get route(){return route},get arrival(){return first},
-      get spatial(){return spatial()},get cinematic(){return phase==='travel'||phase==='dock'||phase==='descent'||phase==='crown'},get inRealm(){return inRealm()}};
+      get spatial(){return shown()},
+      get painted(){return spatial()&&frugal()&&!!window.RVRealm&&!FlightBridge.open&&(stage<=10||inRealm())},get cinematic(){return phase==='travel'||phase==='dock'||phase==='descent'||phase==='crown'},get inRealm(){return inRealm()}};
   })();
   return {FirstJump,IrisBridge};
 }
@@ -25648,7 +25654,9 @@ void main(){
     } else if (FirstJump.spatial){
       skyHole=null;
       ctx.clearRect(-40,-40,W+80,H+80);
-    }else if (Flight.covers) { ctx.fillStyle = '#030208'; ctx.fillRect(-20, -20, W + 40, H + 40); } else drawBackground(t);
+    }else if (Flight.covers) { ctx.fillStyle = '#030208'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    else if (FirstJump.painted) skyHole = null;        // the realm paints the whole view itself
+    else drawBackground(t);
     if (Fleet.active && !TitanStage.covers) fxSafe(() => Fleet.drawBack(t));   // the jump to the Milky Way, and the arena there
     if (Flight.arena) {
       skyHole = null;
