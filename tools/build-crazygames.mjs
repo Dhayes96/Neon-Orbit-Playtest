@@ -90,7 +90,7 @@ editRe('version label v1.0 (decision 4A)', /const VERSION = 'v[0-9][0-9A-Za-z.\-
   `const VERSION = '${CG_VERSION}';   // CrazyGames build: decision 4A (live site keeps its own VERSION)`);
 
 // Final guard: none of these may remain anywhere in the CrazyGames file.
-const BANNED = ['googletagmanager', 'gtag(', 'playrhythmvoid.com', 'mailto:', 'DEV:BEGIN', 'DevMode = (', 'devScreen', 'KEY_HASH', '4260230919282620', 'polishLab', 'Visual Lab', 'boss-concepts', 'owner-only'];
+const BANNED = ['googletagmanager', 'gtag(', 'playrhythmvoid.com', 'mailto:', 'DEV:BEGIN', 'DevMode = (', 'devScreen', 'KEY_HASH', '4260230919282620', 'polishLab', 'Visual Lab', 'boss-concepts', 'owner-only', 'rvDev', 'dev.html', 'flight-check', 'rvPractice'];
 const left = BANNED.filter((b) => s.includes(b));
 if (left.length) throw new Error('[build-crazygames] banned strings still present: ' + left.join(', '));
 if (s === src) throw new Error('[build-crazygames] no changes applied');
@@ -118,11 +118,7 @@ function addRuntime(dir) {
     else if(row.isFile() && (/\.(?:html|css|m?js|png|jpg|webp|svg|mp[34]|m4a|ogg|txt)$/i.test(row.name)||/^LICENSE(?:[-.].*)?$/i.test(row.name))) addFile(full);
   }
 }
-for (const dir of ['assets/project-zero', 'hyperdrive', 'rift']) addRuntime(join(ROOT,dir));
-for (const file of ['assets/void-metal-flight.mp3','assets/rift-v2.webp']) {
-  const full=join(ROOT,file);
-  if(existsSync(full))addFile(full);
-}
+for (const dir of ['assets', 'hyperdrive', 'rift', 'titans']) addRuntime(join(ROOT,dir));
 writeFileSync(join(OUT_DIR, 'rhythm-void-crazygames.zip'), zipMany(entries));
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');

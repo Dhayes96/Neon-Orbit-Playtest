@@ -3,7 +3,7 @@ import {spread} from './dogfight.mjs';
 
 // Bake the plates and their luminous inlays separately. Even the heavy variants
 // cost just two hull draws, and never rebuild a mesh when another wing arrives.
-function hull(sector,heavy){
+function hull(sector,heavy,realm){
  const layers=[{pos:[],norm:[],rgb:[]},{pos:[],norm:[],rgb:[]}];
  const c=new T.Color(),p=new T.Vector3(),n=new T.Vector3(),o=new T.Object3D(),normal=new T.Matrix3();
  function add(g,color,x,y,z,sx=1,sy=1,sz=1,rz=0,lit=false){
@@ -58,6 +58,27 @@ function hull(sector,heavy){
   add(orb,0xffb529,0,.26,.29,.114,.114,.048,0,true);
   add(facet,gold,0,-.09,.397,.149,.306,.128);
   add(facet,0x5bfff1,0,.02,.513,.125,.088,.032,0,true);
+ }else if(sector===2&&realm&&realm!=='home'){
+  // Retain the sentry's hit volume, forward charge tell and two draw calls.
+  // Each crossing has its own wing profile, with a second tier on the leader.
+  const forge=realm==='hexatron',blade=realm==='triarch',ice=realm==='vantaPrism';
+  const trim=forge?0xff493e:blade?0xff8135:ice?0xf7eaff:0xdb6eff;
+  const metal=forge?0x505d72:blade?0x833134:ice?0x91dcff:0xb97b36;
+  const wings=forge?[[.1,.12],[.32,.24],[.88,.32],[.69,.04],[.93,-.13],[.39,-.16],[.17,-.29]]:
+    blade?[[.12,.17],[.38,.14],[.94,-.32],[.56,-.18],[.35,-.32],[.17,-.16]]:
+    ice?[[.1,.05],[.37,.31],[.9,.41],[.53,.06],[.72,-.33],[.31,-.25]]:
+    [[.12,.14],[.3,.29],[.69,.34],[.96,.48],[.72,.07],[.49,-.06],[.33,-.3],[.2,-.13]];
+  add(facet,dark,0,0,0,.44,.386,.52);
+  for(const i of [-1,1]){
+   plate(i,wings,-.25,.36,metal);
+   plate(i,wings.map(([x,y])=>[x*.91,y*.77]),.12,.064,ice?0x334288:dark);
+   const [x,y]=wings[2];
+   plate(i,[[.16,.07],[.35,.155],[x*.91,y*.79],[.38,.028]],.19,.01,trim,true);
+   add(facet,metal,i*.245,-.025,.22,.117,.23,.134,.36*i);
+   add(orb,0xffae36,i*.15,.068,.383,.091,.041,.056,.17*i,true);
+   if(heavy)plate(i,[[.14,.04],[.27,.34],[.57,.46],[.37,.03]],-.32,.23,metal);
+  }
+  add(facet,trim,0,-.036,.451,.108,.137,.098,0,true);
  }else if(sector===2){
   // Faceted interceptor with offset armour and paired amber running lights.
   plate(1,[[-.35,.1],[-.18,.33],[.18,.33],[.35,.1],[.21,-.26],[0,-.34],[-.21,-.26]],-.42,.76,0x32518a);
@@ -96,7 +117,7 @@ const clamp=x=>Math.min(1,Math.max(0,x));
 const heat=[0x42ffd2,0xffbd32,0xff9536,0xeb78ff];
 const rnd=n=>{const a=43758.534*Math.sin(n*123.83+.93);return a-Math.floor(a)};
 
-export function combatArt(scene,halo){
+export function combatArt(scene,halo,realm){
  const root=new T.Group();scene.add(root);root.name='Patrols';
  const designs=new Map(),ships=[],matrix=new T.Object3D(),tint=new T.Color();
  const glow=halo([[0,'rgba(255,255,255,1)'],[.16,'rgba(255,255,255,.84)'],[.46,'rgba(255,255,255,.25)'],[1,'rgba(255,255,255,0)']]);
@@ -148,7 +169,7 @@ export function combatArt(scene,halo){
  }
  function design(sector,heavy){
   const key=sector*2+(heavy?1:0);
-  if(!designs.has(key))designs.set(key,hull(sector,heavy));
+  if(!designs.has(key))designs.set(key,hull(sector,heavy,realm));
   return designs.get(key);
  }
  function rival(e,i,sector,t,frozen){

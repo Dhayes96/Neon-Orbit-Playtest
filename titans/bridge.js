@@ -1,0 +1,156 @@
+/* Rhythm Void | Titans. Reads a fight and hands the picture to the 3D stage.
+   Classic-script game bindings are read only after the main game initialises.
+   Nothing here owns a clock, a hit, a save or an input. */
+function createTitanStage(){
+  'use strict';
+  const FLAT=()=>false;
+  const giants=new Set(['triarch','vantaPrism','eclipseSovereign','cyberDragon','ufo','archon','mothership','metronox','nullstar']);
+  const quietQuery=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  const reduced=()=>save.settings.spaceMotion===false||!!quietQuery?.matches;
+  const lite=()=>SpaceFX.low||save.settings.spaceQuality==='lite';
+  const director=()=>window.RVCubex?.ready?window.RVCubex.titans:null;
+  const clamp=x=>x<0?0:x>1?1:x, smooth=x=>(x=clamp(x),x*x*(3-2*x));
+  let past=null,leaveAt=null;
+  let who=null,deadAt=null,phaseSeen=0,shockAt=-9,shown=false,revealAt=null,gazeX=0,lastT=0,rang=false;
+
+  // How far below the boss bar a standing giant must sit so its face stays clear.
+  let barLine=0,barAt=-9;
+  function clear(t,y,r){
+    if(who!=='archon')return 0;
+    if(Math.abs(t-barAt)>.5){barAt=t;const b=$('bossBar').getBoundingClientRect();if(b.height>2)barLine=b.bottom;}
+    return Math.max(0,barLine+r*1.02-y);
+  }
+  const name=()=>bossActive&&activeBoss&&giants.has(activeBoss.id)?activeBoss.id:null;
+  // The 3D giant is up as soon as it is built; until then the flat portrait plays.
+  function on(){const id=name(),d=director();return !!(id&&d&&d.ready(id));}
+  const solo=()=>on()&&!FirstJump.spatial;
+
+  // Which giant is coming next. Built in slices, long before its entrance.
+  function warm(){
+    const d=director();if(!d)return;
+    let next=name();
+    if(!next){
+      if(doomMode&&doomCfg)next=doomCfg.boss().id;
+      else if(Fleet.active)next='mothership';
+      else if(state==='playing'||state==='levelup'){
+        const gate=Math.ceil(stage/10)*10,def=BOSSES[gate];
+        if(def&&giants.has(def.id)&&!bossDefeatedStagesThisRun.has(gate)&&(stage>50?gate-stage<=8:runWasDaily&&gate-stage<=4))next=def.id;
+      }
+    }
+    if(next)d.prepare(next,lite());
+  }
+
+  // How close the current strike is. Same window the reticles already show.
+  function heat(t){
+    const a=dodge&&dodge.atk;if(!a||!a.called||a.done)return 0;
+    if(!a.locked)return .16*smooth((t-a.callAt)/Math.max(.2,(a.lockAt||a.T)-a.callAt));
+    const s=a.strikes&&(a.strikes.find(k=>!k.done&&t>=k.from)||a.strikes.find(k=>!k.done));
+    return s?.16+.84*smooth((t-s.from)/Math.max(.05,s.at-s.from)):0;
+  }
+  function eclipseArrival(t,x){
+    const E=ecl;if(!E||activeBoss.kind!=='eclipse')return 1;
+    if(state==='bossIntro'){
+      x.appear=clamp((t-E.t0)/E.lead);x.dark=1-smooth((t-E.t0)/(E.lead*1.6));
+      const span=Math.max(.5,E.gap*E.b*1.6);
+      x.lock=E.lock.map(l=>{const k=clamp((t-(l-span))/span);return BossArrival.motion()?1-(1-k)**3:k>0?1:0;});
+    }
+    const age=t-E.tOpen;if(age<1.2)x.open=age<=0?0:smooth(age/(E.fast?.20:.34))*(1+.14*(1-smooth((age-.5)/.6)));
+    return state==='bossIntro'?clamp((t-E.t0)/Math.max(.1,E.tOpen+.45-E.t0)):1;
+  }
+  function portrait(t){
+    const id=name(),dt=Math.max(0,Math.min(.1,t-lastT));lastT=t;
+    if(who!==id){who=id;deadAt=null;phaseSeen=bossPhase;shockAt=-9;rang=false;gazeX=0;}
+    const arena=!!Flight.arena,x={},motion=BossArrival.motion();
+    if(state==='bossDefeat'||bossHealth<=0){if(deadAt===null){deadAt=t;shockAt=t+(id==='nullstar'?.6:.05);}}
+    if(bossPhase!==phaseSeen){if(bossPhase>phaseSeen)shockAt=t;phaseSeen=bossPhase;}
+    let arrive=BossArrival.at(t);
+    if(id==='eclipseSovereign')arrive=eclipseArrival(t,x);
+    if(state==='bossIntro'&&!rang&&(ecl?ecl.opened:arrive>.80)){rang=true;shockAt=t;}
+    let h=heat(t),look=dodge?dodge.st-1:0;
+    const a=dodge&&dodge.atk;
+    if(a&&a.kind==='gaze'&&a.locked)look=a.from-1;
+    if(arena){const [ex,ec]=Flight.courtEye(t);look=ex;h=Math.max(h,ec||0);}
+    if(a&&a.called&&id==='mothership'){
+      if(a.kind==='cannon'){const s=a.strikes&&a.strikes[0];x.cannon=a.locked?(s&&s.done?Math.max(0,1-(t-s.at)/.4):clamp((t-a.lockAt)/(a.T-a.lockAt))):.15;}
+      if(a.kind==='broadside'&&a.locked)for(let i=0;i<a.strikes.length;i++){const s=t-a.strikes[i].at;if(s>=-.12&&s<.25){x.gun={i:(i+(a.side?1:0)*2)%4,k:s<0?.4:1-s/.25};break;}}
+    }
+    if(a&&id==='metronox'){x.slow=a.kind==='slow';x.quick=a.kind==='quick';}
+    gazeX+=(look-gazeX)*(motion?1-Math.exp(-dt*7):1);
+    const lay=dodge&&!arena?dodge.lay:null,drop=clear(t,lay?lay.by:bossY(),lay?lay.r:bossR()),max=Math.max(1,bossMaxHealth);
+    // The picture swells a little as a strike gathers. The aim point never moves.
+    const zoom=(arena?1.42:1)*(1+(BossArrival.portrait(t)-1)*.42);
+    return {x:bossX()/W,y:(bossY()+drop)/H,r:bossR()/H,base:lay?[(lay.by+drop)/H,lay.r/H]:arena?null:undefined,zoom,
+      arrive,phase:bossPhase,flash:.30*Math.min(1,bossHitFlash), // a glint on the beat, never a strobe
+      hp:bossHealth/max,rage:1-clamp(bossHealth/max),beat:musicBeatFloat(),
+      thump:motion?Math.pow(1-musicBeatPhase(),3):0,heat:clamp(h),look:[gazeX,-.4],motion,dead:deadAt===null?null:Math.max(0,t-deadAt),
+      shock:clamp((t-shockAt)/.75),finale:arena,extra:x};
+  }
+
+  // Draws the stage under the game canvas. Returns true when it covers the view.
+  function begin(t){
+    warm();
+    if(FirstJump.spatial){shown=false;return false;}
+    if(!on()){
+      // The arena dissolves back into the sector it stood in. Nothing cuts.
+      const run=state==='playing'||state==='levelup';
+      if(shown&&past&&run&&!Fleet.active&&!reduced()&&deadAt!==null){
+        if(leaveAt===null)leaveAt=t;
+        const k=smooth((t-leaveAt)/.7);
+        if(k<1&&window.RVCubex.duel({...past,t,x:tgt.x,y:tgt.y,craft:0,titan:{...past.titan,dead:Math.max(0,t-deadAt)}})){
+          drawBackground(t);
+          ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1-k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();
+          window.RVCubex.opacity(1-k);return true;
+        }
+      }
+      if(shown)window.RVCubex?.opacity(1);
+      shown=false;revealAt=leaveAt=past=null;return false;
+    }
+    leaveAt=null;
+    const p=portrait(t),po=phantomOffset(t),arena=!!Flight.arena;
+    const steer=arena?Flight.helm():null;
+    past={id:name(),t,w:W,h:H,x:arena?steer[3]:tgt.x+(po?.[0]||0),y:arena?steer[4]:tgt.y+(po?.[1]||0),craft:targetR*.83*(arena?steer[5]:1),orb:craftIsZero(),
+      bank:arena?(reduced()?0:-steer[2]*.62):!reduced()&&state==='bossBattle'?window.RVTapBank?.sample(t)||0:0,low:lite(),reduced:reduced(),steer,titan:p};
+    const ok=window.RVCubex.duel(past);
+    if(!ok){shown=false;return false;}
+    if(!shown){shown=true;revealAt=t;}
+    // Dissolve the sector's own sky into the arena instead of cutting to it.
+    const k=arena?1:smooth((t-revealAt)/(reduced()?.2:.7));
+    window.RVCubex.opacity(k);
+    if(k<1){
+      if(Fleet.active)Fleet.drawBack(t);else drawBackground(t);
+      ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();
+    }else ctx.clearRect(-40,-40,W+80,H+80);
+    // The judgement hall is bright: keep the boss name and bar readable over it.
+    if(name()==='archon'){
+      const top=safeInsets().top+190,g=ctx.createLinearGradient(0,0,0,top);
+      g.addColorStop(0,'rgba(16,18,26,.74)');g.addColorStop(.62,'rgba(16,18,26,.50)');g.addColorStop(1,'rgba(16,18,26,0)');
+      ctx.save();ctx.globalAlpha=k;ctx.fillStyle=g;ctx.fillRect(-40,-40,W+80,top+40);ctx.restore();
+    }
+    return true;
+  }
+  // For the campaign arenas: the giant's state travels with the existing view.
+  function campaign(t){
+    if(!on()||!FirstJump.spatial)return null;
+    const p=portrait(t);
+    past={id:name(),t,w:W,h:H,x:tgt.x,y:tgt.y,craft:0,orb:false,bank:0,low:lite(),reduced:reduced(),steer:null,titan:p};
+    return p;
+  }
+  // A run that ends in front of a giant ends in front of it. The arena holds
+  // behind the result for a breath, then gives way to the title sky.
+  let lingerAt=null;
+  function linger(now){
+    if(state!=='gameover'||!past||!director()){lingerAt=null;if(past||shown){past=null;shown=false;leaveAt=revealAt=null;window.RVCubex?.opacity(1);}return 0;}
+    if(lingerAt===null)lingerAt=now;
+    const age=now-lingerAt,k=1-smooth((age-(reduced()?.6:1.5))/(reduced()?.4:1.1)),t=past.t+age;
+    const ok=k>0&&window.RVCubex.duel({...past,t,w:W,h:H,craft:0,steer:null,titan:{...past.titan,flash:0,heat:0,shock:0,finale:false,dead:deadAt===null?null:Math.max(0,t-deadAt)}});
+    if(!ok){past=null;shown=false;window.RVCubex.opacity(1);return 0;}
+    window.RVCubex.opacity(k);return k;
+  }
+  // A legend darkens the world, not the giant.
+  function shade(t,m){
+    const x=bossX(),y=bossY(),r=bossR()*BossArrival.portrait(t),g=ctx.createRadialGradient(x,y,r*.95,x,y,r*2.5);
+    g.addColorStop(0,'rgba(2,1,8,0)');g.addColorStop(1,'rgba(2,1,8,.62)');
+    ctx.globalAlpha=m;ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,H+40);ctx.globalAlpha=1;
+  }
+  return {begin,campaign,linger,shade,warm,get on(){return on();},get covers(){return shown&&(solo()||leaveAt!==null);},get hull(){return shown&&solo()&&leaveAt===null;}};
+}

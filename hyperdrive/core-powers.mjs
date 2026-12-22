@@ -5,7 +5,7 @@ export {coreArt} from './core-art.mjs';
 // Same IDs, Hyperdrive aliases, colours, lifetimes and charge clock as
 // Rhythm Void's HYPER_CORES. Both late-game variants can be auditioned here.
 export const powers=[
- {id:'triLaser',name:'Tri-Laser',short:'Tri-Beam',dur:3,col:'#ff2e4d',desc:'Steer three spinning red beams through the wave.'},
+ {id:'triLaser',name:'Basalt Spikes',short:'Basalt Spikes',dur:3,col:'#ff7138',desc:'Steer three spinning obsidian spikes through the wave.'},
  {id:'hexSaw',name:'Hex Saw',short:'Saw Volley',dur:1.7,col:'#00f5ff',desc:'Launch three spinning cutters across the flight path.'},
  {id:'quantize',name:'Quantize',short:'Lock Grid',dur:5,col:'#a6ff3d',desc:'Line up a rival or rock to box it in and blast it.'},
  {id:'prismGuard',name:'Black Prism',short:'Prism Shield',dur:8,col:'#b06bff',desc:'Catch incoming fire in a crystal shield and send it back.'},

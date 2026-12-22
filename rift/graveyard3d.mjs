@@ -124,13 +124,29 @@ function telemetry(s,fx,glow,front,t){
  }
  fx.quad(p.x+5,.72,p.y+4,31,24,0x03081c,.96,.71);
  fx.quad(p.x,.74,p.y,18,13,0x010313,.86,.51);
- const hue=p.power>0?[VIOLET,MINT,LIME][pow]:p.hurt>0?RED:p.inv>0?CREAM:MINT;
+ const hue=p.power>0?[VIOLET,ORANGE,LIME][pow]:p.hurt>0?RED:p.inv>0?CREAM:MINT;
  glow.quad(p.x,1,p.y,47,47,hue,.34,1);
  for(let j=0;j<3;j++)fx.ring(p.x,1.65,p.y,21.7,1.52,hue,.9,t*.84+j*TAU/3,1.55,12);
  if(p.inv>.05)fx.ring(p.x,2,p.y,29,2.15,hue,.86,t*4,3.12,19);
  if(!m.map)danger(m.hazard,fx,glow);
- for(let b of m.beams){
-   let c=color(b.c),q=sat(b.t/b.life*1.6),h=pow===0?14:22;
+ for(let i=pow===1?max(0,m.beams.length-3):0;i<m.beams.length;i++){
+   const b=m.beams[i],q=sat(b.t/b.life*1.6);
+   if(pow===1){
+     // Three faces per shard, batched with other effects. The ridge
+     // rises above the two shoulders, catching the ember reflection.
+     const {tip:[x,z],ridge:[u,v],left:[a,r],right:[bX,bZ]}=s.spikePose(b);
+     fx.v(a,22,r,0x645568,q);fx.v(u,31,v,0x371925,q);fx.v(x,23,z,0x170e19,q);
+     fx.v(bX,22,bZ,0x2f2639,q);fx.v(u,31,v,0x211424,q);fx.v(x,23,z,0x090715,q);
+     fx.v(a,22,r,0xb8a8b1,q);fx.v(u,31,v,0x5c4554,q);fx.v(bX,22,bZ,0x948798,q);
+     fx.strip(a,22,r,bX,22,bZ,1.5,0xffe1d5,q);
+     fx.strip(a,22,r,x,23,z,1.15,0xff7638,q);
+     fx.strip(bX,22,bZ,x,23,z,1.15,0xca3f1f,q);
+     fx.strip(u,31,v,x,23,z,3.1,ORANGE,q,.43);
+     fx.strip(u,31,v,x,23,z,1.15,CREAM,q,.48);
+     glow.quad(x,23,z,10,10,ORANGE,q*.81,1,1);
+     continue;
+   }
+   const c=color(b.c),h=pow===0?14:22;
    glow.strip(b.x,h,b.y,b.u,h,b.v,27,c,q*.27);
    fx.strip(b.x,h,b.y,b.u,h,b.v,7.3,c,q*.85);
    fx.strip(b.x,h+.4,b.y,b.u,h+.4,b.v,2.3,CREAM,q*.94);

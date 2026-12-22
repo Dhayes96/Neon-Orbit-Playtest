@@ -182,7 +182,7 @@ test('presentation only: thresholds, multipliers and the milestone flow are unch
   expect(k.fm).toBe(1.5);
   expect(k.ms).toEqual([[25, 1, 250], [50, 0, 750], [100, 2, 2500], [150, 0, 4000], [175, 0, 5000], [250, 3, 10000]]);
   const steps = await page.evaluate(() => {
-    window.breakCombo = function () {}; Hyper.request = function () {};
+    window.breakCombo = function () {};
     const out = [];
     for (const c of [24, 25, 99, 100, 249, 250]) { combo = c; perfectRun = c; checkComboMilestones(); out.push([c, fever, feverLevel, comboLabel.textContent]); }
     return out;

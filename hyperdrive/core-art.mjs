@@ -5,8 +5,8 @@ import {drawTri,lightBatch,sawPosition,TAU,unit} from './tri-laser.mjs';
 // Faceted solids share one stream: saw teeth, crystal faces and escort hulls.
 // These are real depth-tested surfaces. The separate light pass rides on top.
 function solids(group){
- const geometry=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(3000),3);
- const colors=new T.BufferAttribute(new Float32Array(3000),3),color=new T.Color();
+ const geometry=new T.BufferGeometry(),positions=new T.BufferAttribute(new Float32Array(3456),3);
+ const colors=new T.BufferAttribute(new Float32Array(3456),3),color=new T.Color();
  geometry.setAttribute('position',positions.setUsage(T.DynamicDrawUsage));
  geometry.setAttribute('color',colors.setUsage(T.DynamicDrawUsage));
  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,
@@ -26,74 +26,109 @@ function solids(group){
  }
  return {tri,end};
 }
-const sky=0x93eaff,frost=0xddeeff,teal=0x00e7ff,gold=0xffb139,lime=0x84ff35;
+const teal=0x00e7ff,lime=0x9dff18;
 const spectrum=[0xff3b44,0xff981f,0xffdb33,0x48ff76,0x0dc9ff,0xb160ff];
-function saw({line,ring,flare,tri},c,s,t){
+// Each of the three existing discs has six steel shoes around a hollow
+// centre. The small inward teeth and rivets ride the same depth as the rim.
+function saw({line,ring,flare,tri,reduced},c,s,t){
  for(let j=-1;j<=1;j++){
-  const {x,y,z}=sawPosition(c,t,j),a=24*t*(j===0?-1:1)+.7*j,r=.38+1.37*unit(t*4);
+  const {x,y,z}=sawPosition(c,t,j),a=(reduced?0:8*t)*(j===0?-1:1)+.7*j,r=.38+1.37*unit(t*4);
   const point=(d,k,h=0)=>[x+r*k*Math.cos(d),y+.84*r*k*Math.sin(d),z+.34*r*k*Math.sin(d)+h];
-  for(let i=0;i<10;i++){
-   const d=a+TAU*i/10,A=point(d,.47),B=point(d+.46,1),C=point(d+.58,.54),D=point(d+.3,.24,.06);
-   tri(A,B,C,i%2?0x1d6390:0x2e7b93);tri(A,D,C,0x0c2c5f);
-   line(...A,...B,.15,teal);line(...B,...C,.055,0xd4ffff);
-   line(...B,...point(d+.05,.97),.09,teal,.42);
+  for(let i=0;i<6;i++){
+   const d=a+TAU*i/6;
+   const A=point(d,.95),B=point(d+.52,1),C=point(d+1.047,.95);
+   const D=point(d+.09,.73,.1),E=point(d+.52,.77,.15),F=point(d+.96,.73,.1);
+   tri(A,B,E,0x283542);tri(A,E,D,0x141b2c);
+   tri(B,E,C,0x495c69);tri(C,E,F,0x192636);
+   line(...A,...B,.046,0x9acfea,.74);line(...B,...C,.043,0x6499b8,.86);
+   line(...D,...E,.095,teal);line(...E,...F,.095,teal);
+   for(let k=0;k<6;k++){
+    const m=d+.076+k*.149;
+    const l=point(m,.78,.13),tooth=point(m+.1,.60,.12);
+    tri(l,tooth,point(m+.142,.78,.13),k%2?0x13dbef:0x00b5da);
+    line(...tooth,...l,.049,teal,.91);
+   }
+   const pin=point(d,.84,.13);
+   ring(...pin,.09*r,.081*r,.052,0xb8e4f8,.67,0,7);
+   flare(...pin,.10*r,teal,.99);
   }
-  ring(x,y,z+.08,.52*r,.44*r,.11,teal,1,a,24,.17*r);
-  ring(x,y,z+.12,.27*r,.224*r,.09,0xe6ffff,.77,a,6,.09*r);
-  flare(x,y,z+.13,.7*r,teal,.76);
-  line(x,y,z,x+j*.33,y,z+Math.min(5,23*t),.38,teal,.35);
  }
  for(const o of c.fx){
   const k=unit((s.t-o.t)/.24);if(k>=1)continue;
   const p=sawPosition(c,o.t-c.at,o.side);
-  line(p.x,p.y,p.z,o.x,o.y,o.z,.28,teal,1-k);
+  line(p.x,p.y,p.z,o.x,o.y,o.z,.21,teal,.76*(1-k));
+  flare(o.x,o.y,o.z,.62,0xafffff,1-k);
+  if(!reduced)for(let i=0;i<9;i++){
+   const a=i*2.4,dx=Math.cos(a),dy=Math.sin(a),r=(.55+(i%3)*.28)*k;
+   line(o.x+dx*r,o.y+dy*r,o.z,o.x+dx*(r+.38),o.y+dy*(r+.38),o.z+.22,.054,i%3?teal:0xffae48,1-k);
+  }
  }
 }
-function grid({line,flare},c,s,t){
- function box(x,y,z,r,alpha){
+function grid({line,flare,tri,reduced},c,s,t){
+ function box(x,y,z,r,alpha,scope=false){
   for(let j=0;j<4;j++){
-   const a=j*TAU/4+Math.PI/4,dx=Math.sign(Math.cos(a)),dy=Math.sign(Math.sin(a));
+   const dx=j<2?1:-1,dy=j%2?1:-1,X=x+dx*r,Y=y+dy*r;
+   const depth=r*.73;
+   line(X,Y,z+depth,X,Y,z-depth,.066,lime,.91*alpha);
    for(const dz of [-1,1]){
-    const X=x+dx*r,Y=y+dy*r,Z=z+dz*r*.62;
-    line(X,Y,Z,X-dx*r*.56,Y,Z,.074,lime,alpha);
-    line(X,Y,Z,X,Y-dy*r*.56,Z,.074,lime,alpha);
-    line(X,Y,Z,X,Y,Z-dz*r*.42,.065,lime,alpha);
-    flare(X,Y,Z,.19,lime,.7*alpha);
+    const Z=z+dz*depth;
+    // Lighter lines span the cage. The eight illuminated corner pads
+    // lock to targets without washing out the flight reticle.
+    if(dx===1)line(X,Y,Z,x-r,Y,Z,.057,lime,.48*alpha);
+    if(dy===1)line(X,Y,Z,X,y-r,Z,.057,lime,.48*alpha);
+    line(X,Y,Z,X-dx*r*.28,Y,Z,.087,lime,alpha);
+    line(X,Y,Z,X,Y-dy*r*.28,Z,.087,lime,alpha);
+    flare(X,Y,Z,.245,lime,.83*alpha);
+    if(scope)continue;
+    const pad=(xx,yy)=>[X+xx,Y+yy,Z],size=.046*r;
+    const a=pad(-size,-size),b=pad(size,-size),d=pad(-size,size),e=pad(size,size);
+    tri(a,b,e,0xb8fc25);tri(e,d,a,0xfcff91);
+   }
+   if(scope||reduced)continue;
+   for(let k=0;k<6;k++){
+    const u=(t*1.12+k*.17+j*.31)%1;
+    const a=X+dx*.53*u,b=Y+Math.sin(k*5+j)*u*.46;
+    const step=.078*(1-u);
+    line(a-step,b,z+depth,a+step,b,z+depth,.091,lime,1-u);
    }
   }
  }
- box(s.x,s.y,-.3,1.71+.08*Math.cos(t*7),.65);
- const k=(t*1.31)%1;
- box(s.x,s.y,-19*k,1.66+.4*k,.42*(1-k));
- for(const m of c.marks)box(m.o.x,m.o.y,m.o.z,(m.o.r||1)*(2.05-unit((s.t-m.at)*5.2)),1);
+ box(s.x,s.y,-.3,1.78,.8);
+ for(const m of c.marks)box(m.o.x,m.o.y,m.o.z,(m.o.r||1)*(2.05-unit((s.t-m.at)*5.2)),1,true);
  for(const o of c.fx){
   const u=unit((s.t-o.t)/.29);if(u>=1)continue;
-  box(o.x,o.y,o.z,o.r*(1+u),1-u);
-  line(s.x,s.y+.56,-.37,o.x,o.y,o.z,.21,lime,1-u,t*4);
+  box(o.x,o.y,o.z,o.r*(1+u),1-u,true);
+  line(s.x,s.y+.56,-.37,o.x,o.y,o.z,.16,lime,1-u,t*4);
  }
 }
-function prism({line,flare,tri,ring},c,s,t){
- const x=s.x,y=s.y,z=.12,r=1.96*unit(t*4+.24);
- const top=[x,y+1.08*r,z],bottom=[x,y-.85*r,z];
- const rim=i=>[x+Math.cos(i*TAU/6+t*.84)*r,y+.04,z+Math.sin(i*TAU/6+t*.84)*r*.77];
- for(let i=0;i<6;i++){
-  const a=rim(i),b=rim(i+1);
-  tri(a,b,top,i%2?0x451a73:0x060223);tri(a,b,bottom,i%2?0x0c0925:0x321362);
-  line(...a,...b,.083,0x67ffac,.9);
-  line(...a,...top,.056,0xc392ff,.89);line(...a,...bottom,.055,0x9257ff,.67);
-  const w=t*1.43+i*TAU/6,X=x+Math.cos(w)*r*1.18,Y=y+.26*Math.sin(w*2),Z=z+Math.sin(w)*r*.98;
-  line(X-.09,Y,Z,X,Y+.22,Z,.09,0xcf9bff);line(X+.09,Y,Z,X,Y+.22,Z,.09,0xb360ff);
-  flare(X,Y,Z,.29,0xa74aff);
+function prism({line,flare,tri,reduced},c,s,t){
+ const x=s.x,y=s.y,z=.12,r=2.09*unit(t*4+.24);
+ const angle=reduced?0:t*.47;
+ // Open crown, with light passing through a cut edge instead of an
+ // opaque face over the ship. Each splinter has its own depth and bevel.
+ for(let i=0;i<10;i++){
+  const a=angle+i*TAU/10,dx=Math.cos(a),dy=Math.sin(a);
+  const point=(h,b,d)=>[x+r*(h*dx-b*dy),y+r*(h*dy+b*dx)*.79,z+d+.57*Math.sin(2*a)];
+  const A=point(.89,-.23,-.12),B=point(1.04,.014,.18),C=point(.84,.26,-.32);
+  const tip=point(i%2?1.25:1.14,.33,-.22),D=point(.76,.14,.02);
+  tri(A,tip,B,0x544180);tri(B,tip,C,0x160e32);tri(A,D,B,0x120928);tri(B,D,C,0x6433a8);
+  line(...A,...tip,.04,0x9857ff,.81);
+  line(...tip,...B,.068,i%3?0xb667ff:0xffc7a2,.83);
+  line(...D,...C,.077,0xe18aff,.86);
+  flare(...B,.31,0x8d46ff,.65);
  }
- ring(x,y+.035,z,r,.13,.086,0x996aff,.46,t,38,r*.76);
- const u=unit((s.t-c.flash)/.53);
+ const u=unit((s.t-c.flash)/.5);
  if(u<1){
   const q=c.fx.at(-1),X=q?.x??x,Y=q?.y??y+2.7,Z=q?.z??-25;
+  const edge=x+(X<x?-1:1)*r*.91;
+  // Keep the reflected fan at the reflecting edge. It converges on the
+  // struck target, with an orange-white glint at the point of contact.
   for(let i=0;i<6;i++){
    const d=i-2.5;
-   line(x,y+.48,-.23,X+d*(1.27+u),Y+Math.cos(i)*.7,Z,.27,spectrum[i],.93*(1-u),t*5);
+   line(edge,y+.45,z,X+d*.73,Y+d*.91,Z,.195,spectrum[i],.89*(1-u));
   }
-  flare(x,y+.33,z+1.3,1.3,0xe6baff,.75*(1-u));
+  flare(edge,y+.45,z,.93,0xffca89,.94*(1-u));
+  flare(edge,y+.45,z,1.1,0xffdea8,.74*(1-u),.074);
  }
 }
 
@@ -102,18 +137,19 @@ export function coreArt(scene,cam,ship){
  const group=new T.Group();scene.add(group);group.position.set(0,.65,2.7);group.visible=false;
  const lights=lightBatch(group),bodies=solids(group),fx={...lights,tri:bodies.tri};
  const cinema=movies(group,ship);
- function frame(f,s,playing){
+ function frame(f,s,playing,reduced=false){
+  fx.reduced=reduced;
   const c=f.core;
   group.visible=!!(playing&&c&&c.age<c.dur);
   if(!group.visible){cinema.frame(f,s,false,fx);return}
   const t=c.age,fade=unit((c.dur-t)*5.6);
   lights.begin(fade);
-  if(t<.43){
+  if(t<.43&&!reduced&&c.id!=='triLaser'){
    const u=t/.43,r=1.15+4*u;
-   lights.ring(s.x,s.y,0,r,r,.14,c.id==='triLaser'?0xff3549:0xb7eaff,.84*(1-u),0,42);
+   lights.ring(s.x,s.y,0,r,r,.14,c.id==='eventHorizon'?0xffbb54:0xb7eaff,.84*(1-u),0,42);
   }
   cinema.frame(f,s,true,fx);draw[c.id]?.(fx,c,s,t);
-  bodies.end(fade*(c.id==='prismGuard'?.3:.96));lights.end();
+  bodies.end(fade*(c.id==='prismGuard'?.84:.96));lights.end();
  }
  frame.render=cinema.render;
  return frame;

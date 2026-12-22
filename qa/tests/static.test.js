@@ -28,3 +28,51 @@ test('tap judgement uses the input event timestamp, not handler time', { todo: '
 test('exactly one gameplay sequencer interval (setInterval(musicTick)', () => {
   assert.strictEqual((src.match(/setInterval\(musicTick/g) || []).length, 1);
 });
+
+// ---- Release hygiene (v0.5.0). The game is now a page plus modules, so a missing or stray file is a release bug.
+const path = require('path');
+const ROOT = path.resolve(process.env.GAME_DIR || path.resolve(__dirname, '../..'));
+const walk = (dir) => fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
+  .flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name).split(path.sep).join('/')]) : [];
+const shipped = ['index.html', ...['assets', 'hyperdrive', 'rift', 'titans'].flatMap(walk)];
+const text = Object.fromEntries(shipped.filter((f) => /\.(html|m?js|css)$/.test(f) && !/vendor\//.test(f)).map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+
+test('no private tool ships: no dev page, test drill, practice hook or unreleased song, by file or by name', () => {
+  for (const f of ['dev.html', 'flight-check.html', 'soundtrack.html', 'assets/rap-pocket-reference.mp3']) assert.ok(!fs.existsSync(path.join(ROOT, f)), f + ' must stay private');
+  for (const [f, s] of Object.entries(text)) for (const word of ['rvDev', 'dev.html', 'flight-check', 'soundtrack.html', 'rvPractice', 'Private playtest', 'private build', 'polishLab'])
+    assert.ok(!s.includes(word), `${f} mentions "${word}"`);
+});
+
+test('no URL parameter, hash or key opens hidden content; the retired combo route is shut', () => {
+  assert.ok(!/location\.(search|hash)/.test(src), 'index.html reads no URL switch');
+  assert.strictEqual(src.split('const RETIRED_ROUTE_OPEN = false;').length, 2);
+  assert.ok(!/combo: 150[^\n]*hyper/.test(src), 'combo 150 is a score bonus only');
+});
+
+test('every local file the page and its modules name is shipped', () => {
+  const missing = [];
+  const need = (from, ref) => { const f = path.posix.normalize(path.posix.join(from, ref)); if (!shipped.includes(f)) missing.push(f); };
+  for (const m of src.matchAll(/<script[^>]* src="\.\/([^"]+)"/g)) need('', m[1]);
+  for (const [f, s] of Object.entries(text)) {
+    if (!/\.m?js$/.test(f)) continue;
+    const dir = path.posix.dirname(f);
+    for (const m of s.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) need(dir, m[1]);
+    for (const m of s.matchAll(/['"](\.\/[\w./-]+\.(?:webp|png|mp3|mp4))['"]/g)) need(dir, m[1]);
+  }
+  for (const id of ['hexatron', 'triarch', 'vantaPrism', 'eclipseSovereign']) for (const k of ['', 'gate-', 'arena-', ...(id === 'hexatron' ? [] : ['terrain-'])]) need('assets/space', k + id + '.webp');
+  assert.deepStrictEqual(missing, []);
+});
+
+test('live analytics keep their consent-safe allow-list and the public save key is unchanged', () => {
+  assert.ok(/googletagmanager\.com\/gtag\/js\?id=G-/.test(src));
+  assert.ok(/if \(GA_EVENTS\.indexOf\(name\) === -1\) return;/.test(src));
+  assert.ok(src.includes("const SAVE_KEY = 'rhythmVoidSave.v1';") && src.includes("const OLD_SAVE_KEY = 'neonOrbitSave.v1';"));
+});
+
+test('every 3D boss module exports a builder and the stage knows all nine', () => {
+  const stage = text['titans/stage.mjs'];
+  for (const [id, file] of Object.entries({ triarch: 'triarch', vantaPrism: 'prism', eclipseSovereign: 'eclipse', cyberDragon: 'voraxis', ufo: 'visitor', archon: 'archon', mothership: 'mothership', metronox: 'metronox', nullstar: 'nullstar' })) {
+    assert.ok(new RegExp(id + ":\\(\\)=>import\\('\\./" + file + "\\.mjs'\\)").test(stage), id);
+    assert.ok(/export async function create\(/.test(text[`titans/${file}.mjs`]), file);
+  }
+});

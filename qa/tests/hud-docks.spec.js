@@ -13,7 +13,7 @@
 //     starts with gameplay music. One touchend + its click count as one press.
 // Saucer footprint = 1.3 x targetR around each anchor (dome, disc and glow).
 const { test, expect } = require('@playwright/test');
-const { boot, writeResult } = require('./harness');
+const { boot, writeResult } = require('./flight-probes');
 const fs = require('fs');
 const path = require('path');
 
