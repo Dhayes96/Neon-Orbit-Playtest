@@ -375,7 +375,13 @@ function create(){
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},get travel(){return exit?.travel||0}};
 }
-try{
+// Ask on a spare canvas first. A browser without WebGL 2 is a supported way to
+// play, on the flat artwork, so it should not start by logging errors.
+const capable=(()=>{try{
+ const gl=document.createElement('canvas').getContext('webgl2');gl?.getExtension('WEBGL_lose_context')?.loseContext();return !!gl;
+}catch{return false}})();
+if(!capable)layer.remove();
+else try{
  window.RVCubex=create();
 }catch(e){
  console.warn('The 3D lunar flight requires WebGL 2.',e);layer.remove();

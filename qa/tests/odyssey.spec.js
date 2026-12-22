@@ -86,7 +86,7 @@ test('no WebGL: every boss still arrives, fights and falls with its flat portrai
     expect(await page.evaluate(() => TitanStage.on)).toBe(false);
     await page.evaluate(() => { bossActive = false; activeBoss = null; state = 'playing'; Flight.abort(); FirstJump.reset(); notes = []; });
   }
-  expect(errors.filter((e) => !/WebGL|Error creating/i.test(e))).toEqual([]);
+  expect(errors, 'a supported way to play: it logs no errors').toEqual([]);
 });
 
 test('the picture never moves the fight: aim points, rings and strike times are the same with the 3D stage and without it', async ({ page }) => {
