@@ -37,7 +37,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
  function insist(ultra){
   if(pinned||keen===ultra)return;keen=ultra;
-  if(slow)regrade(ultra?1:0);else least=ultra?2:0;
+  least=ultra?(slow?1:2):0;if(slow)regrade(ultra?1:0);
  }
  // Reflections are a second copy of the hall. They are the first thing to go.
  function thrift(t){t.world.traverse(o=>{if(o.userData.mirror)o.visible=false;const u=o.material?.uniforms?.solid;if(u)u.value=1})}

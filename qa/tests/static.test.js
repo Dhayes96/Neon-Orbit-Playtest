@@ -99,5 +99,5 @@ test('picture grades: a fight slower than its song steps down one grade at a tim
 test('picture grades: one hitch or a tab switch changes nothing; Ultra holds the lens; software rendering starts flat', async () => {
   const d = await director(); feed(d, 16.7, false, 20); feed(d, 16.7, true, 5); for (const ms of [180, 900, 5000, 120]) d.pace(ms, true); feed(d, 16.7, true, 5); assert.strictEqual(d.grade, 3);
   const u = await director(); u.insist(true); feed(u, 16.7, false, 20); feed(u, 60, true, 60); assert.strictEqual(u.grade, 2);
-  const s = await director({ slow: true }); assert.strictEqual(s.grade, 0); assert.strictEqual(s.prepare('triarch'), null); s.insist(true); assert.strictEqual(s.grade, 1);
+  const s = await director({ slow: true }); assert.strictEqual(s.grade, 0); assert.strictEqual(s.prepare('triarch'), null); s.insist(true); assert.strictEqual(s.grade, 1); feed(s, 90, true, 60); assert.strictEqual(s.grade, 1, 'Ultra was asked for: it stays');
 });
