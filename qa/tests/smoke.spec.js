@@ -55,7 +55,7 @@ test('start run: real click starts audio + sequencer + note spawning, 10s with n
   const lo = 0.9 * audioS / avgDur, hi = 1.1 * audioS / avgDur;
   let gaps = 0; for (let i = 1; i < win.length; i++) if (win[i].when - win[i - 1].when > 1.5 * win[i - 1].stepDur) gaps++;
   const diag = await page.evaluate(() => { const d = window.__smokeDiag; clearInterval(d.timer);
-    return { reanchors: d.reanchors, skipped: d.skipped, timerMaxMs: Math.round(d.timerMax), timerOver100: d.timerOver100 }; });
+    return { chip: window.RVCubex ? [RVCubex.slow ? 'none' : 'yes', Math.round(RVCubex.effort)].join(' ') : 'no 3D', reanchors: d.reanchors, skipped: d.skipped, timerMaxMs: Math.round(d.timerMax), timerOver100: d.timerOver100 }; });
   const clocks = { wallS: +wallS.toFixed(2), audioS: +audioS.toFixed(2), audioPerWall: +(audioS / wallS).toFixed(3),
     steps: stepsIn, expected: [+lo.toFixed(1), +hi.toFixed(1)], gaps, bpm: [w0.bpm, w1.bpm], ...diag };
   console.log('smoke-clocks ' + JSON.stringify(clocks));

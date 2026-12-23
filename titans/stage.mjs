@@ -49,6 +49,13 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  const slots=new Map(),up=new T.Vector3(0,1,0),v=new T.Vector3(),m=new T.Matrix4(),c=new T.Color();
  let lens=null,tilt=null,tiltAt=0,mounted=null,solo=null;
  const quiet=e=>console.warn('This boss will use its flat portrait.',e);
+ // Shaders are built off the main path, for the surface they will really be drawn on: with the lens on
+ // that is a linear one, and a program made for the screen would have to be made again at first sight.
+ let proof=null;
+ function rehearse(group,scene,low=false){
+  const was=renderer.getRenderTarget(),through=!low&&grade>=2&&api.lens!==false;
+  try{renderer.setRenderTarget(through?proof||=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType}):null);return renderer.compileAsync(group,cam,scene)}finally{renderer.setRenderTarget(was)}
+ }
  // One giant is built at a time, in slices, well before it is needed.
  let queue=Promise.resolve();
  function prepare(id,low=false){
@@ -66,7 +73,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
     t.boss.visible=false;t.id=id;
     // compile against the real light rig before anyone is watching
     fury||=createFury();const group=new T.Group(),home=fury.group.parent;group.add(t.boss,t.world,fury.group);t.boss.visible=true;
-    try{await renderer.compileAsync(group,cam,rig.scene)}catch{}
+    try{await rehearse(group,rig.scene,low)}catch{}
     group.remove(t.boss,t.world,fury.group);home?.add(fury.group);t.boss.visible=false;
     if(slots.get(id)!==s){release(t);return null}
     s.titan=t;return t;
@@ -263,6 +270,6 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
  function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}dropLand();tilt=null}
  function lost(){lens?.dispose();lens=null}
- const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
+ const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,rehearse,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;
 }

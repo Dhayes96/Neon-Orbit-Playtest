@@ -348,15 +348,21 @@ export function orb(name,x,y,z,r,{turn=0,gain=1,additive=false}={}){
  const P=new T.Vector3(),E=new T.Vector3(),Q=new T.Quaternion(),spin=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),turn),M4=new T.Matrix4(),UP=new T.Vector3(0,1,0);
  m.onBeforeRender=(_r,_s,c)=>{P.setFromMatrixPosition(m.matrixWorld);E.setFromMatrixPosition(c.matrixWorld);Q.setFromRotationMatrix(M4.lookAt(E,P,UP)).multiply(spin);m.matrixWorld.compose(P,Q,m.scale)};return m;
 }
+let backstage=null;
+export const onArrival=f=>{backstage=f};
 // Put a world under a group. Resolves when its pieces are in place.
 export function raise(root,name,terra,{full=name,movers=[]}={}){
- const group=new T.Group(),waiting=[];root.add(group);const state={group,chunks:new Map(),ready:false,gone:false,meshes:[],then_(f){state.ready?f(state):waiting.push(f)}};
+ const group=new T.Group(),waiting=[],here=isHere(name);root.add(group);const state={group,chunks:new Map(),ready:false,gone:false,meshes:[],then_(f){state.ready?f(state):waiting.push(f)}};
  state.done=fetchWorld(name).catch(e=>{if(full===name)throw e;return fetchWorld(full)}).then(w=>{if(state.gone)return state;state.end=w.end;
   for(const p of w.parts){const m=new T.Mesh(p.g,terra.material(p.k));m.position.set(...p.o);m.scale.setScalar(p.s);m.updateMatrix();m.matrixAutoUpdate=false;m.userData.kind=p.k;m.userData.shared=true;group.add(m);state.meshes.push(m);if(!state.chunks.has(p.c))state.chunks.set(p.c,[]);state.chunks.get(p.c).push(m)}
   // parts that move are kept out of the land; the world hands out copies
   for(const c of movers)for(const m of state.chunks.get(c)||[]){group.remove(m);state.meshes.splice(state.meshes.indexOf(m),1)}
   state.spawn=(c,x,y,z)=>{const g=new T.Group();for(const m of state.chunks.get(c)||[]){const o=new T.Mesh(m.geometry,m.material);o.position.copy(m.position);o.position.x-=x;o.position.y-=y;o.position.z-=z;o.scale.copy(m.scale);o.updateMatrix();o.matrixAutoUpdate=false;o.userData.shared=true;g.add(o)}group.add(g);return g};
-  state.ready=true;for(const f of waiting)f(state);return state}).catch(e=>{console.warn('This world keeps its older ground.',e);state.failed=true;return state});
+  const show=()=>{state.ready=true;for(const f of waiting)f(state);return state};
+  // one that arrives while the game is running has its shaders built first, off to the side
+  if(here||!backstage)return show();
+  const one=new Map(),group2=new T.Group();for(const m of state.meshes)if(!one.has(m.userData.kind))one.set(m.userData.kind,new T.Mesh(m.geometry,m.material));group2.add(...one.values());
+  group.visible=false;return Promise.race([Promise.resolve(backstage(group2)).catch(()=>{}),new Promise(go=>setTimeout(go,4000))]).then(()=>{group.visible=true;return state.gone?state:show()})}).catch(e=>{console.warn('This world keeps its older ground.',e);state.failed=true;return state});
  return state;
 }
 

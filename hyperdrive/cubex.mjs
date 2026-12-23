@@ -9,7 +9,7 @@ import {createSaucer} from './saucer.mjs';
 import {preload as armPilots} from './rivals.mjs';
 import {createDirector} from '../titans/stage.mjs';
 import {createTrophies} from '../titans/trophies.mjs';
-import {createGlass,fetchWorld,keepOnly,wake as stir} from './terra.mjs';
+import {createGlass,fetchWorld,keepOnly,onArrival,wake as stir} from './terra.mjs';
 
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
 const ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
@@ -46,7 +46,7 @@ function create(){
  let width,height,lite,grain,cap,reduced=false,live=false,actor=null,flight=null,last=null,exit=null;
  const dir=new T.Vector3(),ndc=new T.Vector3(),focus=new T.Vector3();
  const vantage=new T.PerspectiveCamera();
- const slow=effort>9||/SwiftShader|llvmpipe/i.test((()=>{
+ const slow=effort>20||/SwiftShader|llvmpipe/i.test((()=>{
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
  })());
@@ -368,7 +368,7 @@ function create(){
   wake.hide();
   select('home');titans.reset();if(channel)channel.visible=false;orbitOffset=inspected=0;sector=0;last=exit=null;dropBoss();hide();
  }
- titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);
+ titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);onArrival(g=>titans.rehearse(g,scene,lite));
  // A boss outside the campaign route: the same lens, craft and light rig.
  function duel(v){stir();
   if(live)return false;
@@ -425,25 +425,27 @@ function create(){
  wake.hide();
  // Graphics settings: a lighter world, a thinner air.
  function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
- return {pulse:wake.pulse,stir,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,stir,effort,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }
 // Ask on a spare canvas first. A browser without WebGL 2 is a supported way to
 // play, on the flat artwork, so it should not start by logging errors.
 // Some browsers hide the name of a software renderer, so it is also asked to do
-// a little work: any real graphics chip answers in a millisecond or two.
+// a little work: a real graphics chip needs a few milliseconds for it, a processor alone thirty or more.
 function measure(gl){
  const make=(type,text)=>{const o=gl.createShader(type);gl.shaderSource(o,'#version 300 es\n'+text);gl.compileShader(o);return o},q=gl.createProgram();
  gl.attachShader(q,make(gl.VERTEX_SHADER,'void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}'));
  gl.attachShader(q,make(gl.FRAGMENT_SHADER,'precision highp float;uniform float k;out vec4 o;void main(){vec2 p=gl_FragCoord.xy*.01+k;float s=0.;for(int i=0;i<96;i++){s+=sin(p.x*1.7+s)*cos(p.y*1.3-s);p=p*1.01+.03;}o=vec4(fract(s));}'));
- gl.linkProgram(q);gl.useProgram(q);const u=gl.getUniformLocation(q,'k'),px=new Uint8Array(4);let best=1e9;
- for(let i=0;i<6&&best>3;i++){const t=performance.now();gl.uniform1f(u,i);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);best=Math.min(best,performance.now()-t)}
+ gl.linkProgram(q);gl.useProgram(q);const u=gl.getUniformLocation(q,'k'),px=new Uint8Array(4);
+ const time=(size,k)=>{const t=performance.now();gl.viewport(0,0,size,size);gl.uniform1f(u,k);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return performance.now()-t};
+ time(8,.5);let small=1e9,best=1e9;                                  // the first one also builds the program
+ for(let i=0;i<4;i++){small=Math.min(small,time(8,i));const cost=time(512,i+.5)-small;best=Math.min(best,cost);if(best<8||cost>70)break}
  return best;
 }
 let effort=0;
 const capable=(()=>{try{
- const c=document.createElement('canvas');c.width=c.height=256;const gl=c.getContext('webgl2');if(!gl)return false;
+ const c=document.createElement('canvas');c.width=c.height=512;const gl=c.getContext('webgl2');if(!gl)return false;
  effort=measure(gl);gl.getExtension('WEBGL_lose_context')?.loseContext();return true;
 }catch{return false}})();
 if(!capable)layer.remove();

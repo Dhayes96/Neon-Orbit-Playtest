@@ -208,14 +208,17 @@ function risen(group,id){
  points.renderOrder=-45;group.add(sky.group,points,...far);
  const extra=EXTRAS[id]?.(group,terra,look,world);
  let born=+isHere(nameOf(id)),seenAt=performance.now(),thick=0;terra.u.born.value=born;
+ // its pieces go to the graphics chip a few at a time, while the haze still hides them
+ const held=[],sent=new Set();let handed=false;
+ function ration(){let room=90000;for(const m of world.meshes)if(m.visible&&!sent.has(m)){if(room>0){sent.add(m);room-=m.geometry.attributes.position.count}else{m.visible=false;held.push(m)}}handed=true}
  function frame(travel,t,reduced,lift,fog){
   const time=reduced?0:t;clock.value=time;terra.u.clock.value=time;terra.u.shift.value.set(0,0,travel);
   sky.group.position.z=points.position.z=-travel;
   // a world that arrives late comes out of its own haze
-  const now=performance.now();if(world.ready&&born<1){born=Math.min(1,born+Math.min(.34,(now-seenAt)/1400));terra.u.born.value=born*born*(3-2*born)}seenAt=now;
+  const now=performance.now();if(world.ready&&!held.length&&handed&&born<1){born=Math.min(1,born+Math.min(.34,(now-seenAt)/1400));terra.u.born.value=born*born*(3-2*born)}seenAt=now;
   if(thick!==dials.parts){thick=dials.parts;for(const [g,n]of terra.air)g.setDrawRange(0,Math.round(n*Math.min(1,thick/1.5)))}
   // pieces behind the glass, or beyond the haze of a deep valley, are not drawn
-  seen(travel,lift);extra?.(travel,time,lift,far);for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
+  for(const m of held)m.visible=true;held.length=0;seen(travel,lift);if(born<1&&world.ready)ration();extra?.(travel,time,lift,far);for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
  }
  const star=look.optics.star&&new T.Vector3(...look.optics.star).normalize();
  frame.optics={...look.optics,sun:star||null};frame.terra=terra;frame.rig=look.rig;frame.world=world;
