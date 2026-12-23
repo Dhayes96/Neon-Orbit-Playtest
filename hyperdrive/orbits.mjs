@@ -2,7 +2,7 @@
 // independent depth-tested objects. Nothing here is aligned to screen space.
 import * as T from './vendor/three.module.min.js';
 
-import {createTerra,createSky,orb,eclipse,raise,motes,mist,isHere} from './terra.mjs';
+import {createTerra,createSky,orb,eclipse,raise,motes,mist} from './terra.mjs';
 
 export const courses={
  hexatron:{title:'Hexatron • Warforge',accent:'#68e9ff',haze:0x466c87,room:0x244566,depth:.0063,aim:9},
@@ -190,7 +190,7 @@ const EXTRAS={
  }
 };
 // Which lengths of a world can be seen from where.
-const SPAN={hexatron:{gate:[0],land:[],from:-22,bays:[1,12],arena:[13,14],open:true},home:{gate:[3],until:868,land:[0,1,2],back:[0,1,3],from:62,bays:[4,12],hall:[16],arena:[17,18]},
+const SPAN={hexatron:{gate:[0],land:[],from:-22,bays:[1,12],arena:[13,14],open:true},home:{gate:[3],until:868,deep:900,land:[0,1,2],back:[0,1,3],from:62,bays:[4,12],hall:[16],arena:[17,18]},
  triarch:{gate:[0],land:[1],bays:[2,13],arena:[15,16,17,18]},
  eclipseSovereign:{gate:[0],land:[1],from:-8,bays:[2,12],arena:[14,15]},
  vantaPrism:{gate:[22],land:[0,1,2,3,4,5,6,7,8,9,10,11],from:60,bays:[12,10],arena:[23,24,25,26,27]}};
@@ -198,27 +198,27 @@ function curtain(world,id){
  const s=SPAN[id];if(!s)return ()=>{};const [b0,n]=s.bays,z0=s.from??52;
  return (travel,lift=0)=>{if(!world.ready)return;const put=(c,on)=>{for(const m of world.chunks.get(c)||[])m.visible=on},up=lift>.3;
   for(const c of s.land)put(c,travel<(s.back?4:30)||up&&s.back?.includes(c));for(const c of s.gate)put(c,travel<(s.until||200)||up&&s.back?.includes(c));for(const c of s.hall||[])put(c,travel>-160);
-  for(let i=0;i<n;i++){const near=z0-i*66+travel,far=near-66;put(b0+i,far<24&&near>(travel<-120?travel-210:-470))}
+  for(let i=0;i<n;i++){const near=z0-i*66+travel,far=near-66;put(b0+i,far<24&&near>(travel<-120?travel-(s.deep||210):-470))}
   for(const c of s.arena)put(c,travel>(s.open?-120:300))};
 }
 function risen(group,id){
- const look=LOOKS[id],terra=createTerra({...look,lite:dials.lite}),sky=createSky(look),world=raise(group,nameOf(id),terra,{full:id,movers:look.movers||[]}),seen=curtain(world,id);group.userData.terra=true;
+ const look=LOOKS[id],terra=createTerra({...look,lite:dials.lite}),sky=createSky(look),world=raise(group,nameOf(id),terra,{full:id,movers:look.movers||[]}),seen=curtain(world,id);group.userData.terra=true;group.userData.glass=look.optics.glass!==undefined;
  let seed=4839275;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),clock={value:0},points=stars(random,clock);
  const far=look.far.map(q=>orb(...q));if(look.eclipse)far.push(eclipse(clock,...look.eclipse));if(look.bands){const [i,R,v]=look.bands;far.push(bands(far[i],R,v))}
  points.renderOrder=-45;group.add(sky.group,points,...far);
  const extra=EXTRAS[id]?.(group,terra,look,world);
- let born=+isHere(nameOf(id)),seenAt=performance.now(),thick=0;terra.u.born.value=born;
- // its pieces go to the graphics chip a few at a time, while the haze still hides them
- const held=[],sent=new Set();let handed=false;
- function ration(){let room=90000;for(const m of world.meshes)if(m.visible&&!sent.has(m)){if(room>0){sent.add(m);room-=m.geometry.attributes.position.count}else{m.visible=false;held.push(m)}}handed=true}
+ // one that was ready before anyone looked is simply there; one that comes late comes up out of the dark
+ let born=-1,seenAt=0,thick=0,first=0;terra.u.born.value=0;
  function frame(travel,t,reduced,lift,fog){
   const time=reduced?0:t;clock.value=time;terra.u.clock.value=time;terra.u.shift.value.set(0,0,travel);
   sky.group.position.z=points.position.z=-travel;
-  // a world that arrives late comes out of its own haze
-  const now=performance.now();if(world.ready&&!held.length&&handed&&born<1){born=Math.min(1,born+Math.min(.34,(now-seenAt)/1400));terra.u.born.value=born*born*(3-2*born)}seenAt=now;
+  // nothing of it is drawn until all of it can be; if that takes too long, the sky at least
+  const now=performance.now();if(!world.ready&&!world.failed)first||=now;group.visible=world.ready||world.failed||dials.plain||now-first>9000;
+  if(born<0)born=world.ready?1:0;else if(world.ready&&born<1)born=Math.min(1,born+Math.min(.05,(now-seenAt)/900));
+  terra.u.born.value=born*born*(3-2*born);seenAt=now;
   if(thick!==dials.parts){thick=dials.parts;for(const [g,n]of terra.air)g.setDrawRange(0,Math.round(n*Math.min(1,thick/1.5)))}
   // pieces behind the glass, or beyond the haze of a deep valley, are not drawn
-  for(const m of held)m.visible=true;held.length=0;seen(travel,lift);if(born<1&&world.ready)ration();extra?.(travel,time,lift,far);for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
+  seen(travel,lift);extra?.(travel,time,lift,far);for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
  }
  const star=look.optics.star&&new T.Vector3(...look.optics.star).normalize();
  frame.optics={...look.optics,sun:star||null};frame.terra=terra;frame.rig=look.rig;frame.world=world;

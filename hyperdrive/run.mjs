@@ -95,6 +95,7 @@ function init(){
  for(let i=0;i<dustN;i++)dustData.push([(i%2?1:-1)*(3.7+25*rnd(i+180)),(rnd(i*7+4)-.52)*24,rnd(i+315)*125]);
  dustG.setAttribute('position',new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage));
  const dust=new T.LineSegments(dustG,new T.LineBasicMaterial({color:0xb9e9ff,transparent:true,opacity:.22,depthWrite:false}));dust.frustumCulled=false;effects.add(dust);
+ training?.rehearse?.();
  let audio=null,lastNote=-9,lastKills=0,lastStrike=-9,lastContact=-9,hitCount=0;
  let bridgePaused=false, bridgeSfx=true, compactQuality=false, combatAuto=false, entry=1, easyMotion=false, rendered=false;
  const cue=k=>{if(bridgeSfx)playLaserCue(audio,k)};

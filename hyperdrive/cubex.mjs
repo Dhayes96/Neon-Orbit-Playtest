@@ -10,6 +10,7 @@ import {preload as armPilots} from './rivals.mjs';
 import {createDirector} from '../titans/stage.mjs';
 import {createTrophies} from '../titans/trophies.mjs';
 import {createGlass,fetchWorld,keepOnly,onArrival,wake as stir} from './terra.mjs';
+import {tempo,turn} from './stagehand.mjs';
 
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
 const ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
@@ -25,6 +26,7 @@ game.before(layer);
 
 function create(){
  const renderer=new T.WebGLRenderer({canvas:layer,antialias:false,powerPreference:'high-performance'});
+ renderer.debug.checkShaderErrors=false;   // asking every program whether it is well stops everything until it is
  renderer.outputColorSpace=T.SRGBColorSpace;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.34;
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.35,24000);
@@ -60,31 +62,35 @@ function create(){
   layer.style.width=w+'px';layer.style.height=h+'px';
  }
  const AFTER={home:'hexatron',hexatron:'triarch',triarch:'vantaPrism',vantaPrism:'eclipseSovereign'};
- // One destination is resident at a time. What it owns goes when it goes.
+ // One destination is resident at a time, and the next is put up in the wings before it is needed.
+ // What a destination owns goes when it goes.
+ let ahead=null;
+ const put=id=>{const b=new T.Group(),frame=createRealm(b,id);if(lite)frame.terra?.set(true);return {id,body:b,frame}};
+ function strike(b,frame){
+  b.removeFromParent();const resources=new Set();
+  b.traverse(o=>{
+   if(o.userData.shared)return;
+   if(o.isInstancedMesh)resources.add(o);
+   if(o.geometry)resources.add(o.geometry);
+   if(!o.material)return;
+   for(const m of [o.material].flat())resources.add(m);
+  });
+  resources.forEach(a=>a.dispose());frame?.dispose?.();
+ }
+ function lookAhead(id){
+  if(!id||id===realm||ahead?.id===id||live)return;
+  if(ahead)strike(ahead.body,ahead.frame);ahead=null;stir();
+  keepOnly(new Set([nameOf(realm),nameOf(id),'rivals',...(titans?.homes||[])]));ahead=put(id);
+ }
  function select(id){
   if(id===realm)return;
   titans?.unmount();giant=null;gloom=0;
-  if(body){
-   scene.remove(body);
-   const resources=new Set();
-   body.traverse(o=>{
-    if(o.userData.shared)return;
-    if(o.isInstancedMesh)resources.add(o);
-    if(o.geometry)resources.add(o.geometry);
-    if(!o.material)return;
-    for(const m of [o.material].flat()){
-     resources.add(m);
-     for(const a of Object.values(m))if(a?.isTexture)resources.add(a);
-     for(const a of Object.values(m.uniforms||{}))if(a.value?.isTexture)resources.add(a.value);
-    }
-   });
-   resources.forEach(a=>a.dispose());renderRealm?.dispose?.();
-  }
+  if(body)strike(body,renderRealm);
   body=renderRealm=null;realm=id;
+  if(ahead&&(ahead.id!==id)){strike(ahead.body,ahead.frame);ahead=null}
   if(!id)return;if(id!=='home')stir();
   keepOnly(new Set([nameOf(id),nameOf(AFTER[id]||id),'rivals',...(titans?.homes||[])]));
-  body=new T.Group();scene.add(body);renderRealm=createRealm(body,id);if(lite)renderRealm.terra?.set(true);
-  realm=id;
+  const q=ahead||put(id);ahead=null;body=q.body;renderRealm=q.frame;scene.add(body);
   sector=0;exit=null;last=null;dropBoss();
   titans?.prepare(id,!!lite);
  }
@@ -204,6 +210,9 @@ function create(){
   landscape(travel,v.t,lift);
  }
  function outside(v){stir();
+  // the next realm is raised while this one is still being played, a little in every pause
+  if(!slow&&v.stage<50&&(v.stage%10>=8||v.stage%10===0))lookAhead(AFTER[realm]);
+
   if(live)return;
   select(v.realm||'home');
   if(channel)channel.visible=false;
@@ -290,14 +299,14 @@ function create(){
   select(id);if(id!=='home')titans.mount(body,id,END);giant=null;
   origin=last?.kind==='drift'?last.travel:(realm==='home'?-400:-200);
   exit=null;
-  const effects=new T.Group();effects.visible=false;scene.add(effects);armPilots().catch(()=>{});
-  // pilots and wreckage arrive while the craft still falls: build their shaders then, not in the fight
-  setTimeout(()=>{if(flight?.effects===effects)try{renderer.compile(scene,cam)}catch{}},900);
+  const effects=new T.Group();effects.visible=false;scene.add(effects);const hulls=armPilots().catch(()=>{});
 
   let travel=0;
-  flight={connect,renderer,scene,cam,ship,animate,effects,resize,realm,terra:renderRealm?.terra||null,course:courses[realm],
+  flight={connect,renderer,scene,cam,ship,animate,effects,resize:(w,h)=>resize(w,h,!!lite),realm,terra:renderRealm?.terra||null,course:courses[realm],
    // the run is seen through the same lens as everything else
    draw(rush=0){shine();mirror();titans.shoot(scene,{low:lite,reduced,rush},null,0,renderRealm?.optics||null)},
+   // pilots, wreckage and fire are tried out while the craft still falls, not in the fight
+   rehearse(){return hulls.then(()=>turn()).then(()=>flight?.effects===effects&&titans.rehearse(effects,scene,lite,{live:()=>flight?.effects===effects}))},
    active(){
     wake.hide();live=true;effects.visible=ship.visible=true;ship.scale.setScalar(1);
     return true;
@@ -368,7 +377,7 @@ function create(){
   wake.hide();
   select('home');titans.reset();if(channel)channel.visible=false;orbitOffset=inspected=0;sector=0;last=exit=null;dropBoss();hide();
  }
- titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);onArrival(g=>titans.rehearse(g,scene,lite));
+ titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);onArrival((g,live)=>titans.rehearse(g,scene,lite,{live,glass:g.userData.glass}));
  // A boss outside the campaign route: the same lens, craft and light rig.
  function duel(v){stir();
   if(live)return false;
@@ -416,7 +425,7 @@ function create(){
  const trophies=createTrophies(renderer,{slow});
  // Preflight the first shaders before the music starts. Use a tiny hidden
  // viewport, so cold shader compilation cannot stall the first note.
- resize(48,84,true);select('home');
+ resize(48,84,true);dials.plain=slow;select('home');for(const o of scene.children)if(o!==body)titans.rehearse(o,scene,lite).catch(()=>{});
  cam.position.set(0,460,15.5);cam.rotation.x=-.32;
  ship.position.set(0,453,2.7);
  landscape(-1060,0);
@@ -424,8 +433,8 @@ function create(){
  renderer.render(scene,cam);
  wake.hide();
  // Graphics settings: a lighter world, a thinner air.
- function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
- return {pulse:wake.pulse,stir,effort,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(ahead){strike(ahead.body,ahead.frame);ahead=null}if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
+ return {pulse:wake.pulse,stir,tempo,fit:(w,h,low)=>{if(!live)resize(w,h,low)},whole:()=>renderRealm?.world.done,lookAhead,get up(){return !!renderRealm?.world.ready||!!renderRealm?.world.failed},effort,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }

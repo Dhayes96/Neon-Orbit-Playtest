@@ -3,6 +3,7 @@
 // Everything is generated, deterministic and offline. Nothing owns a clock,
 // calls Math.random or touches a note.
 import * as T from '../hyperdrive/vendor/three.module.min.js';
+import {turn} from '../hyperdrive/stagehand.mjs';
 export {T};
 export const PI=Math.PI,TAU=PI*2;
 export const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
@@ -159,7 +160,17 @@ export function texture(source,{srgb=false,repeat=1,aniso=4,nearest=false}={}){
  t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t;
 }
 // Tiling value noise, evaluated on a lattice so a bake stays below a frame or two.
-export function noiseField(n,cells,octaves,seed,ridged=false){
+const fields=new Map();
+export function noiseField(...o){const k='n'+o;let f=fields.get(k);if(!f){const g=noiseRows(...o);for(;;){const q=g.next();if(q.done){f=q.value;break}}if(growing)fields.set(k,f)}return f}
+export function crackField(...o){const k='c'+o;let f=fields.get(k);if(!f){const g=crackRows(...o);for(;;){const q=g.next();if(q.done){f=q.value;break}}if(growing)fields.set(k,f)}return f}
+// The recipes a giant is going to ask for, worked out in the pauses between frames.
+let growing=0;
+export async function grow(recipes){
+ growing++;
+ for(const [kind,...o]of recipes){const k=kind+o;if(fields.has(k))continue;const g=(kind==='c'?crackRows:noiseRows)(...o);for(;;){const q=g.next();if(q.done){fields.set(k,q.value);break}await turn()}}
+ return ()=>{if(!--growing)fields.clear()};
+}
+function* noiseRows(n,cells,octaves,seed,ridged=false){
  const f=new Float32Array(n*n);let amp=1,total=0,c=cells;
  for(let o=0;o<octaves;o++,c*=2,amp*=.5){
   if(c>n)break;
@@ -174,32 +185,29 @@ export function noiseField(n,cells,octaves,seed,ridged=false){
     if(ridged)v=1-Math.abs(v*2-1);
     f[y*n+x]+=v*amp;
    }
+   if((y&63)===63)yield;
   }
   total+=amp;
  }
  for(let i=0;i<f.length;i++)f[i]/=total;
  return f;
 }
+// A map is only worked out when the chip asks for it: some of what a giant brings along is never looked at.
+const later=(n,fill)=>{const t=new T.DataTexture(null,n,n);let d=null;t.image={width:n,height:n,get data(){if(!d){d=fill(new Uint8Array(n*n*4));fill=null}return d}};t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;return t};
 // Tangent-space normals from a tiling height field.
 export function normals(h,n,strength=2){
- const d=new Uint8Array(n*n*4);
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const l=h[y*n+(x+n-1)%n],r=h[y*n+(x+1)%n],a=h[((y+n-1)%n)*n+x],b=h[((y+1)%n)*n+x];
-  const nx=(l-r)*strength,ny=(a-b)*strength,k=127.5/Math.sqrt(nx*nx+ny*ny+1),i=4*(y*n+x);
-  d[i]=127.5+nx*k;d[i+1]=127.5+ny*k;d[i+2]=127.5+k;d[i+3]=255;
- }
- const t=new T.DataTexture(d,n,n);t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
- return texture(t);
+ return texture(later(n,d=>{
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const l=h[y*n+(x+n-1)%n],r=h[y*n+(x+1)%n],a=h[((y+n-1)%n)*n+x],b=h[((y+1)%n)*n+x];
+   const nx=(l-r)*strength,ny=(a-b)*strength,k=127.5/Math.sqrt(nx*nx+ny*ny+1),i=4*(y*n+x);
+   d[i]=127.5+nx*k;d[i+1]=127.5+ny*k;d[i+2]=127.5+k;d[i+3]=255;
+  }return d}));
 }
 export function dataMap(n,fn,srgb=false){
- const d=new Uint8Array(n*n*4);
- for(let i=0;i<n*n;i++){const c=fn(i%n,i/n|0,i);d[4*i]=clamp(c[0])*255;d[4*i+1]=clamp(c[1])*255;d[4*i+2]=clamp(c[2])*255;d[4*i+3]=c[3]===undefined?255:clamp(c[3])*255}
- const t=new T.DataTexture(d,n,n);t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
- return texture(t,{srgb});
+ return texture(later(n,d=>{for(let i=0;i<n*n;i++){const c=fn(i%n,i/n|0,i);d[4*i]=clamp(c[0])*255;d[4*i+1]=clamp(c[1])*255;d[4*i+2]=clamp(c[2])*255;d[4*i+3]=c[3]===undefined?255:clamp(c[3])*255}return d}),{srgb});
 }
 const memo=new Map();
-let mark=0;
-export const rest=()=>{const n=performance.now();if(n-mark<6)return;return new Promise(go=>setTimeout(()=>{mark=performance.now();go()},0))};
+export const rest=turn;
 export const once=(key,make)=>{if(!memo.has(key))memo.set(key,make());return memo.get(key)};
 export function forget(){for(const v of memo.values())for(const t of [v].flat())(t?.isTexture?[t]:Object.values(t||{})).forEach(x=>x?.isTexture&&x.dispose());memo.clear()}
 
@@ -249,10 +257,10 @@ export const stone=(seed=5,{n=512,strength=5.5,cells=4}={})=>once('stone'+seed+n
   orm:dataMap(n,(x,y,i)=>[1,clamp(.72+.4*(a[i]-.5)),0])};
 });
 // Cell borders (0 on a crack) for lava fissures, ice and marble.
-export function crackField(n,count,seed,warp=.06){
+function* crackRows(n,count,seed,warp=.06){
  const r=rng(seed),pts=[];for(let j=0;j<count;j++)for(let i=0;i<count;i++)pts.push((i+.1+.8*r())/count,(j+.1+.8*r())/count);
  const wx=noiseField(n,6,4,seed+5),wy=noiseField(n,6,4,seed+6),f=new Float32Array(n*n);
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+ for(let y=0;y<n;y++){if((y&31)===31)yield;for(let x=0;x<n;x++){
   const i=y*n+x,u=x/n+(wx[i]-.5)*warp*2,v=y/n+(wy[i]-.5)*warp*2,cx=Math.floor(u*count),cy=Math.floor(v*count);
   let d1=9,d2=9;
   for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){
@@ -261,7 +269,7 @@ export function crackField(n,count,seed,warp=.06){
    const d=dx*dx+dy*dy;if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d;
   }
   f[i]=(Math.sqrt(d2)-Math.sqrt(d1))*count;
- }
+ }}
  return f;
 }
 

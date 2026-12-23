@@ -308,7 +308,10 @@ test('the ones that fight back: one holds ahead, gathers a shot for a beat and f
   await page.evaluate(() => Flight._quiet(true));
   const r = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => clockNow() - startTime, out = {};
-    const s0 = Flight._s(), side = Flight._safe(now() + 2)[0] > 0 ? -1 : 1, X = side * s0.G.X * 0.8;   // (away from the safe point: a shot is never aimed onto it)
+    const s0 = Flight._s(), W = s0.G.X * 0.8, t0 = now();
+    // (away from the safe point, wherever it goes while the shot is gathered and in the air: a shot is never aimed onto it)
+    const room = (x) => { let m = 9; for (let u = 1; u < 5.5; u += 0.1) m = Math.min(m, Math.abs(Flight._safe(t0 + u)[0] - x)); return m; };
+    const side = room(-W) > room(W) ? -1 : 1, X = side * W;
     Flight._set({ gx: X, gy: 0, snap: true });
     const f = Flight._foe('raider', { hp: 999 });
     const shot = () => Flight._s().rocks.find((o) => o.from && !o.__seen);

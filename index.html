@@ -81,6 +81,7 @@
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
       overscroll-behavior: none;
     }
 
@@ -4824,8 +4825,8 @@ function prewarm(routeId){
  if(loading)loading.then(()=>{
    if(renderer&&stage?.hidden&&window.RVCubex?.ready){
      const w=innerWidth,h=innerHeight;
-     renderer.draw(w,h,Math.min(.24,200/h),id,0,0,0,'stock','inside',null,
-       cockpitPlane(w,h,0,0,false),'dock');
+     return renderer.warm(w,h,Math.min(.24,200/h),cockpitPlane(w,h,0,0,false)).then(()=>renderer&&stage?.hidden&&renderer.draw(w,h,Math.min(.24,200/h),id,0,0,0,'stock','inside',null,
+       cockpitPlane(w,h,0,0,false),'dock'));
    }
  }).catch(degraded);
  return loading;
@@ -9699,6 +9700,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     }
     setTimeout(checkAudioUnlocked, 500);
 
+    TitanStage.arrive();   // the world first, then the first ring
     trackEvent('start_run', { mode: runWasDaily ? 'daily' : save.difficulty, tapMode: save.settings.tapMode, musicVibe: save.settings.musicVibe });
     if (runWasDaily) trackEvent('daily_challenge_start', { date: todayKey() });
   }
@@ -20037,7 +20039,7 @@ void main(){
       // Background, target glide and particles keep animating for life.
       updateTarget(t);
       if (FirstJump.phase==='descent') { if(Flight.approach)Flight.update(dt,t); FirstJump.land(t); }
-      else if (t >= levelPauseUntil) endLevelPause(t);
+      else if (!TitanStage.waiting(t) && t >= levelPauseUntil) endLevelPause(t);
     } else if (state === 'bossIntro') {
       // Boss entrance: field is clear, no drain, dramatic hold. Music plays on.
       updateTarget(t);
@@ -25921,6 +25923,7 @@ void main(){
       return;
     }
     if (!FirstJump.spatial && !TitanStage.covers && !WorldFX.kindFor(theme.id)) fxSafe(() => Warp.draw(tgt.x,tgt.y,1));
+    fxSafe(() => TitanStage.streaks(t));
     if (realmPlanet && !TitanStage.covers) drawVisitorCraft(t);
     if (Fleet.alliesOn) fxSafe(() => Fleet.drawAlliesBack(t));   // Star-Warrior's mothership, behind the boss
     if (dodge && dodge.legend) fxSafe(() => dodgeDrawLegend(t, 'back'));   // a secret boss's legend: the world goes dark round it

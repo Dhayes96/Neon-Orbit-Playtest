@@ -8,15 +8,20 @@ const webgl = (page) => page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');
   gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl;
 });
+// 3D all the way, with the dials that only cost time on a processor turned down: these check what happens, not how it looks
+const LEAN = { preset: 'custom', from: 'ultra', own: { res: 0.6, aa: 0, world: 'light', mirror: 0, glow: 100, parts: 0.4, blur: false, shafts: false } };
 async function run(page, save = {}) {
-  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', ...(save.settings || {}) } } });
+  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', gfx: LEAN, ...(save.settings || {}) } } });
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
   return errors;
 }
 // (Ultra: machines without a GPU otherwise start with the flat portraits. static.test.js covers the grades.)
 // a steady pair of hands: taps each ring at its own time, and never runs dry
-const bot = (page) => page.evaluate(() => { window.__bot ||= setInterval(() => {
+// (without a graphics chip one 3D frame can take over a second; every ring it swallows must not end the run mid-frame)
+const bot = (page) => page.evaluate(() => { const end = window.endGame;
+  if (!window.__bot) window.endGame = function (o) { if (!(o && o.toMenu) && energy <= 0) { energy = 100; return; } return end.apply(this, arguments); };
+  window.__bot ||= setInterval(() => {
   if (state !== 'playing' && state !== 'bossBattle') return;
   energy = 100; const t = clockNow() - startTime;
   for (const n of notes) if (!n.hit && !n.missed && !n.__b && t >= n.hitTime + audioOffset() - .004) { n.__b = 1; handleTap(null, true); break; }
@@ -171,6 +176,7 @@ test('the full lens draws a giant at every size, and a drop in grade keeps the f
   await page.evaluate(() => { RVCubex.titans.grade = 3; return RVCubex.titans.prepare('metronox', false); });
   await bot(page); await enter(page, 'metronox');
   await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 45000 });
+  await page.evaluate(() => { save.settings.gfx = { preset: 'ultra' }; RVGraphics.apply(); });   // everything on, for this one
   for (const [width, height] of [[390, 844], [844, 390], [820, 1180], [1280, 720]]) {
     await page.setViewportSize({ width, height }); await page.waitForTimeout(1500);
     const lit = await page.evaluate(() => { const c = document.getElementById('rvFoundry'), k = document.createElement('canvas'); k.width = k.height = 32;
@@ -355,4 +361,34 @@ test('every core and every power has its picture, and the loadout shows them', a
   await page.evaluate(() => { showScreen('settings'); refreshSettings(); });
   await expect.poll(() => page.locator('#abilityGrid canvas.ab-core').count()).toBe(7);
   expect(real(errors)).toEqual([]);
+});
+
+// The world is up before the first ring. Machines without a graphics chip never wait, so the test plays both parts:
+// a real chip, and a world that is still on its way.
+const slowWorld = async (page) => {
+  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, tutorialDone: true, settings: { music: true, lowGraphics: false } } });
+  await page.waitForFunction(() => window.RVCubex?.ready);
+  await page.evaluate(() => { window.__up = false; window.RVCubex = Object.create(window.RVCubex, { slow: { value: false }, up: { get: () => window.__up } }); });
+  return errors;
+};
+const seen = (page) => page.evaluate(() => ({ state, rings: notes.length, energy, misses: runStats.misses, waiting: TitanStage.arriving, t: clockNow() - startTime }));
+test('a run opens on its world: no ring, no drain and no miss before the land is there', async ({ page }) => {
+  const errors = await slowWorld(page);
+  await page.evaluate(() => startGame(false)); await page.waitForTimeout(2500);
+  const wait = await seen(page); expect(wait).toMatchObject({ state: 'levelup', rings: 0, misses: 0, waiting: true }); expect(wait.energy).toBe(100);
+  await page.evaluate(() => { window.__first = null; const end = setInterval(() => { if (notes.length) { window.__first = notes[0].hitTime - (clockNow() - startTime); clearInterval(end); } }, 4); window.__up = true; });
+  await page.waitForFunction(() => state === 'playing' && window.__first !== null);
+  expect(await page.evaluate(() => window.__first / leadTime), 'the first ring comes with its full approach').toBeGreaterThan(0.6);
+  expect((await seen(page)).waiting).toBe(false);
+  // the next run finds the world standing: nothing to wait for
+  await page.evaluate(() => startGame(false)); expect((await seen(page)).state).toBe('playing');
+  expect(real(errors)).toEqual([]);
+});
+test('a world that never arrives does not keep the player waiting for ever, and pausing the wait is safe', async ({ page }) => {
+  const errors = await slowWorld(page);
+  await page.evaluate(() => startGame(false)); await page.waitForTimeout(600);
+  await page.evaluate(() => pauseGame()); await page.waitForTimeout(600); expect((await seen(page)).state).toBe('paused');
+  await page.evaluate(() => requestResume());
+  await page.waitForFunction(() => state === 'playing', null, { timeout: 30000 });
+  await page.waitForFunction(() => notes.length > 0); expect(real(errors)).toEqual([]);
 });

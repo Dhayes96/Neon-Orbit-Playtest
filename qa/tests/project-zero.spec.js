@@ -193,9 +193,19 @@ for (const [W, H] of [[844, 390], [667, 375], [390, 844], [1024, 768]]) {
     await page.waitForTimeout(1300);
     expect(await inView(['zfCase', 'zfClose']), 'the case').toEqual([]);
     await page.waitForFunction(() => ZeroFiles.phase === 'doc', null, { timeout: 8000 });
-    await page.waitForTimeout(2300);
-    expect(await inView(['zfDoc', 'zfSkip']), 'the dossier').toEqual([]);
-    expect(await page.evaluate(() => { const p = document.querySelector('.zf-paper').getBoundingClientRect(), t = document.querySelector('.zf-top').getBoundingClientRect(); return p.top >= t.bottom - 1 || p.right <= t.left + 1; }), 'the dossier clears the top buttons').toBe(true);
+    // measured in the page: the dossier turns to the evidence by itself, and a busy test machine could look too late
+    const doc = await page.evaluate(async () => {
+      let last = null;
+      for (let i = 0; i < 80 && ZeroFiles.phase === 'doc'; i++) {
+        const r = document.getElementById('zfDoc').getBoundingClientRect(), k = document.getElementById('zfSkip').getBoundingClientRect(), p = document.querySelector('.zf-paper').getBoundingClientRect(), t = document.querySelector('.zf-top').getBoundingClientRect();
+        const ok = (q) => q.width > 0 && q.left >= -1 && q.top >= -1 && q.right <= innerWidth + 1 && q.bottom <= innerHeight + 1;
+        if (r.width) last = { doc: ok(r), skip: ok(k), clear: p.top >= t.bottom - 1 || p.right <= t.left + 1 };
+        if (i > 22 && last) break;
+        await new Promise((go) => setTimeout(go, 100));
+      }
+      return last;
+    });
+    expect(doc, 'the dossier fits and clears the top buttons').toEqual({ doc: true, skip: true, clear: true });
     await page.waitForFunction(() => ZeroFiles.phase === 'evidence', null, { timeout: 8000 });
     expect(await inView(['zfFrame', 'zfClock']), 'the evidence frame').toEqual([]);
     expect(await page.evaluate(() => document.getElementById('zfFrame').getBoundingClientRect().height), 'a usable frame height').toBeGreaterThan(Math.min(260, H - 120));
