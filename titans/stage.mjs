@@ -76,7 +76,10 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
     try{await rehearse(group,rig.scene,low)}catch{}
     group.remove(t.boss,t.world,fury.group);home?.add(fury.group);t.boss.visible=false;
     if(slots.get(id)!==s){release(t);return null}
-    s.titan=t;return t;
+    s.titan=t;
+    // its hall is put up in the wings too, so walking on stage costs nothing
+    if(OWN.has(id)){const l=s.land=lay(id);try{await l.frame.world.done;if(s.land===l)await rehearse(l.group,rig.scene,low)}catch{}}
+    return t;
    }catch(e){s.failed=true;quiet(e);return null}
   });
   return s.promise;
@@ -86,7 +89,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   const seen=new Set();for(const root of[t.boss,t.world])root.traverse(o=>{if(o.isInstancedMesh)seen.add(o);if(o.geometry)seen.add(o.geometry);for(const q of[o.material].flat())if(q)seen.add(q)});
   seen.forEach(o=>o.dispose?.());t.dispose?.();
  }
- function retire(id){const s=slots.get(id);if(!s)return;slots.delete(id);if(s.titan){if(mounted?.titan===s.titan)mounted=null;release(s.titan)}}
+ function retire(id){const s=slots.get(id);if(!s)return;slots.delete(id);if(s.land){discard(s.land);s.land=null}if(s.titan){if(mounted?.titan===s.titan)mounted=null;release(s.titan)}}
  const ready=id=>grade&&slots.get(id)?.titan||null;
 
  // ---------------------------------------------------------------- placement
@@ -183,7 +186,9 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
 
  // ------------------------------------------------------- stand-alone duels
- function dropLand(){const l=solo?.land;if(!l)return;solo.land=null;l.group.removeFromParent();l.frame.dispose?.();l.group.traverse(o=>{if(o.userData.shared)return;o.geometry?.dispose();for(const m of[o.material].flat())m?.dispose?.()})}
+ const lay=id=>{const group=new T.Group();group.userData.terra=true;return {id,group,frame:createRealm(group,id),on:false}};
+ function dropLand(){const l=solo?.land;if(!l)return;solo.land=null;discard(l)}
+ function discard(l){l.group.removeFromParent();l.frame.dispose?.();l.group.traverse(o=>{if(o.userData.shared)return;o.geometry?.dispose();for(const m of[o.material].flat())m?.dispose?.()})}
  // The hall replaces what stood here as soon as it has arrived.
  function hall(t,o){
   const l=solo.land;if(!l)return null;
@@ -199,7 +204,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
    solo.titan=t;solo.scene.add(t.boss,t.world);t.world.position.set(0,0,0);skies(t,1);tilt=null;
   }
   const id=t.id;if(solo.land&&solo.land.id!==id){solo.scene.remove(solo.land.group);dropLand()}
-  if(OWN.has(id)&&!solo.land){const group=new T.Group();group.userData.terra=true;solo.scene.add(group);solo.land={id,group,frame:createRealm(group,id),on:false}}
+  if(OWN.has(id)&&!solo.land){const s=slots.get(id);solo.land=s?.land||lay(id);if(s)s.land=null;solo.scene.add(solo.land.group)}
   return true;
  }
  // the craft under the reticle, at the depth it always flies

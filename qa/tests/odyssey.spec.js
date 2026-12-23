@@ -16,7 +16,10 @@ async function run(page, save = {}) {
 }
 // (Ultra: machines without a GPU otherwise start with the flat portraits. static.test.js covers the grades.)
 // a steady pair of hands: taps each ring at its own time, and never runs dry
-const bot = (page) => page.evaluate(() => { window.__bot ||= setInterval(() => {
+// (without a graphics chip one 3D frame can take over a second; every ring it swallows must not end the run mid-frame)
+const bot = (page) => page.evaluate(() => { const end = window.endGame;
+  if (!window.__bot) window.endGame = function (o) { if (!(o && o.toMenu) && energy <= 0) { energy = 100; return; } return end.apply(this, arguments); };
+  window.__bot ||= setInterval(() => {
   if (state !== 'playing' && state !== 'bossBattle') return;
   energy = 100; const t = clockNow() - startTime;
   for (const n of notes) if (!n.hit && !n.missed && !n.__b && t >= n.hitTime + audioOffset() - .004) { n.__b = 1; handleTap(null, true); break; }
