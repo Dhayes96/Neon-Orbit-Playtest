@@ -26,7 +26,9 @@ function slowInflate(src){
  return out.subarray(0,n);
 }
 // The page comes first: worlds start travelling once everything else has landed.
-const settled=typeof document==='undefined'||document.readyState==='complete'?Promise.resolve():new Promise(go=>{addEventListener('load',()=>(window.requestIdleCallback||(f=>setTimeout(f,60)))(()=>go(),{timeout:900}),{once:true});setTimeout(go,8000)});
+// Worlds are big. Nothing is fetched until something is about to show one, or the game says it is a good time.
+let open=null;const settled=typeof document==='undefined'?Promise.resolve():new Promise(go=>{open=go});
+export const wake=()=>open?.();
 const breathe=()=>new Promise(go=>setTimeout(go,0));
 async function unpack(name){
  await settled;

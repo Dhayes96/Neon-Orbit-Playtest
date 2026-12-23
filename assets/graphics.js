@@ -55,7 +55,6 @@ function createGraphics(){
   }
   const segs={gfxRes:['res',Number],gfxAA:['aa',Number],gfxWorld:['world',String],gfxMirror:['mirror',Number],gfxParts:['parts',Number]};
   function wire(){
-    if(!s().gfx&&s().spaceQuality==='lite'&&s().lowGraphics!==true){state();settle();}   // the old Lite choice becomes Medium
     document.querySelectorAll('#gfxSeg button').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.g)));
     for(const [id,[key,to]]of Object.entries(segs))document.querySelectorAll('#'+id+' button').forEach(b=>b.addEventListener('click',()=>tune(key,to(b.dataset.v))));
     for(const [id,key]of[['gfxBlur','blur'],['gfxShafts','shafts']])$(id)?.addEventListener('change',e=>tune(key,e.target.checked));

@@ -242,10 +242,11 @@ test('secret realms and the sectors past 50 show the real craft, solid on every 
       await new Promise((r) => setTimeout(r, 1200)); energy = 100;
       const real = CanvasRenderingContext2D.prototype.drawImage, used = [];
       CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) { if (src === RVCubex.portrait.hull) used.push([this.globalCompositeOperation, this.globalAlpha]); return real.call(this, src, ...a); };
-      draw(clockNow() - startTime); CanvasRenderingContext2D.prototype.drawImage = real;
-      return { state, used };
+      const inWorld = () => TitanStage.hull; draw(clockNow() - startTime); CanvasRenderingContext2D.prototype.drawImage = real;
+      return { state, used, modelled: inWorld() };
     }, realm);
-    expect(got.used.length, String(realm)).toBeGreaterThan(0);
+    // once the world of that sector's owner is in, the craft is the 3D model itself
+    expect(got.used.length > 0 || got.modelled, String(realm)).toBe(true);
     for (const [mode, alpha] of got.used) { expect(mode).toBe('source-over'); expect(alpha).toBeGreaterThan(.75); }
   }
 });

@@ -47,12 +47,21 @@ function createTitanStage(){
     for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
     if(state==='menu')shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
   }
+  // A world is a few megabytes. The first one is fetched once a run is on, or after some quiet seconds in the
+  // menu; never while the menu is playing something, nor ahead of time on a slow or metered connection.
+  let stirred=false,quiet=0;
+  function supply(run,calm,now){
+    if(stirred)return;
+    const c=navigator.connection,thrifty=!!c&&(c.saveData||/2g|3g/.test(c.effectiveType||'')),slow=window.RVCubex.slow,idle=calm&&!ZeroFiles.open;
+    if(run?!slow||stage>=5:idle&&quiet&&now-quiet>5000&&!thrifty&&!slow){stirred=true;window.RVCubex.stir();}
+    quiet=idle?quiet||now:0;
+  }
   function warm(){
     shelve();
     const d=director();if(!d)return;
     // Wall time is read only to judge the load, never to place anything.
     const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle',calm=state==='menu';
-    d.insist(save.settings.spaceQuality==='ultra');
+    d.insist(save.settings.spaceQuality==='ultra');supply(run,calm,now);
     // the menu shows what this screen can do; every 3D view is held against it
     if((run||calm)&&!document.hidden)d.pace(wall?now-wall:0,!calm&&(on()||!!road||FirstJump.spatial));
     wall=run||calm?now:0;

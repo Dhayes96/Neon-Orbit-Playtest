@@ -7,7 +7,7 @@ import {createLens} from './lens.mjs';
 import {clearBeyond} from './land.mjs';
 import {createFury} from './fury.mjs';
 import {createRealm,hasLook} from '../hyperdrive/orbits.mjs';
-import {fetchWorld} from '../hyperdrive/terra.mjs';
+import {fetchWorld,wake} from '../hyperdrive/terra.mjs';
 
 const cast={
  triarch:()=>import('./triarch.mjs'),vantaPrism:()=>import('./prism.mjs'),eclipseSovereign:()=>import('./eclipse.mjs'),
@@ -55,7 +55,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   if(!cast[id]||!grade)return null;
   low=low||grade<2;
   let s=slots.get(id);if(s)return s.promise;
-  if(OWN.has(id))fetchWorld(id).catch(()=>{});
+  if(OWN.has(id)){wake();fetchWorld(id).catch(()=>{})}
   s={id,titan:null,failed:false,used:0};slots.set(id,s);
   s.promise=queue=queue.catch(()=>{}).then(async()=>{
    if(slots.get(id)!==s)return null;

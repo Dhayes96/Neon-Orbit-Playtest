@@ -9,7 +9,7 @@ import {createSaucer} from './saucer.mjs';
 import {preload as armPilots} from './rivals.mjs';
 import {createDirector} from '../titans/stage.mjs';
 import {createTrophies} from '../titans/trophies.mjs';
-import {createGlass,fetchWorld,keepOnly} from './terra.mjs';
+import {createGlass,fetchWorld,keepOnly,wake as stir} from './terra.mjs';
 
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
 const ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
@@ -81,7 +81,7 @@ function create(){
    resources.forEach(a=>a.dispose());renderRealm?.dispose?.();
   }
   body=renderRealm=null;realm=id;
-  if(!id)return;
+  if(!id)return;if(id!=='home')stir();
   keepOnly(new Set([nameOf(id),nameOf(AFTER[id]||id),'rivals',...(titans?.homes||[])]));
   body=new T.Group();scene.add(body);renderRealm=createRealm(body,id);if(lite)renderRealm.terra?.set(true);
   realm=id;
@@ -203,7 +203,7 @@ function create(){
   animate(reduced,.28+.58*carry,0,0,still);
   landscape(travel,v.t,lift);
  }
- function outside(v){
+ function outside(v){stir();
   if(live)return;
   select(v.realm||'home');
   if(channel)channel.visible=false;
@@ -286,7 +286,7 @@ function create(){
   animate(reduced,1-k*.5);
   last={...v,travel,bank:response,at:performance.now()/1000};vantage.copy(cam);render();
  }
- function begin(id){
+ function begin(id){stir();
   select(id);if(id!=='home')titans.mount(body,id,END);giant=null;
   origin=last?.kind==='drift'?last.travel:(realm==='home'?-400:-200);
   exit=null;
@@ -370,13 +370,13 @@ function create(){
  }
  titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);
  // A boss outside the campaign route: the same lens, craft and light rig.
- function duel(v){
+ function duel(v){stir();
   if(live)return false;
   wake.hide();if(!titans.duel(v))return false;
   last=null;if(layer.hidden)layer.hidden=false;return true;
  }
  // The road to that boss: its world, seen from further out.
- function vista(v){
+ function vista(v){stir();
   if(live)return false;
   wake.hide();if(!titans.vista(v))return false;if(realm)select('');                       // the campaign's worlds can go
   last=null;if(layer.hidden)layer.hidden=false;return true;
@@ -425,7 +425,7 @@ function create(){
  wake.hide();
  // Graphics settings: a lighter world, a thinner air.
  function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
- return {pulse:wake.pulse,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,stir,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }
