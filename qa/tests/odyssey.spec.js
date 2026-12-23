@@ -113,7 +113,12 @@ test('losing to a giant leaves it standing behind the result, and the next run s
   await enter(page, 'triarch');
   await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 30000 });
   await page.waitForTimeout(500);
-  await page.evaluate(() => { energy = 0; endGame(); });
+  // A slow machine can trip the game's own stall pause here. A run never ends while it is paused, so resume first.
+  await page.waitForFunction(() => {
+    if (state === 'paused') { document.getElementById('pauseResumeBtn').click(); return false; }
+    if (state !== 'bossBattle' || !TitanStage.on || !document.getElementById('pauseOverlay').hidden && document.getElementById('pauseOverlay').classList.contains('show')) return false;
+    energy = 0; endGame(); return true;
+  }, null, { timeout: 30000, polling: 200 });
   await page.waitForSelector('#overScreen:not(.hidden)');
   await page.waitForFunction(() => document.getElementById('rvFoundry').hidden, null, { timeout: 15000 });
   await page.click('#retryBtn');

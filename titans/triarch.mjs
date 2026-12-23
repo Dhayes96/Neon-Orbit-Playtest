@@ -232,7 +232,7 @@ export async function create({renderer}){
    else if(next&&next.pre&&a.phase>=1&&lane===(a.side?0:2))lift=.04*Math.sin(s.t*26);          // the decoy twitch
    if(struck<.34){const q=1-ease(.08,.34,struck);if(q>fall){fall=q;threat=1}hit=Math.max(hit,1-ease(0,.34,struck))}
    hit=Math.max(hit,fall**4);
-   const at=s.reach(lane,1.55),up=s.reach(lane,1.15);up.y+=1.36;const y=mix(up.y+lift*.55,at.y+.62,fall),p=up.lerp(at,fall);p.y=y;p.x*=mix(.97,1,fall);
+   const at=s.reach(lane,1.55),up=s.reach(lane,1.15);up.y+=1.36;/* never across its own face */if(Math.abs(up.x)<.6)up.y=Math.min(up.y,-.56);const y=mix(up.y+lift*.55,at.y+.62,fall),p=up.lerp(at,fall);p.y=y;p.x*=mix(.97,1,fall);
    const out=go*(1-ease(.35,1,lift)*.96),bob=s.motion?.03*Math.sin(s.t*2.4+lane*2)*(1-fall):0;p.y+=bob;
    // a live wire back to the joint it left
    if(out>.05){const j=arms[arm].hub.getWorldPosition(new T.Vector3()),w=boss.localToWorld(p.clone());s.fury.beam(j,w,{w0:a.size*.10,w1:a.size*.12,power:out*(.30+.5*fall)*Math.min(1,threat),color:0xff3148,core:.36})}
