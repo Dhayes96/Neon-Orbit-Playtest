@@ -165,6 +165,14 @@ for (const [key, finale, title] of [['abyss', 'starEater', 'STAR-EATER'], ['plan
     test.setTimeout(150000);
     const errors = await toSecret(page, key);
     await page.waitForTimeout(1500);
+    // Voraxis and Archon have to change into their higher form first: no blow, however big, skips that
+    if (await page.evaluate(() => !!DODGE_BOSSES[activeBoss.id].higher)) {
+      const held = await page.evaluate(() => { damageBoss(bossMaxHealth, false, true); return { asc: dodge.asc, share: bossHealth / bossMaxHealth, fin: !!dodge.fin }; });
+      expect(held.asc, 'it starts to change').toBeTruthy();
+      expect(held.share, 'and holds there until it has').toBeGreaterThan(0.4);
+      expect(held.fin).toBe(false);
+      await page.waitForFunction(() => dodge.form === 1, null, { timeout: 60000 });
+    }
     // knock it down to its last phase and past the floor
     const fl = await page.evaluate(() => { bossHealth = Math.ceil(bossMaxHealth * 0.1); finishBossDamage(); damageBoss(bossMaxHealth, false, true); return { hp: bossHealth, max: bossMaxHealth, phase: bossPhase, fin: dodge.fin, alive: bossActive }; });
     expect(fl.alive).toBe(true);

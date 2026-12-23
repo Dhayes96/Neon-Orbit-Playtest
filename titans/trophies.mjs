@@ -161,7 +161,7 @@ const parts={
 
 // ------------------------------------------------------------ the photograph
 export function createTrophies(renderer,{slow=false}={}){
- const shelf=new Map(),jobs=[],scene=new T.Scene(),cam=new T.PerspectiveCamera(22,1,.1,40);let busy=false,off=false,making=null;
+ const shelf=new Map(),jobs=[],scene=new T.Scene(),cam=new T.PerspectiveCamera(22,1,.1,40);let busy=false,off=false;const making=new Set();
  const key=new T.DirectionalLight(0xffffff,2.6),fill=new T.DirectionalLight(0x9cc0ff,1.5),kick=new T.DirectionalLight(0xffb890,1.4);key.position.set(-3,6,6);fill.position.set(5,1,4);kick.position.set(2,-5,2);scene.add(new T.HemisphereLight(0xcfe0ff,0x2c2430,.9),key,fill,kick);
  const D=9;
  function shoot(w,h,px){
@@ -177,34 +177,42 @@ export function createTrophies(renderer,{slow=false}={}){
  }
  const free=root=>root.traverse(o=>{o.geometry?.dispose();for(const x of[o.material].flat())if(x&&!Object.values(mats).includes(x))x.dispose()});
  const pause=()=>new Promise(go=>setTimeout(go,slow?30:12));
+ // Nothing is photographed while a song is being played, not even the rest of a
+ // roll already begun. A picture the song itself needs goes first.
+ async function clear(id){while(!off&&api.hold?.(id)){const i=jobs.findIndex(j=>!api.hold(j));if(i>=0)await make(jobs.splice(i,1)[0]);else await new Promise(go=>setTimeout(go,180))}}
+ // Shaders are built off to the side, so the first picture is not a stutter.
+ const proof=new T.WebGLRenderTarget(4,4,{samples:4});proof.isXRRenderTarget=true;proof.texture.internalFormat='RGBA8';proof.texture.colorSpace=T.SRGBColorSpace;
+ async function rehearse(root){scene.add(root);root.visible=true;const was=renderer.getRenderTarget();let done;try{renderer.setRenderTarget(proof);done=renderer.compileAsync(scene,cam)}finally{renderer.setRenderTarget(was);root.visible=false;scene.remove(root)}await done}
  const FRAMES=13,SWAY=.46;
  async function core(id){
   const m=metals(renderer),spec=cores[id],model=await spec.build(m),rack=new T.Group(),ring=harness(spec.color,m);rack.add(model,ring);ring.rotation.set(-.16,.10,0);const y0=model.rotation.y,x0=model.rotation.x;
-  const frames=[],n=slow?1:FRAMES;await pause();scene.add(rack);rack.visible=false;
-  for(let i=0;i<n;i++){const u=n>1?i/(n-1)*2-1:0;rack.visible=true;model.rotation.y=y0+u*SWAY;model.rotation.x=x0+.05*Math.sin(u*3);ring.rotation.y=.10-u*.20;frames.push(shoot(1.34,1.34,slow?160:224));rack.visible=false;await pause()}
+  const frames=[],n=slow?1:FRAMES;await pause();await clear(id);await rehearse(rack);scene.add(rack);
+  for(let i=0;i<n;i++){await clear(id);const u=n>1?i/(n-1)*2-1:0;rack.visible=true;model.rotation.y=y0+u*SWAY;model.rotation.x=x0+.05*Math.sin(u*3);ring.rotation.y=.10-u*.20;frames.push(shoot(1.34,1.34,slow?160:224));rack.visible=false;await pause()}
   scene.remove(rack);free(rack);const q=hex(spec.color).getHexString();return {frames,size:1.34,color:'#'+q,rgb:[0,2,4].map(i=>parseInt(q.slice(i,i+2),16))};
  }
  async function part(id){
-  const m=metals(renderer),s=parts[id],g=await s.build(m),w=s.w||s.size,h=s.h||s.size;await pause();scene.add(g);const c=shoot(w,h,slow?Math.round(s.px*.6):s.px);scene.remove(g);free(g);
+  const m=metals(renderer),s=parts[id],g=await s.build(m),w=s.w||s.size,h=s.h||s.size;await pause();await clear(id);await rehearse(g);await clear(id);g.visible=true;scene.add(g);const c=shoot(w,h,slow?Math.round(s.px*.6):s.px);scene.remove(g);free(g);
   const out={img:c,w:w*2,h:h*2};
   if(id==='saw'||id==='disc'){ // the same blade, too quick to see
    const k=document.createElement('canvas');k.width=k.height=c.width;const q=k.getContext('2d');q.translate(c.width/2,c.width/2);const n=14;for(let i=0;i<n;i++){q.save();q.rotate(i/n*TAU/6);q.globalAlpha=1/(i+1);q.drawImage(c,-c.width/2,-c.width/2);q.restore()}out.blur=k}
   return out;
  }
+ async function make(id){
+  making.add(id);try{shelf.set(id,await (cores[id]?core:part)(id))}catch(e){shelf.set(id,null);console.warn('A trophy keeps its drawn picture.',id,e)}
+  making.delete(id);await pause();
+ }
  async function work(){
   if(busy||off)return;busy=true;
   while(jobs.length&&!off){
    if(api.hold?.(jobs[0])){await new Promise(go=>setTimeout(go,180));continue}       // never while a song is being played
-   const id=jobs.shift(),kind=cores[id]?core:part;making=id;
-   try{shelf.set(id,await kind(id))}catch(e){shelf.set(id,null);console.warn('A trophy keeps its drawn picture.',id,e)}
-   await pause();
+   await make(jobs.shift());
   }busy=false;
  }
  const GEAR={quantize:['corner'],hexSaw:['saw'],triLaser:['razor'],prismGuard:['shard0','shard1'],eventHorizon:['orbit'],phantomStep:['dial','hand'],bigBang:['girdle','fang'],starWarrior:['collar']};
  const api={hold:null,GEAR,
   // ask for something to be ready; the first asked for is the first made
-  want(...ids){for(const id of ids){if(!id||shelf.has(id)||id===making||jobs.includes(id)||!(cores[id]||parts[id]))continue;jobs.push(id)}work()},
-  rush(...ids){for(const id of [...ids].reverse()){if(!id||shelf.has(id)||id===making||!(cores[id]||parts[id]))continue;const i=jobs.indexOf(id);if(i>=0)jobs.splice(i,1);jobs.unshift(id)}work()},
+  want(...ids){for(const id of ids){if(!id||shelf.has(id)||making.has(id)||jobs.includes(id)||!(cores[id]||parts[id]))continue;jobs.push(id)}work()},
+  rush(...ids){for(const id of [...ids].reverse()){if(!id||shelf.has(id)||making.has(id)||!(cores[id]||parts[id]))continue;const i=jobs.indexOf(id);if(i>=0)jobs.splice(i,1);jobs.unshift(id)}work()},
   core:id=>shelf.get(id)||null,part:id=>shelf.get(id)||null,has:id=>shelf.has(id),get pending(){return jobs.length+(busy?1:0)},
   stop(){off=true;jobs.length=0}};
  return api;

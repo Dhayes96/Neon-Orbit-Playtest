@@ -27,6 +27,7 @@ function createTitanStage(){
     const shelf=window.RVCubex?.trophies;if(!shelf)return;
     const core=(state==='menu'?save.equippedAbility:abilityId)||'none',key=state+core+stage;if(key===asked)return;asked=key;
     shelf.hold||=id=>(state==='playing'||state==='bossBattle'||state==='bossIntro')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'));
+    if(window.RVCubex.slow)return;                                    // no graphics chip: the drawn stand-ins play, and only the loadout asks for pictures
     if(core!=='none')shelf.rush(...(shelf.GEAR[core]||[]),core);
     if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');
     for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
