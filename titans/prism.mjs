@@ -2,6 +2,10 @@
 // heart, hanging in a vault grown from living ice.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,neon,halo,motes,mist,burst,noiseField,crackField,dataMap,normals,once,rest} from './kit.mjs';
 import {fbm,value} from './land.mjs';
+import {swing,gather,land,release,DOWN} from './fury.mjs';
+const lenses=[];
+// how far the shard that keeps a lane has come down to it
+function lens(act,lane){let k=0,b=0;for(const e of act.strikes){if(!e.aim?.includes(lane))continue;if(e.to>=0){const all=Math.min(.95,e.to+Math.max(0,e.age));k=Math.max(k,ease(0,all*.7,all-e.to))}else{k=Math.max(k,1-ease(.16,.62,-e.to));b=Math.max(b,1-ease(0,.3,-e.to))}}return {k,b}}
 
 const veins=()=>once('veins',()=>{const n=512,a=noiseField(n,5,7,17),b=noiseField(n,12,6,71,true),c=crackField(n,9,29,.07);return dataMap(n,(x,y,i)=>[a[i],b[i]**1.4,clamp(c[i]*1.4)])});
 // Fake dispersion: each flat facet refracts the view ray into a moving field
@@ -224,8 +228,9 @@ export async function create({renderer,low}){
  const boom=burst([...orb.map(o=>o.o)],5),flare=halo(0xd6b8ff,5,1);boss.add(flare);
  return {boss,world,shore,curtain,fog:{color:0x2c6aa6,density:.0074},light:{hemi:[0x9fd0ff,0x24305c,1],key:[0xbfe6ff,2.2,-3,9,-4],fill:[0xc8b8ff,1.4,4,3,6],kick:[0x7aa8ff,.6,-3,-4,5]},
   depth:56,tilt:.105,fit:1,bloom:1,vignette:.22,
+  strikes:true,
   frame(s){
-   const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion;
+   const {t,arrive:k,phase,flash,thump,heat,rage,act}=s,m=s.motion,W=swing(act,null,{draw:.80,snap:.12,rest:.42}),wind=W.wind*(1-W.blow),blow=W.blow,look=s.look?.[0]||0,g=gather(act);
    for(const x of[ice,frost,rearMat,heartMat,...glass]){x.uniforms.time.value=t}
    floorMat.uniforms.time.value=t;floorMat.uniforms.charge.value=heat+thump*.18;back1.material.uniforms.time.value=t;
    shafts.forEach(o=>o.tick(t));vapour.forEach(o=>o.tick(t));snow.tick(t);dust.tick(t);
@@ -238,19 +243,27 @@ export async function create({renderer,low}){
    flare.power((1-ease(0,.35,Math.abs(k-.66)))*.6*(k<1?1:0));
    const grow=back(.34,.72,k),sway=m?Math.sin(t*.42):0;
    body.position.y=m?.03*Math.sin(t*1.1):0;
-   body.rotation.set((m?.035*Math.sin(t*.63):0)-flash*.05,sway*.17+(1-out(.2,.8,k))*3.4,(m?.018*Math.sin(t*.5):0));
+   body.rotation.set((m?.035*Math.sin(t*.63):0)-flash*.05+wind*.26-blow*.40,sway*.17+(1-out(.2,.8,k))*3.4+look*.14+wind*.22*(act?.side?1:-1),(m?.018*Math.sin(t*.5):0)-look*.05);
+   body.position.y+=wind*.10-blow*.07;body.position.z=-wind*.20+blow*.34;
    body.scale.set(Math.max(.02,grow),Math.max(.02,.10+.90*out(.24,.66,k)),Math.max(.02,grow));
    for(const x of glass){x.uniforms.flash.value=flash*.34;x.uniforms.charge.value=heat+thump*.12}
    heartMat.uniforms.charge.value=heat*1.5+rage*.5+thump*.2;heartMat.uniforms.flash.value=flash*.15;
    girdle.power(.9+.22*thump+heat*.6+flash*.5);bezel.power(.52+heat*.5+flash*.5+(phase>1?.16*Math.sin(t*21):0));
    aura.power(.72+.2*thump+heat*.7+flash*.4);
    const blink=(t*.17%1)<.022?0:1,w=ease(.74,.9,k)*blink;eyeMat.opacity=w;eyeMat.color.setScalar(1+heat*.4);stare.forEach(h=>h.power(w*(.55+heat*1.5+.12*thump+rage*.3)));
-   ray.power(heat>.35?(heat-.35)*1.5:0);
+   ray.power(0);
    orb.forEach(({o,x,y,s:z,a,i})=>{
     const q=out(.02+i*.05,.56+i*.05,k),show=i<3||phase>=i-2,u=m?t*.5+i*1.9:i,near=1-heat*.26;
     o.visible=show;o.position.set(x*near*(2.4-1.4*q)+(m?.035*Math.sin(u):0),y*near+(m?.05*Math.cos(u*1.3):0)+(1-q)*(i%2?1:-1),.05+(m?.18*Math.sin(u*.8):0));
     o.rotation.set(m?.1*Math.sin(u):0,(m?u*.7:0)*.35+(1-q)*5,a+(m?.07*Math.sin(u*.9):0));o.scale.setScalar(z*q);
+    // three of its shards are lenses. They swing down between the point and the
+    // lanes, and the light goes through them.
+    if(act&&i<3){const lane=[0,2,1][i],w=lens(act,lane);if(w.k>0){const p=s.reach(lane,1.05);p.y+=1.02;p.x*=.80;o.updateMatrixWorld();release(boss,o,p,DOWN,w.k*q,1);o.scale.setScalar(mix(z*q,.34,w.k)*(1+w.b*.25));lenses[lane]=o}}
    });
+   if(act){const tip=s.from(body,V(0,-1.02*.62,.30)),z=act.size;for(const e of act.strikes)if(e.aim)for(const l of e.aim){const a=-e.to,mid=lenses[l]?lenses[l].getWorldPosition(V()):tip,to=act.at[l],end=to.clone().addScaledVector(to.clone().sub(mid).normalize(),z);
+     if(e.to>0&&e.to<.55&&e.age>=0){const q=1-e.to/.55;s.fury.beam(tip,mid,{w0:z*.08,w1:z*.06,power:q*.8,color:0xb58cff,core:.45});s.fury.beam(mid,to,{w0:z*.03,w1:z*.05,power:q*.45,color:0xb58cff,core:.5});s.fury.glow(mid,{size:z*(.6+1.6*q),power:q,color:0xc8a4ff})}
+     else if(a>=-.001&&a<.30){const v=a>.12?ease(.12,.30,a):0;s.fury.beam(tip,mid,{w0:z*.42,w1:z*.22,tail:v*.96,power:1.1,color:0xa974ff});s.fury.beam(mid,end,{w0:z*.20,w1:z*1.0,tail:v*.96,power:1.15,color:0xa974ff});s.fury.glow(mid,{size:z*2.4,power:1-v,color:0xd8bcff})}}
+    s.fury.glow(tip,{size:z*(1+2.2*g),power:g*(1-blow*.3)+blow*.6,color:0xb58cff});land(s,{color:0xb07cff,size:z*2.6})}
   },
   dispose(){}};
 }

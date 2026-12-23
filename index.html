@@ -17591,7 +17591,11 @@ void main(){
   }
 
   // ---- drawing: the row the UFO rides, the telegraphs, the impacts ----
-  function dodgeEye() { const r = bossR(); return [bossX(), bossY() + r * 0.03]; }
+  function dodgeEye() {
+    const m = TitanStage.muzzle(); if (m) return m;      // the mouth, the eye, the staff: wherever this one fires from
+    const r = bossR(), p = TitanStage.pose(clockNow() - startTime);
+    return [bossX() + (p ? p.x * r : 0), bossY() + r * (0.03 + (p ? p.y : 0))];
+  }
   function dodgeShape(x, y, r, shape) {
     ctx.beginPath();
     if (shape === 'square') ctx.rect(x - r * 0.92, y - r * 0.92, r * 1.84, r * 1.84);
@@ -17600,6 +17604,22 @@ void main(){
       for (let j = 0; j < n; j++) { const an = a0 + j / n * Math.PI * 2, px = x + Math.cos(an) * q, py = y + Math.sin(an) * q; if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
       ctx.closePath();
     } else ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+  // Cubex's block: a piece of the same armour, with the same lit edges
+  function dodgeBlock(x, y, hs, bc, yaw, pitch, heat) {
+    const v = CUBE_V.map((q) => proj3(rot3(q, yaw, pitch, 0), hs * 0.92)), alpha = ctx.globalAlpha;
+    ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
+    for (const f of CUBE_F.map((q) => ({ v: q.v, n: rot3(q.n, yaw, pitch, 0) })).filter((q) => q.n[2] > -0.05).sort((a, b) => a.n[2] - b.n[2])) {
+      const q = f.v.map((i) => v[i]), lit = Math.max(0, -f.n[1]) * 0.5 + Math.max(0, f.n[2]) * 0.28;
+      const g = ctx.createLinearGradient(q[0][0], q[0][1], q[2][0], q[2][1]), k = Math.round(26 + 70 * lit);
+      g.addColorStop(0, `rgb(${k + 14},${k + 20},${k + 26})`); g.addColorStop(1, `rgb(${k >> 1},${k >> 1},${(k >> 1) + 5})`);
+      ctx.globalAlpha = alpha; ctx.fillStyle = g; quadRect(q, -1, -1, 1, 1); ctx.fill();
+      ctx.fillStyle = 'rgba(4,6,9,.62)'; quadRect(q, -0.72, -0.72, 0.72, 0.72); ctx.fill();
+      ctx.fillStyle = bc[1] || bc[0]; ctx.globalAlpha = alpha * (0.35 + 0.65 * heat); quadRect(q, -0.36, -0.36, 0.36, 0.36); ctx.fill();
+      ctx.fillStyle = '#0a0d08'; ctx.globalAlpha = alpha; quadRect(q, -0.24, -0.24, 0.24, 0.24); ctx.fill();
+      ctx.strokeStyle = bc[0]; ctx.lineWidth = Math.max(1.6, hs * 0.07); quadRect(q, -1, -1, 1, 1); ctx.stroke();
+    }
+    ctx.restore();
   }
   function dodgeBeam(ex, ey, p, w1, alpha, col) {
     const nx = -(p.y - ey), ny = p.x - ex, nl = Math.hypot(nx, ny) || 1, w0 = 5;
@@ -17641,6 +17661,7 @@ void main(){
     const a = dodge.atk;
     if (a && a.called) {
       const [ex, ey] = dodgeEye(), K = a.K, u = a.unit * a.b;
+      const solid = TitanStage.strikes;              // a 3D giant throws its own attack; only the reticles are drawn here
       // A clustered volley stays inside its lane, even on small phones.
       const dr = a.chain ? Math.min(targetR * 0.68, dx * 0.31) : targetR * 0.8;
       const ph = a.locked ? (((t - a.lockAt) / u) % 1 + 1) % 1 : 0, pulse = Math.pow(1 - ph, 2);
@@ -17656,8 +17677,8 @@ void main(){
           if (s.done) {
             if (after < 0.34) {
               const f = Math.pow(1 - after / 0.34, 2);
-              ctx.globalAlpha = f; ctx.fillStyle = '#ffffff'; dodgeShape(p.x, p.y, dr * (1 + 0.5 * (1 - f)), K.shape); ctx.fill();
-              if (a.kind !== 'sweep' && a.kind !== 'crush' && a.kind !== 'feint' && a.kind !== 'broadside' && a.kind !== 'meteor' && !s.dyn && !(a.kind === 'starEater' && !s.lingerUntil))
+              ctx.globalAlpha = solid ? f * 0.28 : f; ctx.fillStyle = '#ffffff'; dodgeShape(p.x, p.y, dr * (1 + 0.5 * (1 - f)), K.shape); ctx.fill();
+              if (!solid && a.kind !== 'sweep' && a.kind !== 'crush' && a.kind !== 'feint' && a.kind !== 'broadside' && a.kind !== 'meteor' && !s.dyn && !(a.kind === 'starEater' && !s.lingerUntil))
                 dodgeBeam(ex, ey, p, dr * (a.kind === 'cannon' ? 1.5 : 0.9), f * 0.9, a.kind === 'cannon' ? '#ff5a3d' : (a.kind === 'probe' || a.kind === 'fold' || a.kind === 'contact') ? '#5ef2ff' : (a.kind === 'breath' || a.kind === 'starEater') ? '#ff7a1a' : DODGE.danger);
             }
           } else if (live) {
@@ -17672,7 +17693,7 @@ void main(){
               const an = -Math.PI / 2 + k * Math.PI * 2;
               ctx.globalAlpha = 0.9; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(an) * rr, p.y + Math.sin(an) * rr); ctx.stroke();
             }
-            if (a.kind === 'gaze' || a.kind === 'split' || a.kind === 'signal') {   // the line of fire
+            if (!solid && (a.kind === 'gaze' || a.kind === 'split' || a.kind === 'signal')) {   // the line of fire
               ctx.globalAlpha = 0.12 + 0.2 * k + 0.12 * pulse; ctx.lineWidth = 1.5 + 2 * k; ctx.strokeStyle = '#ffb199';
               ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(p.x, p.y); ctx.stroke();
             }
@@ -17692,7 +17713,7 @@ void main(){
               }
             } else {
               ctx.globalAlpha = 0.34; ctx.strokeStyle = '#ffb199'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); dodgeShape(p.x, p.y, dr, K.shape); ctx.stroke(); ctx.setLineDash([]);
-              ctx.globalAlpha = 0.14; ctx.lineWidth = 1.5; ctx.setLineDash([3, 8]); ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.setLineDash([]);
+              if (!solid) { ctx.globalAlpha = 0.14; ctx.lineWidth = 1.5; ctx.setLineDash([3, 8]); ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.setLineDash([]); }
             }
           }
         }
@@ -17709,11 +17730,16 @@ void main(){
       });
       ctx.globalCompositeOperation = 'source-over';
       // --- each attack's own body ---
-      if (a.kind === 'crush') {
+      if (solid && a.kind !== 'pull') { /* its own blades, shells and beams are already on the way */ }
+      else if (a.kind === 'crush') {
         // Cubex: a block hangs over your spot, follows you until it locks, then falls
         const i = a.locked ? a.strikes[0].danger[0] : dodge.st, p = sts[i], hs = targetR * 0.66;
         if (after0 < 0.3) {
-          const fall = after0 >= 0 ? 1 : Math.pow(k0, 3), y = p.y - targetR * 3.1 * (1 - fall) - (after0 >= 0 ? 0 : Math.sin(t * 18) * 2 * k0);
+          // thrown: it leaves Cubex's own chest, hangs over you, then drops
+          const fall = after0 >= 0 ? 1 : Math.pow(k0, 3), thrown = BossMotion.animated() ? BossArrival.ease(t - a.callAt, 0, Math.min(0.5, a.b)) : 1;
+          const y = (p.y - targetR * 3.1 * (1 - fall) - (after0 >= 0 ? 0 : Math.sin(t * 18) * 2 * k0)) * thrown + ey * (1 - thrown);
+          ctx.save(); ctx.translate((ex - p.x) * (1 - thrown), 0);
+          if (thrown < 1) { ctx.translate(p.x, y); ctx.rotate((1 - thrown) * 2.4); ctx.scale(0.35 + 0.65 * thrown, 0.35 + 0.65 * thrown); ctx.translate(-p.x, -y); }
           ctx.globalAlpha = (a.locked ? 0.95 : 0.5) * (after0 >= 0 ? 1 - after0 / 0.3 : 1);
           if (a.locked && after0 < 0 && k0 > .4 && BossMotion.animated()) {
             ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = bc[0];
@@ -17724,15 +17750,8 @@ void main(){
             }
             ctx.stroke(); ctx.restore();
           }
-          ctx.fillStyle = 'rgba(6,10,4,0.82)'; ctx.fillRect(p.x - hs, y - hs, hs * 2, hs * 2);
-          ctx.save(); ctx.translate(p.x,y);
-          ctx.fillStyle = bc[0]; ctx.globalAlpha *= .26;
-          ctx.beginPath(); ctx.moveTo(-hs,-hs); ctx.lineTo(hs,-hs); ctx.lineTo(hs*.55,-hs*.55);
-          ctx.lineTo(-hs*.55,-hs*.55); ctx.lineTo(-hs*.55,hs*.55); ctx.lineTo(-hs,hs); ctx.fill();
-          ctx.globalAlpha *= 1.6; ctx.fillStyle = bc[1] || bc[0]; ctx.fillRect(-hs*.96, hs*.71, hs*1.92, hs*.21);
+          dodgeBlock(p.x, y, hs, bc, (p.x - W / 2) / W * 0.9 + (1 - fall) * 0.5, 0.42 - 0.34 * fall, k0);
           ctx.restore();
-          ctx.strokeStyle = bc[0]; ctx.lineWidth = 3; ctx.strokeRect(p.x - hs, y - hs, hs * 2, hs * 2);
-          ctx.strokeStyle = bc[1] || bc[0]; ctx.lineWidth = 1.5; ctx.strokeRect(p.x - hs * 0.55, y - hs * 0.55, hs * 1.1, hs * 1.1);
         }
       } else if (a.kind === 'feint') {
         // Triarch: three blades; the one that lifts away is your way out
@@ -17835,7 +17854,8 @@ void main(){
     const SK = a.strikes || [], [ex, ey] = dodgeEye(), cb = a.cb || a.b, low = !!(SpaceFX && SpaceFX.low), k = a.kind, R = targetR;
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // VORAXIS: the throat fills, then the breath rakes the row
-    if ((k === 'breath' || k === 'starEater') && a.locked) {
+    const solid = TitanStage.strikes;
+    if (!solid && (k === 'breath' || k === 'starEater') && a.locked) {
       const br = a.strikes.filter((s) => s.lingerUntil);
       const first = br.find((s) => !s.done) || null;
       if (first) {
@@ -17873,6 +17893,11 @@ void main(){
           if (u >= 0 && u < 1) {
             const sx = p.x + dir * W * 0.22 + (i - 1) * R * 0.6, sy = -R * 1.5, e = Math.pow(u, 1.5);
             const x = sx + (p.x - sx) * e, y = sy + (p.y - sy) * e, ang = Math.atan2(p.y - sy, p.x - sx), tl = R * (2.4 + 2.2 * u);
+            if (solid) {                                     // the fire is its own; its shadow still grows on the spot
+              ctx.globalAlpha = 0.25 + 0.5 * u; ctx.fillStyle = '#ff2b12';
+              ctx.beginPath(); ctx.ellipse(p.x, p.y + R * 0.15, R * (0.3 + 0.6 * u), R * (0.1 + 0.18 * u), 0, 0, Math.PI * 2); ctx.fill();
+              continue;
+            }
             const tg = ctx.createLinearGradient(x, y, x - Math.cos(ang) * tl, y - Math.sin(ang) * tl);
             tg.addColorStop(0, 'rgba(255,176,112,0.95)'); tg.addColorStop(0.5, 'rgba(255,90,30,0.5)'); tg.addColorStop(1, 'rgba(255,43,18,0)');
             ctx.globalAlpha = 1; ctx.strokeStyle = tg; ctx.lineWidth = R * 0.55;
@@ -17963,7 +17988,7 @@ void main(){
       const kk = clamp01((t - s.from) / Math.max(0.05, s.at - s.from));
       if (!s.done) {
         if (s.dyn === 'verdict') {
-          for (const i of s.danger) {
+          if (!solid) for (const i of s.danger) {
             const p = sts[i], y = p.y - R * 2.7 * (1 - Math.pow(kk, 4)), hs = R * 0.6;
             ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.9;
             ctx.fillStyle = 'rgba(8,16,30,0.85)'; ctx.fillRect(p.x - hs, y - hs * 0.7, hs * 2, hs * 1.4);
@@ -17985,7 +18010,7 @@ void main(){
             ctx.globalAlpha = 0.25 + 0.35 * kk; ctx.beginPath(); ctx.moveTo(p.x - w * 0.42, y); ctx.lineTo(p.x - w * 0.22, y); ctx.moveTo(p.x + w * 0.22, y); ctx.lineTo(p.x + w * 0.42, y); ctx.stroke();
           }
         }
-      } else if (t - s.at < 0.32) {
+      } else if (!solid && t - s.at < 0.32) {
         const f = 1 - (t - s.at) / 0.32;
         for (const i of s.danger) {
           const p = sts[i], w = R * (1.3 + 0.6 * (1 - f));
@@ -21551,6 +21576,17 @@ void main(){
         const bank=window.RVTapBank?.sample(t) || 0;
         if(bank){ctx.translate(x,dyP);ctx.rotate(-bank);ctx.translate(-x,-dyP);}
       }
+      const solid = hover ? window.RVCubex?.portrait : null;
+      if (solid) {
+        // The real craft, solid on every sky. The additive hull below let bright
+        // worlds show straight through it.
+        const q = rx * .953, w = q * solid.w, h = q * solid.h;
+        ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1 - dim * .22;
+        ctx.drawImage(solid.hull, x - w / 2, dyP - h / 2, w, h);
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .7 + engine * .3;
+        ctx.drawImage(solid.lights, x - w / 2, dyP - h / 2, w, h);
+        ctx.restore();
+      } else {
       // Landing-page flare: shallow lavender around the rim, with a cooler
       // edge behind it. It follows the hull, never the anchored timing ring.
       ctx.save();
@@ -21580,6 +21616,7 @@ void main(){
         ctx.drawImage(gW, x + rx * (-.39 + f * .5), dyP - rx * .42, rx * .26, rx * .18);
       }
       ctx.restore();
+      }
       }
       ctx.restore();                                         // tier moves
       swirl(1, KP, .58);                                       // the near half passes in front of the hull
@@ -23316,6 +23353,8 @@ void main(){
     ctx.globalAlpha = alpha;
     ctx.translate(cx, cy + rec);
     if (portrait !== 1) ctx.scale(portrait,portrait);
+    const lunge = TitanStage.pose(t);                 // it attacks with its whole body, on the strike
+    if (lunge) { ctx.translate(lunge.x * r, lunge.y * r); ctx.rotate(lunge.turn); ctx.scale(lunge.sx, lunge.sy); }
     if (state === 'bossIntro' && !ecl && BossArrival.motion()) {
       BossArrival.pose(activeBoss.kind, BossArrival.progress(t), r);
     }

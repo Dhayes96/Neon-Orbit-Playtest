@@ -1,29 +1,25 @@
 // NULLSTAR, the Heart of the Void. The end of the song: a horizon that has
 // swallowed whole galaxies, with one red spiral still burning inside it.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,studio,neon,halo,motes,mist,noiseField,crackField,dataMap,normals,once,alloy,brushed,rest} from './kit.mjs';
+import {swing,gather,land,now} from './fury.mjs';
 import {runway,value,fbm} from './land.mjs';
 import {stone} from './kit.mjs';
 
 const R=.985;
 const flow=()=>once('flow',()=>{const n=512,a=noiseField(n,8,6,3),b=noiseField(n,32,4,7),c=noiseField(n,5,6,13);return dataMap(n,(x,y,i)=>[a[i],b[i],c[i]])});
 const quad='varying vec2 p;void main(){p=(uv-.5)*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-function spiral({arms=2,tint=[.55,.72,1],core=[1,.86,.66],twist=5.4,size=1,order=-3,fine=0}={}){
+export function spiral({arms=2,tint=[.55,.72,1],core=[1,.86,.66],twist=5.4,size=1,order=-3,fine=0}={}){
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{map:{value:flow()},time:{value:0},power:{value:1},tint:{value:V(...tint)},core:{value:V(...core)},k:{value:new T.Vector2(arms,twist)}},vertexShader:quad,
   fragmentShader:`varying vec2 p;uniform sampler2D map;uniform float time,power;uniform vec3 tint,core;uniform vec2 k;void main(){float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x);float s=a*k.x+log(r+.02)*k.y-time;
    vec3 n=texture2D(map,vec2(a*.159*2.+log(r+.05)*.5-time*.03,r*.6)).rgb;float arm=pow(.5+.5*cos(s+n.r*2.2),${fine?'6.5':'3.2'});float dust=smoothstep(.35,.8,n.g*.6+n.r*.5);
    vec3 c=tint*arm*(.25+1.1*dust)*exp(-r*2.7)*1.5+core*(exp(-r*r*${fine?'420':'70'}.)*1.6+exp(-r*${fine?'15':'8'}.)*.55)+tint*exp(-r*3.6)*.12;c*=smoothstep(1.,.55,r);gl_FragColor=vec4(c*power,1.);}`});
  const o=new T.Mesh(new T.PlaneGeometry(size*2,size*2),m);o.renderOrder=order;return o;
 }
-export async function create({renderer,low}){
- const rt=studio(renderer,{sky:0x101a34,ground:0x05060c,power:1,blur:.03,panels:[[0x9cc4ff,6,[0,.4,.9],4,4],[0xffffff,2.4,[-.6,.9,.2],2,2],[0x4a80ff,3,[1,0,-.3],3,6],[0xff4a6a,1.4,[0,-.2,1],2,2]]});
- const env=rt.texture,boss=new T.Group(),body=new T.Group();boss.add(body);
- await rest();
+// The well and the light bent round it. Shared by every shape the end can take.
+export function well(r){
  // ---- the well: a true sphere, so the horizon closes in front of what falls
- const hole=new T.Mesh(new T.SphereGeometry(R,96,64),new T.ShaderMaterial({uniforms:{hurt:{value:0},charge:{value:0}},vertexShader:'varying vec3 n,e;void main(){vec4 v=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);e=-v.xyz;gl_Position=projectionMatrix*v;}',
-  fragmentShader:'varying vec3 n,e;uniform float hurt,charge;void main(){float f=1.-clamp(dot(normalize(n),normalize(e)),0.,1.);vec3 c=vec3(.001,.001,.004)+vec3(.05,.12,.34)*pow(f,5.)*(1.+charge)+vec3(.55,.72,1.)*pow(f,16.)*.9;c+=vec3(.7,.8,1.)*hurt*.34*pow(f,.8);gl_FragColor=vec4(c,1.);}'}));hole.renderOrder=0;body.add(hole);
- const heart=spiral({arms:5,tint:[.92,.07,.22],core:[1,.62,.66],twist:6.6,size:.70,order:9,fine:1});heart.material.depthTest=false;heart.position.z=.15;body.add(heart);
- const ember=halo(0xff2a50,.95,.42,{order:8});ember.material.depthTest=false;body.add(ember);
- await rest();
+ const hole=new T.Mesh(new T.SphereGeometry(r,96,64),new T.ShaderMaterial({uniforms:{hurt:{value:0},charge:{value:0}},vertexShader:'varying vec3 n,e;void main(){vec4 v=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);e=-v.xyz;gl_Position=projectionMatrix*v;}',
+  fragmentShader:'varying vec3 n,e;uniform float hurt,charge;void main(){float f=1.-clamp(dot(normalize(n),normalize(e)),0.,1.);vec3 c=vec3(.001,.001,.004)+vec3(.05,.12,.34)*pow(f,5.)*(1.+charge)+vec3(.55,.72,1.)*pow(f,16.)*.9;c+=vec3(.7,.8,1.)*hurt*.34*pow(f,.8);gl_FragColor=vec4(c,1.);}'}));hole.renderOrder=0;
  // ---- light bent round it. Two sheets counter-rotate so streaks shear.
  const veil=(inner,outer,power,spin,z,col,sharp)=>{const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{map:{value:flow()},time:{value:0},power:{value:power},charge:{value:0},c:{value:V(...col)}},vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 p;uniform sampler2D map;uniform float time,power,charge;uniform vec3 c;void main(){float r=length(p),a=atan(p.y,p.x);float d=(r-${inner.toFixed(3)})/${(outer-inner).toFixed(3)};if(d<0.||d>1.)discard;
@@ -33,9 +29,21 @@ export async function create({renderer,low}){
    vec3 k=c*v*pow(1.-d,1.9)*1.35+vec3(.86,.93,1.)*pow(v,3.)*pow(1.-d,3.2)*.9+c*exp(-d*7.)*.45;
    k+=vec3(1.,.62,.52)*smoothstep(.66,.86,q)*smoothstep(.5,.8,u)*(1.-d)*.22;
    gl_FragColor=vec4(k*power*(1.+charge*.8),1.);}`});const o=new T.Mesh(new T.RingGeometry(inner,outer,128,1),m);o.position.z=z;o.renderOrder=-1;return o};
- const near=veil(R*.985,1.75,1,.055,-.05,[.22,.46,1],1),wide=veil(R*1.0,3.2,.62,-.024,-.5,[.12,.27,.70],.6);body.add(near,wide);
+ const near=veil(r*.985,r*1.78,1,.055,-.05,[.22,.46,1],1),wide=veil(r,r*3.25,.62,-.024,-.5,[.12,.27,.70],.6);
  const circle=(q,n=128)=>Array.from({length:n+1},(_,i)=>V(Math.cos(i/n*TAU)*q,Math.sin(i/n*TAU)*q,.02));
- const photon=neon([{points:circle(R*1.018),width:1.25},{points:circle(R*1.075),width:.42}],{width:.075,core:.30,power:1.1,color:0x7ab2ff});body.add(photon);
+ const photon=neon([{points:circle(r*1.018),width:1.25},{points:circle(r*1.075),width:.42}],{width:.075,core:.30,power:1.1,color:0x7ab2ff});
+ return {hole,near,wide,photon};
+}
+export async function create({renderer,low}){
+ const rt=studio(renderer,{sky:0x101a34,ground:0x05060c,power:1,blur:.03,panels:[[0x9cc4ff,6,[0,.4,.9],4,4],[0xffffff,2.4,[-.6,.9,.2],2,2],[0x4a80ff,3,[1,0,-.3],3,6],[0xff4a6a,1.4,[0,-.2,1],2,2]]});
+ const env=rt.texture,boss=new T.Group(),body=new T.Group();boss.add(body);
+ await rest();
+ const {hole,near,wide,photon}=well(R);body.add(hole);
+ const heart=spiral({arms:5,tint:[.92,.07,.22],core:[1,.62,.66],twist:6.6,size:.70,order:9,fine:1});heart.material.depthTest=false;heart.position.z=.15;body.add(heart);
+ const ember=halo(0xff2a50,.95,.42,{order:8});ember.material.depthTest=false;body.add(ember);
+ await rest();
+ body.add(near,wide);
+ body.add(photon);
  const glare=[[.45,1.25],[.86,.35],[-1,.12],[-.55,-.95],[.88,-.62]].map(([x,y],i)=>{const a=Math.atan2(y,x),h=halo(0xa8ccff,[.62,.72,.44,.5,.6][i],.8);h.userData.a=a;body.add(h);return h});
  await rest();
  // filaments torn from the galaxies above
@@ -70,8 +78,9 @@ export async function create({renderer,low}){
  const road=runway({map:stone(5).map,material:metal,plate:0x1c212c,edge:0x7fc4ff,ink:'.42,.78,1.',warm:'.16,.26,.52',far:[.10,.17,.32],farRange:[-110,-200]});world.add(road);
  const hazes=[[0,-1,-120,340,30,0x5f90e0,.6,4],[0,-1,-60,150,12,0x4a78c8,.26,7]].map(([x,y,z,w,h,c,p,s])=>{const o=mist({w,h,color:c,power:p,seed:s,scale:[2.4,.6],speed:.02});o.position.set(x,y+h*.5,z);world.add(o);return o});
  const fall=motes(low?120:240,{size:[3.9,3.9,1.4],color:0x9cc4ff,color2:0xffc8b0,px:.055,speed:.6,mode:2,seed:8,power:1});boss.add(fall);fall.rotation.x=PI/2;
+ const red=await import('./lance.mjs'),muzzle=new T.Object3D();muzzle.position.z=.2;body.add(muzzle);
  const nova=halo(0xcfe2ff,5.6,1),nova2=halo(0xff6a8a,3,1);boss.add(nova,nova2);const m4=new T.Matrix4(),qq=new T.Quaternion(),e3=new T.Euler(),P=V();
- return {boss,world,env:rt,fog:{color:0x1a2c52,density:.0055},light:{hemi:[0xa8c4ff,0x1a2038,1.0],key:[0xc8dcff,3.0,-2,5,6],fill:[0x6fa0ff,1.6,5,1,4],kick:[0xff7a90,.5,0,-2,6]},depth:62,tilt:.105,fit:.94,bloom:1.05,vignette:.32,
+ return {boss,world,env:rt,fog:{color:0x1a2c52,density:.0055},light:{hemi:[0xa8c4ff,0x1a2038,1.0],key:[0xc8dcff,3.0,-2,5,6],fill:[0x6fa0ff,1.6,5,1,4],kick:[0xff7a90,.5,0,-2,6]},depth:62,tilt:.105,fit:.94,bloom:1.05,vignette:.32,strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion,T0=m?t:0;
    dome.material.uniforms.time.value=t;hazes.forEach(o=>o.tick(t));fall.tick(T0);road.tick(t,thump*.6+heat*.5,s.aspect);
@@ -83,7 +92,9 @@ export async function create({renderer,low}){
    }else{ // a red star that falls through its own floor
     const c=ease(.10,.44,k),b=back(.44,.78,k);scale=k<.44?mix(.02,.30,ease(0,.10,k))*(1-c*.86):Math.max(.05,b);glow=k<.44?.15:ease(.44,.74,k);nova.power(k<1?Math.max(0,1-Math.abs(k-.46)*7)*.8:0);nova2.power(k<.46?1.6*ease(0,.12,k):0);horizon=k<.44?0:1;
    }
-   body.scale.setScalar(Math.max(.02,scale)*(1+thump*.010));hole.visible=near.visible=wide.visible=horizon>0;photon.visible=horizon>0;
+   const act=s.act,W=swing(act,null,{draw:.8,snap:.12,rest:.42}),wind=W.wind*(1-W.blow),blow=W.blow;body.position.z=-wind*.12+blow*.20;
+   if(act){const z=act.size,from=s.from(body,V(0,0,.2));if(act.kind==='pull'){const e=now(act);red.tide(s,e?ease(0,1,1-clamp(e.to/(act.beat*2.2))):0,boss)}else red.lance(s,muzzle);land(s,{color:act.kind==='pull'?0xa8c8ff:0xff4a6e,size:z*2.8})}
+   body.scale.setScalar(Math.max(.02,scale)*(1+thump*.010+wind*.03+blow*.05));hole.visible=near.visible=wide.visible=horizon>0;photon.visible=horizon>0;
    hole.material.uniforms.hurt.value=flash;hole.material.uniforms.charge.value=heat;
    near.material.uniforms.power.value=glow*.74;wide.material.uniforms.power.value=glow*.40;photon.power((.92+.24*thump+heat*.6+flash*.7)*glow*horizon);thread.power(.20*glow*horizon);thread.rotation.z=T0*.05;
    heart.material.uniforms.power.value=(.95+.25*thump+heat*.9+rage*.35)*(k<1&&s.dead==null?Math.max(ease(.5,.8,k),1-ease(.4,.5,k)):1);heart.rotation.z=T0*.05;heart.scale.setScalar(1+heat*.28+rage*.16);ember.power((.34+.14*thump+heat*.8+rage*.25)*glow);

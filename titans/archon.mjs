@@ -1,6 +1,7 @@
 // ARCHON, the Iron Verdict. Marble plate over a black iron frame, one arm
 // rebuilt from someone else's machine, and the scales it weighs you with.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,alloy,brushed,studio,neon,halo,motes,mist,burst,noiseField,crackField,dataMap,normals,once,rest} from './kit.mjs';
+import {swing,gather,land} from './fury.mjs';
 import {mirrorFloor,mirrored,fbm,value} from './land.mjs';
 
 const IVORY=0xe9e4da,PALE=0xcfc9c0,IRON=0x33363e,DARK=0x1d2027,RUST=0xb8461c,RUST2=0x8c3315,GOLD=0xffc070,ICE=0x4fd4ff;
@@ -207,7 +208,7 @@ export async function create({renderer,low}){
  const pieces=[torso.g,head.g,padL,padR,armL.g,armR.g,hips.g,legL,legR,staff,cape],home=pieces.map(o=>({o,p:o.position.clone(),q:o.quaternion.clone()}));
  const dirs=[[0,.4,.3],[.1,1.2,.5],[-1.1,.7,.4],[1.1,.8,.4],[-1.2,.2,.5],[1.3,.0,.5],[.1,-.2,.6],[-.8,-.5,.3],[.8,-.5,.3],[-1.3,.5,.6],[0,-.3,-.5]];
  const nova=halo(0xd8efff,3.8,1);figure.add(nova);const q0=new T.Quaternion(),ax=V();
- return {boss,world,env:rt,fog:{color:0x8b909d,density:.0046},light:{hemi:[0xe2eaf8,0x5a544c,.62],key:[0xffffff,2.1,1,9,-5],fill:[0xfff2e0,2.0,-5,6,7],kick:[0xbfe4ff,.8,6,2,3]},depth:58,tilt:.105,fit:1,bloom:.72,vignette:.24,knee:.80,ground:-1.415,
+ return {boss,world,env:rt,fog:{color:0x8b909d,density:.0046},light:{hemi:[0xe2eaf8,0x5a544c,.62],key:[0xffffff,2.1,1,9,-5],fill:[0xfff2e0,2.0,-5,6,7],kick:[0xbfe4ff,.8,6,2,3]},depth:58,tilt:.105,fit:1,bloom:.72,vignette:.24,knee:.80,ground:-1.415,strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion;
    shafts.forEach(o=>o.tick(t));veil.forEach(o=>o.tick(t));dust.tick(t);floor.tick(t,heat+thump*.3);lights.power(.88+.12*thump);
@@ -225,6 +226,11 @@ export async function create({renderer,low}){
    const breath=b*.006+thump*.005;torso.g.position.y+=breath;head.g.position.y+=breath*1.4;padL.position.y+=breath*1.6;padR.position.y+=breath*1.6;armR.g.position.y+=breath;
    const lx=(s.look?.[0]||0);head.g.rotation.set(.10+(1-stand)*.7+heat*.10-flash*.12,lx*.34+sway*.06,sway*.02);torso.g.rotation.set((1-stand)*.3,lx*.06+sway*.022,flash*.02);
    padR.rotation.z=sway*.012;armR.g.rotation.z=.02*b+heat*.16;armR.g.rotation.x=-heat*.22;
+   const act=s.act,W=swing(act,null,{draw:.80,snap:.14,rest:.5}),wind=W.wind*(1-W.blow),blow=W.blow;
+   if(act){staff.position.y+=wind*.30-blow*.10;armL.g.position.y+=wind*.24-blow*.05;staff.rotation.x=-wind*.10+blow*.34;torso.g.rotation.x+=-wind*.06+blow*.16;head.g.rotation.x+=blow*.16;body.position.y-=blow*.05;armR.g.rotation.x-=wind*.5-blow*.3;
+    const z=act.size,from=s.from(staff,V(0,1.09,0));for(const e of act.strikes)if(e.aim)for(const l of e.aim){const to=act.at[l],a=-e.to,end=to.clone().addScaledVector(to.clone().sub(from).normalize(),z);
+     if(e.to>0&&e.to<.7)s.fury.beam(from,to,{w0:z*.03,w1:z*.05,power:.6*(1-e.to/.7),color:0x4fd4ff,core:.5});else if(a>=0&&a<.30){const v=ease(.12,.30,a);s.fury.beam(from,end,{w0:z*.22,w1:z*1.0,tail:v*.97,power:1.1,color:0x4fc4ff,core:.28})}}
+    s.fury.glow(from,{size:z*(1+2.4*gather(act)+2*blow),power:.3+.7*gather(act),color:0x6fd8ff});land(s,{color:0x6fd8ff,size:z*2.6})}
    staff.position.y+=lift;armL.g.position.y+=lift*.8;staff.rotation.z=.010*sway+flash*.02;
    pans.forEach(({g,m:h,s:q})=>{const tip=(m?.055*Math.sin(t*1.3)*q:0)+q*heat*.17+q*rage*.05;g.position.y=1.06+tip*.5;g.rotation.z=(m?.05*Math.sin(t*1.7+q):0);h.power((.75+.2*thump+heat*1.0)*ease(.7,.9,k))});
    cape.rotation.x=(m?.03*Math.sin(t*.8):0)+.02;cape.rotation.z=m?.012*Math.sin(t*1.1):0;

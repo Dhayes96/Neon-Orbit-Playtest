@@ -1,6 +1,7 @@
 // METRONOX, the Clockwork Heart. A crenellated bronze wheel the size of a
 // keep, keeping its own time through the storm it was built to outlast.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,sector,alloy,brushed,plating,studio,neon,halo,motes,mist,burst,noiseField,dataMap,normals,once,rest} from './kit.mjs';
+import {swing,gather,land} from './fury.mjs';
 import {runway,sky,fbm,aboveGround} from './land.mjs';
 import {stone} from './kit.mjs';
 
@@ -53,6 +54,13 @@ export async function create({renderer,low}){
   for(const [R0,z,c]of[[.175,.085,0x8a5a2c],[.150,.115,0x3a3d44],[.128,.165,0x6d727b],[.108,.215,0xb08c5c],[.016,.224,0x1a1410]])f.rod(V(0,0,.0),V(0,0,z),R0,40,{r2:R0*.965,col:c});
   rotor.add(f.mesh(metal))}
  const lamps=[0,1,2].map(i=>{const a=PI/2+i*TAU/3,h=halo(CY,.26,.5);h.position.set(Math.cos(a)*.575,Math.sin(a)*.575,.18);rotor.add(h);return h});
+ // ---- the pendulum. It keeps the boss's own time, and it comes down on yours.
+ const arm=new T.Group();arm.position.z=.42;boss.add(arm);const bob=new T.Group();arm.add(bob);{const f=new Forge(1.8),r=new Forge(1.8);
+  r.box(0,-.5,0,.075,1,.06,{bevel:.014,side:0x4a3018,cap:0xb8823c,lip:0xffd890});for(const x of[-.075,.075])r.box(x,-.5,0,.022,1,.03,{bevel:.006,side:0x2b2320,cap:0x6a5a4c});
+  arm.rod=r.mesh(metal);arm.add(arm.rod);const h=new Forge(2);h.rod(V(0,0,-.05),V(0,0,.09),.13,20,{col:0xc89048});h.rod(V(0,0,.09),V(0,0,.12),.07,16,{col:0x3a2a1c});arm.add(h.mesh(metal));
+  const o=[],i=[];for(let k=0;k<=18;k++){const a=PI*(1.06+.88*k/18);o.push([Math.cos(a)*.40,Math.sin(a)*.40+.12])}o.push([.30,.16],[.09,.10],[.08,.22],[-.08,.22],[-.09,.10],[-.30,.16]);
+  f.extrude(o,-.05,.05,{bevel:.022,cap:0xb8823c,lip:0xffe0a0,side:0x5a3a1c,backBevel:.022});f.at(0,.02,.05).lathe([[1e-4,.0],[.11,.0],[.11,.02],[.07,.05],[1e-4,.055]],20,{col:0x3a2a1c});bob.add(f.mesh(metal));
+  const edge=neon([{points:o.slice(0,19).map(([x,y])=>V(x,y,.03)),width:1.2},{points:Array.from({length:25},(_,k)=>V(Math.cos(k/24*TAU)*.13,Math.sin(k/24*TAU)*.13+.02,.075)),closed:false,width:.8}],{width:.034,core:.34,power:1,color:0x3fe0ff});bob.add(edge);bob.edge=edge;}
  const heart=halo(0xffb860,.62,.4);heart.position.z=.3;body.add(heart);
  await rest();
  // ---- the captured bolt
@@ -75,13 +83,21 @@ export async function create({renderer,low}){
  const flash1=halo(0xa8dcff,120,1,{x:1.6,y:.8,order:-3});flash1.position.set(-40,46,-210);world.add(flash1);
  const boom=burst([...blocks.map(b=>b.g),rotor,esc,gear2],23),nova=halo(0xffd8a0,5,1);nova.position.z=.5;boss.add(nova);
  return {boss,world,env:rt,fog:{color:0x274a62,density:.0070},light:{hemi:[0xa8c8e8,0x3a2a1c,.9],key:[0xffe0b4,3.0,-4,8,5],fill:[0xbcd8ff,1.7,6,5,5],kick:[0x3fc8ff,1.4,-6,-1,-4]},depth:58,tilt:.105,fit:1,bloom:1,vignette:.32,
+  strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion,L=s.extra||{};
    storm.tick(t);sparks.tick(t);hazes.forEach(o=>o.tick(t));giants.forEach(({n,sp})=>n.rotation.z=m?t*sp:0);road.tick(t,thump*.5+heat*.4,s.aspect);
    const sky1=m?Math.max(0,Math.sin(t*.37)*Math.sin(t*2.9)*Math.sin(t*7.7)-.62)*2.2:0;flash1.power(sky1);
    // everything inside moves in ticks. The beat is the pendulum.
    const beat=s.beat??t*2,whole=Math.floor(beat),fr=beat-whole,tick=whole+(m?1-Math.exp(-fr*9)*Math.cos(fr*26):fr);
-   if(s.dead!=null){const d=s.dead,v=Math.max(0,1-d*1.4);boom(Math.max(0,d-.15));body.position.y=-d*d*.12;nova.power(2*Math.exp(-d*2.3));pulse.power(v);pulse2.power(v);bolt.forEach(b=>b.power(v*(.5+.5*Math.sin(d*50))));hits.forEach(h=>h.power(v));lamps.forEach(h=>h.power(v));heart.power(v);inner.visible=d<.6;return}
+   if(s.dead!=null){const d=s.dead,v=Math.max(0,1-d*1.4);boom(Math.max(0,d-.15));body.position.y=-d*d*.12;nova.power(2*Math.exp(-d*2.3));pulse.power(v);pulse2.power(v);bolt.forEach(b=>b.power(v*(.5+.5*Math.sin(d*50))));hits.forEach(h=>h.power(v));lamps.forEach(h=>h.power(v));heart.power(v);inner.visible=d<.6;arm.rotation.z+=d*.2;arm.position.y=-d*d*2.2;arm.visible=d<1.2;return}
+   arm.position.y=0;
+   arm.visible=true;{ // rest: folded into the wheel. Called: it drops to the row and swings.
+    const act=s.act,W=swing(act,null,{draw:act?Math.min(1.1,act.beat*1.7):1,snap:.17,rest:.40}),g=gather(act),end=act?.strikes[act.strikes.length-1],down=act?ease(0,.55,act.call)*(end&&end.to<0?1-ease(.12,.5,-end.to):1):0;
+    let goal=0,near=9,side=1,L0=1;if(act)for(const e of act.strikes)if(e.aim){const q=e.to>=0?e.to:-e.to*1.8;if(q<near){near=q;L0=e.aim.length>1?null:e.aim[0];goal=e.aim.reduce((a,b)=>a+b,0)/e.aim.length;side=goal>1?1:goal<1?-1:(e.i+(act.side?1:0))%2?1:-1;if(e.aim.length>1)goal=side>0?1.35:.65}}
+    const hit=act?s.reach(goal,.62):V(0,-2,0),reach=Math.max(.5,Math.hypot(hit.x,hit.y)-.12),th=Math.atan2(hit.x,-hit.y),idle=m?.30*Math.sin(beat*PI)*down:0,cock=side*.98,follow=near<9&&act&&act.strikes.some(e=>e.aim&&e.to<0&&-e.to<.4)?-side*.55*Math.sin(Math.min(1,-Math.max(...act.strikes.filter(e=>e.to<0).map(e=>e.to))/.4)*PI):0;
+    const angle=mix(mix(idle,cock,W.wind),th,W.blow)+follow*W.blow,len=mix(.62,mix(1.20,reach,Math.max(W.blow,W.wind*.15)),down);arm.rotation.set(-.10*down-W.blow*.05,0,angle);arm.position.z=.42+down*.25;arm.rod.scale.y=len;bob.position.y=-len;bob.scale.setScalar(mix(.55,.86+W.blow*.10,down)*Math.max(.01,ease(.45,.7,k)));arm.scale.setScalar(Math.max(.01,ease(.4,.66,k)));bob.edge.power(.5+.4*thump+g*.6+W.blow*1.0);
+    if(act){s.from(bob);const w=bob.getWorldPosition(V());if(W.blow>.02)s.fury.glow(w,{size:act.size*3,power:W.blow*.9,color:0x5fe0ff});land(s,{color:0xffb648,size:act.size*2.5})}}
    inner.visible=true;nova.power(k<1?Math.max(0,1-Math.abs(k-.82)*9)*.7:0);
    body.position.y=(m?.022*Math.sin(t*.9):0);body.rotation.set(-.30+(m?.03*Math.sin(t*.53):0)-heat*.05,-.20+(m?.07*Math.sin(t*.41):0)+(s.look?.[0]||0)*.05,flash*.02);
    // the ramparts lock in, one stroke at a time

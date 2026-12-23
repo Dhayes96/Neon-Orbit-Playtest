@@ -177,3 +177,69 @@ test('the full lens draws a giant at every size, and a drop in grade keeps the f
   }
   expect(real(errors)).toEqual([]);
 });
+
+// v0.5.1: a giant attacks with its own body. The strike is still the game's; the picture has to meet it.
+for (const id of Object.keys(GIANTS)) {
+  test(`${id}: its attack leaves its own body, and the flat stand-ins stay off the 3D stage`, async ({ page }) => {
+    test.setTimeout(150000);
+    const errors = await run(page);
+    test.skip(!(await webgl(page)), 'needs WebGL 2');
+    await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
+    await page.evaluate((k) => RVCubex.titans.prepare(k, false).then(() => {}), GIANTS[id]);
+    await enter(page, id); await bot(page);
+    await page.waitForFunction(() => bossActive && state === 'bossBattle' && dodge?.atk?.locked && TitanStage.on, null, { timeout: 90000 });
+    const shot = await page.waitForFunction(() => { const m = TitanStage.muzzle(); return m && dodge?.atk?.locked ? { m, eye: dodgeEye(), b: [bossX(), bossY(), bossR()], solid: TitanStage.strikes } : null; }, null, { timeout: 60000 }).then((h) => h.jsonValue());
+    expect(shot.solid).toBe(true);
+    expect(shot.eye).toEqual(shot.m);                                                        // every line of fire starts at the weapon
+    expect(Math.hypot(shot.m[0] - shot.b[0], shot.m[1] - shot.b[1])).toBeLessThan(shot.b[2] * 2.4);
+    if (id === 'cyberDragon') expect(Math.hypot(shot.m[0] - shot.b[0], shot.m[1] - shot.b[1])).toBeGreaterThan(shot.b[2] * .3);   // its jaws, not its middle
+    expect(await page.evaluate(() => _fxErr)).toBe(0);
+    expect(real(errors)).toEqual([]);
+  });
+}
+
+test('Cubex and Hexatron throw their weight into the strike, and only the picture moves', async ({ page }) => {
+  test.setTimeout(120000);
+  await run(page);
+  const seen = await page.evaluate(async () => {
+    const out = [];
+    for (const n of [10, 20]) {
+      stage = n; startBossEncounter(n); bossIntroUntil = 0;
+      const t0 = performance.now(); while (!(state === 'bossBattle' && dodge) && performance.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 50));
+      const t = 100, b = .5, at = t + 2, s = { at, from: at - 1.5, danger: [0], done: false };
+      dodge.atk = { kind: 'crush', K: {}, T: at, b, cb: b, called: true, locked: true, done: false, callAt: at - 2, lockAt: at - 1.5, last: at, from: 1, side: 0, phase: 0, strikes: [s] };
+      const aim = [bossX(), bossY()], pose = (d) => { s.done = d >= 0; return TitanStage.pose(at + d); };
+      out.push({ far: pose(-1.4), back: pose(-.2), hit: pose(0), gone: pose(.6), still: aim[0] === bossX() && aim[1] === bossY() });
+      dodge.atk = null; bossHealth = 1; defeatBoss(); await new Promise((r) => setTimeout(r, 200));
+    }
+    return out;
+  });
+  for (const k of seen) {
+    expect(k.far.wind + k.far.blow).toBeLessThan(.05); expect(k.back.wind).toBeGreaterThan(.6); expect(k.back.y).toBeLessThan(0);
+    expect(k.hit.blow).toBeCloseTo(1, 5); expect(k.hit.x).toBeLessThan(0); expect(k.gone.blow).toBe(0); expect(k.still).toBe(true);
+  }
+});
+
+test('secret realms and the sectors past 50 show the real craft, solid on every sky', async ({ page }) => {
+  test.setTimeout(120000);
+  await run(page);
+  test.skip(!(await webgl(page)), 'needs WebGL 2');
+  await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
+  const solid = await page.evaluate(() => {
+    const { hull } = RVCubex.portrait, g = hull.getContext('2d'), a = (x, y) => g.getImageData(hull.width * x | 0, hull.height * y | 0, 1, 1).data[3];
+    return { middle: a(.5, .5), wing: a(.24, .53), sky: a(.02, .04) };
+  });
+  expect(solid).toEqual({ middle: 255, wing: 255, sky: 0 });
+  for (const realm of ['abyss', 'planet', 'architect', null]) {
+    const got = await page.evaluate(async (realm) => {
+      if (realm) startSecretGauntlet(realm); else { startGame(false, 53, true); }
+      await new Promise((r) => setTimeout(r, 1200)); energy = 100;
+      const real = CanvasRenderingContext2D.prototype.drawImage, used = [];
+      CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) { if (src === RVCubex.portrait.hull) used.push([this.globalCompositeOperation, this.globalAlpha]); return real.call(this, src, ...a); };
+      draw(clockNow() - startTime); CanvasRenderingContext2D.prototype.drawImage = real;
+      return { state, used };
+    }, realm);
+    expect(got.used.length, String(realm)).toBeGreaterThan(0);
+    for (const [mode, alpha] of got.used) { expect(mode).toBe('source-over'); expect(alpha).toBeGreaterThan(.75); }
+  }
+});

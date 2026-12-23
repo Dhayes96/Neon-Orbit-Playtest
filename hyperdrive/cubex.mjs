@@ -92,7 +92,7 @@ function create(){
   body.position.z=travel;
   if(renderRealm){
    renderRealm(travel,t+orbitOffset,reduced,lift,scene.fog);rig.rest();
-   gloom=titans.campaign({t:t+orbitOffset,reduced,titan:giant,held},travel,1);
+   gloom=titans.campaign({t:t+orbitOffset,reduced,titan:giant,held,w:width,h:height,x:sight[0],y:sight[1]},travel,1);
    const set=titans.mounted?.titan;
    if(set){titans.light(set,gloom);titans.atmosphere(scene.fog,set,gloom)}
    return;
@@ -119,7 +119,7 @@ function create(){
   ship.position.lerp(ndc,k);
   ship.scale.setScalar(mix(1,r*depth*2*half/(height*1.59),k));
  }
- let progress=0,sector=0,entered=0,prev=0,origin=-400;
+ let progress=0,sector=0,entered=0,prev=0,origin=-400;const sight=[0,0];
  function approach(v){
   const leg=(v.stage-1)%10+1;
   if(!sector||v.t<prev){
@@ -209,7 +209,7 @@ function create(){
   if(actor)actor.visible=false;
   const u=v.u;
   if(realm!=='home'&&v.kind!=='drift')titans.mount(body,realm,765);
-  giant=v.titan||null;held=false;
+  giant=v.titan||null;held=false;sight[0]=v.x;sight[1]=v.y;
   let travel;response=0;
   if(v.kind!=='fall'&&v.kind!=='drift'&&v.kind!=='boss')wake.hide();
   if(v.kind==='drift'){
@@ -362,6 +362,38 @@ function create(){
   wake.hide();if(!titans.duel(v))return false;
   last=null;if(layer.hidden)layer.hidden=false;return true;
  }
+ // The same craft for every sky that is painted on the game canvas: secret
+ // realms, sectors past 50 and daily runs. One portrait, taken here at start.
+ let portrait=null;
+ function sit(){
+  const W=390,H=844,R=100,X=195,Y=544,w=2.5*R,h=1.7*R,px=768,py=Math.round(px*h/w);
+  const eye=new T.PerspectiveCamera(61,W/H,.35,100),half=Math.tan(61*Math.PI/360),d=12.8,set=new T.Scene();
+  const {ship:model,animate:lamp}=createSaucer(),[skin,trace]=model.children;
+  eye.setViewOffset(W,H,X-w/2,Y-h/2,w,h);
+  model.position.set(0,(1-Y/H*2)*half*d,-d);model.rotation.set(.03,0,0);model.scale.setScalar(R*d*2*half/(H*1.59));
+  lamp(false,.42);set.add(model);
+  const shot=new T.WebGLRenderTarget(px,py,{samples:4,generateMipmaps:false});
+  shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;
+  const was=renderer.getClearAlpha(),raw=new Uint8Array(px*py*4);
+  const take=()=>{
+   renderer.setRenderTarget(shot);renderer.setClearAlpha(0);renderer.clear();renderer.render(set,eye);
+   renderer.readRenderTargetPixels(shot,0,0,px,py,raw);
+   const c=document.createElement('canvas');c.width=px;c.height=py;
+   const g=c.getContext('2d'),img=g.createImageData(px,py);
+   for(let y=0;y<py;y++)for(let x=0;x<px;x++){
+    const i=4*((py-1-y)*px+x),o=4*(y*px+x),a=raw[i+3];
+    if(trace.visible){const m=Math.max(raw[i],raw[i+1],raw[i+2]);img.data[o+3]=m;if(m)for(let k=0;k<3;k++)img.data[o+k]=raw[i+k]*255/m}
+    else{img.data[o+3]=a;if(a)for(let k=0;k<3;k++)img.data[o+k]=Math.min(255,raw[i+k]*255/a)}
+   }
+   g.putImageData(img,0,0);return c;
+  };
+  trace.visible=false;const hull=take();
+  trace.visible=true;skin.material.colorWrite=false;const lights=take();
+  renderer.setRenderTarget(null);renderer.setClearAlpha(was);
+  shot.dispose();skin.geometry.dispose();skin.material.uniforms.finish.value.dispose();skin.material.dispose();trace.geometry.dispose();trace.material.dispose();
+  return {hull,lights,w:w/R,h:h/R};
+ }
+ try{portrait=sit()}catch(e){console.warn('The craft keeps its painted hull.',e)}
  // Preflight the first shaders before the music starts. Use a tiny hidden
  // viewport, so cold shader compilation cannot stall the first note.
  resize(48,84,true);
@@ -371,7 +403,7 @@ function create(){
  wake.update(cam,ship,0,false,1);
  renderer.render(scene,cam);
  wake.hide();
- return {pulse:wake.pulse,slow,titans,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,slow,titans,portrait,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},get travel(){return exit?.travel||0}};
 }

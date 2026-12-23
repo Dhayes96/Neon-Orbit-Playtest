@@ -1,6 +1,7 @@
 // THE VISITOR. A black marble craft with no seams a hand would make, holding
 // station over the night side of a world while a second moon rises.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,studio,neon,halo,motes,mist,noiseField,crackField,dataMap,normals,once,pin,rest} from './kit.mjs';
+import {swing,gather,land} from './fury.mjs';
 import {planet,sky} from './land.mjs';
 
 const HULL=[[1e-4,-.338],[.13,-.336],[.24,-.318],[.34,-.285],[.425,-.240],[.452,-.236],[.478,-.222],[.66,-.172],[.88,-.112],[1.08,-.058],[1.20,-.026],[1.262,-.010],[1.275,.002],[1.258,.014],[1.16,.050],[.98,.108],[.80,.155],[.665,.184],[.635,.182],[.615,.190],[.585,.214],[.52,.250],[.42,.293],[.30,.330],[.18,.352],[.17,.350],[1e-4,.356]];
@@ -63,6 +64,7 @@ export async function create({renderer,low}){
  const debris=[];{const r=rng(12);for(let i=0;i<22;i++){const q=new Forge(1.4),a=i/22*TAU,w=.16;const P=(da,k,u)=>{const t=a+da,ra=k;return V(Math.sin(t)*ra,(u?at(ra,true):at(ra,false)),Math.cos(t)*ra)};const u=i%2===0,A=P(-w,1.2,u),B=P(w,1.2,u),C=P(w,.62,u),D=P(-w,.62,u),c=A.clone().add(B).add(C).add(D).multiplyScalar(.25);const pts=[A,B,C,D].map(v=>v.sub(c));u?q.face(pts):q.face([...pts].reverse());q.face(pts.map(v=>v.clone().add(V(0,u?-.05:.05,0)))[u?'reverse':'slice']());const g=q.geometry();const m=new T.Mesh(g,new T.MeshStandardMaterial({color:0x1c1a2c,roughness:.16,metalness:.6,emissive:0x3a1470,emissiveIntensity:.35,envMap:env,envMapIntensity:2.4,side:T.DoubleSide,fog:false}));m.position.copy(c);m.visible=false;body.add(m);debris.push({m,c,a:V(r()-.5,r()-.5,r()-.5).normalize(),w:(r()-.5)*6,v:.8+r()})}}
  const nova=halo(0xd0a0ff,4.6,1),nova2=halo(0x9fe0ff,3,1);boss.add(nova,nova2);
  return {boss,world,env:rt,fog:{color:0x0c1830,density:.0006},light:{hemi:[0x93b0ff,0x274a86,.8],key:[0xe0e8ff,2.6,8,6,-1],fill:[0xa58cff,1.0,-5,5,6],kick:[0x5fa8ff,1.2,0,-6,3]},depth:60,tilt:-.235,fit:1,bloom:1.1,vignette:.3,sinks:false,
+  strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion;
    night.tick(t);earth.tick(t);if(m)earth.rotation.x=-.5+t*.0011;moon.tick(t);pin(moon,s.cam,s.aspect<.8?.83:.84,s.aspect<.8?.17:.18,s.aspect<.8?1750:1150);dust.tick(t);decks.forEach(o=>o.tick(t));beam.material.uniforms.time.value=t;
@@ -76,6 +78,16 @@ export async function create({renderer,low}){
    const slide=out(0,.62,k),lit=n=>ease(.30+n*.07,.42+n*.07,k)*(k<1&&k<.7?(.7+.3*Math.sin(t*70+n)):1);
    body.position.set(-(1-slide)*2.4,(1-slide)*.9+(m?.03*Math.sin(t*.8)+.012*Math.sin(t*1.9):0),0);
    body.scale.z=.62;body.rotation.set(.215+(m?.028*Math.sin(t*.57):0)-heat*.05,0,(1-slide)*.34+(m?.026*Math.sin(t*.43):0)+(s.look?.[0]||0)*-.05-flash*.03);
+   const act=s.act,W=swing(act,null,{draw:.80,snap:.12,rest:.46}),wind=W.wind*(1-W.blow),blow=W.blow,g=gather(act),look=s.look?.[0]||0;
+   // it tips its belly toward you, climbs, and drops onto the beat
+   body.position.y+=wind*.16-blow*.12;body.position.z=-wind*.2+blow*.36;body.position.x+=look*.05*g;body.rotation.x+=-g*.16-wind*.16-blow*.10;body.rotation.z+=-look*.12*g+wind*.05*Math.sin(t*31)*(m?1:0);
+   if(act){const z=act.size,from=s.from(body,V(0,-.44,.10));
+    // when space folds, every light aboard answers it
+    const fold=act.strikes.find(e=>e.turned!=null&&e.turned>=0&&e.turned<.5);if(fold){body.rotation.z+=(1-fold.turned/.5)*.5*(act.side?1:-1);s.fury.glow(from,{size:z*7,power:(1-fold.turned/.5)*.8,color:0x5ef2ff})}
+    for(const e of act.strikes)if(e.aim)for(const l of e.aim){const to=act.at[l],end=to.clone().addScaledVector(to.clone().sub(from).normalize(),z*.9),a=-e.to;
+     if(e.to>0&&e.to<.8&&e.age>=0){const q=1-e.to/.8;s.fury.beam(from,to,{w0:z*.10,w1:z*(.95-.55*q),power:.12+.34*q,color:0x8a5cff,core:.02})}
+     else if(a>=0&&a<.32){const v=ease(.13,.32,a);s.fury.beam(from,end,{w0:z*.34,w1:z*1.15,tail:v*.97,power:1.05,color:0x38ccff,core:.22});s.fury.beam(from,end,{w0:z*.5,w1:z*1.7,tail:v*.97,power:.42,color:0xa050ff,core:0})}}
+    s.fury.glow(from,{size:z*(1.4+2.8*g*(1-blow)+2.8*blow),power:.25+g*.6+blow*.7,color:0x8a6cff});land(s,{color:0x46c4ff,size:z*2.3,power:.8})}
    craft.rotation.y=m?t*.10+heat*.5:0;craft.position.y=0;craft.rotation.z=0;
    // the bow line always faces the pilot
    const c=-craft.rotation.y;plumb.rotation.y=c;nodes.forEach((h,i)=>{const r=[1.30,.65,.49][i];h.position.x=Math.sin(c)*r;h.position.z=Math.cos(c)*r;h.power((.55+.3*Math.sin(t*2.2+i*1.7)+thump*.4+heat*.6)*lit(4))});
@@ -83,7 +95,7 @@ export async function create({renderer,low}){
    rings.power((.86+.16*thump+heat*.6+flash*.6)*lit(1)*hurtBlink);plumb.power((.6+.2*thump+heat*.5)*lit(4));strips.power((.9+.2*Math.sin(t*1.3)+heat*.4)*lit(2)*(phase>2?hurtBlink:1));
    wells[0].material.uniforms.power.value=(.85+.2*thump+heat*.5)*lit(0);wells[1].material.uniforms.power.value=(.8+.2*thump+heat*.9)*lit(3);
    crown.power((.75+.2*thump+heat*.7+flash*.5)*lit(0));spark.power((.7+.2*thump+heat*.4)*lit(0));sump.power((.6+.2*thump+heat*1.2)*lit(3));
-   beam.material.uniforms.power.value=heat>.3?(heat-.3)*.9:Math.max(0,1-Math.abs(k-.8)*9)*.5;beam.visible=beam.material.uniforms.power.value>.01;
+   beam.material.uniforms.power.value=act?0:Math.max(0,1-Math.abs(k-.8)*9)*.5;beam.visible=beam.material.uniforms.power.value>.01;
    skin.userData.glow.value=.8+heat+thump*.2;skin.userData.hurt.value=flash*.4;skin.color.setScalar(mix(.12,1,ease(.1,.6,k)));
   },
   dispose(){rt.dispose()}};

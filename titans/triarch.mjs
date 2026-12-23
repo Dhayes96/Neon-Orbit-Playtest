@@ -1,6 +1,7 @@
 // TRIARCH, the Razor Emperor. A steel-framed prism with a crimson mask, three
 // ruby blades on powered joints and the three blade-moons it has claimed.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,ngon,inset,alloy,plating,brushed,studio,neon,halo,motes,mist,burst,normals,dataMap,noiseField,once,rest} from './kit.mjs';
+import {gather,land,release} from './fury.mjs';
 import {terrain,fang,mesa,basalt,magma,sky,fbm,ridge,value} from './land.mjs';
 
 const crimson=0x7d1420,wine=0x4a0c16,steel=0x8d9099,iron=0x2b2a31,soot=0x17161b,amber=0xffa63c;
@@ -21,7 +22,7 @@ function craters(){
  });
 }
 // Lens-profiled crescent. Tips close to a point and the belly carries relief.
-function crescent(R,half,thick,mat){
+export function crescent(R,half,thick,mat){
  const N=72,M=12,p=[],n=[],u=[],c=[],idx=[];
  for(let i=0;i<=N;i++){
   const s=i/N*2-1,a=s*half,w=thick*Math.pow(1-Math.abs(s)**2.2,.92);
@@ -184,7 +185,7 @@ export async function create({renderer}){
  const boom=burst([...arms.map(a=>a.hub),...M.map(m=>m.o)],17),flare=halo(0xff7a4a,4.6,1);flare.position.z=.5;boss.add(flare);
  const base=metal.emissive.clone();
  return {boss,world,env:rt,fog:{color:0x321a26,density:.0028},
-  light:{hemi:[0xaebce0,0x42202a,.95],key:[0xb8c6ee,2.1,-4,9,-3],fill:[0xe6ecff,2.5,3.5,6,8],kick:[0xff3a3a,.9,-1,-6,3]},depth:58,tilt:.105,fit:.90,bloom:1.05,
+  light:{hemi:[0xaebce0,0x42202a,.95],key:[0xb8c6ee,2.1,-4,9,-3],fill:[0xe6ecff,2.5,3.5,6,8],kick:[0xff3a3a,.9,-1,-6,3]},depth:58,tilt:.105,fit:.90,bloom:1.05,strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion;
    heavens.tick(t);lava.tick(t,1+.12*thump);hazes.forEach(h=>h.tick(t));ash.tick(t);sparks.tick(t);
@@ -195,8 +196,10 @@ export async function create({renderer}){
     body.position.y=-d*d*.34;body.rotation.x=-.23-d*.5;metal.emissive.setRGB(1,.30,.14);metal.emissiveIntensity=.34*Math.exp(-d*1.6);mask.emissive.setRGB(1,.16,.06);mask.emissiveIntensity=.30*Math.exp(-d*1.2);return;
    }
    flare.power(0);body.position.y=-.06+(1-out(.02,.5,k))*2.3+(m?.028*Math.sin(t*1.25):0);
-   const lock=1-back(.36,.74,k),lean=m?.06*Math.sin(t*.52):0;
-   body.rotation.set(-.23+(m?.045*Math.sin(t*.71):0)+heat*.10-flash*.05,.54+lean+(1-out(.05,.62,k))*2.6,-.055+(m?.03*Math.sin(t*.43):0));
+   const lock=1-back(.36,.74,k),lean=m?.06*Math.sin(t*.52):0,R=razors(s),look=s.look?.[0]||0;
+   // it squares up to you as the blades leave, throws its weight behind each fall
+   body.rotation.set(-.23+(m?.045*Math.sin(t*.71):0)+heat*.10-flash*.05-R.hang*.10+R.hit*.34,mix(.54+lean+(1-out(.05,.62,k))*2.6,look*.20,R.hang*.82),-.055+(m?.03*Math.sin(t*.43):0)-look*.05*R.hang);
+   body.position.y+=R.hang*.05-R.hit*.13;body.position.z=R.hit*.34-R.hang*.08;
    body.scale.setScalar(1+thump*.012+heat*.02);
    arms.forEach(({hub,b,a},i)=>{
     const reach=back(.30+i*.11,.58+i*.11,k),snap=m?.018*thump+.012*Math.sin(t*2.1+i*2.1):0;
@@ -205,6 +208,7 @@ export async function create({renderer}){
     b.rotation.set(0,(m?.12*Math.sin(t*.9+i*2):0)+(1-reach)*4+heat*.4,broken?.05*Math.sin(t*9+i)*.4+.035:0);
     b.edge.power((.72+.28*Math.sin(t*2.4+i*2.1)+heat*.9+thump*.25)*reach*(broken?.55+.45*(Math.sin(t*17+i*5)>.1):1));
     b.ruby.emissiveIntensity=.45+heat*1.4+flash*.8+(broken?.45:0);
+    const f=R.blades[i];if(f&&f.out>0){release(boss,b,f.at,f.dir,f.out,1.05);b.edge.power((.9+f.fall*1.2)*Math.max(.2,f.threat));b.ruby.emissiveIntensity=.5+f.fall*1.8}
     lamps[i].power((.75+.25*thump+heat*.5)*ease(.3+i*.1,.5+i*.1,k));
    });
    const wake=ease(.72,.9,k),anger=1+heat*.45+rage*.12;
@@ -216,4 +220,24 @@ export async function create({renderer}){
    M.forEach(({o,x,y,rot},i)=>{const q=out(.0+i*.08,.6+i*.08,k);o.position.set(x*(2.2-1.2*q),y+(1-q)*.9*(i?0:1)+(m?.018*Math.sin(t*.6+i*2):0),-.95);o.rotation.z=rot+(1-q)*(i===2?1.6:-1.6)});
   },
   dispose(){rt.dispose()}};
+ // The three blades are the attack. They leave their joints, stand over the
+ // row, one is called home, and the others fall on the strike.
+ function razors(s){
+  const a=s.act,none={blades:[],hang:0,hit:0};if(!a||s.dead!=null)return none;
+  const L=a.strikes,next=L.find(e=>!e.done),last=[...L].reverse().find(e=>e.done),end=L[L.length-1];
+  const go=ease(0,.62,a.call)*(end&&end.to<0?1-ease(.10,.55,-end.to):1);if(go<=0)return none;
+  let hit=0;const blades=[1,0,2].map((arm,lane)=>{
+   let fall=0,lift=0,threat=.55;const struck=last&&last.aim&&last.aim.includes(lane)?-last.to:9;
+   if(next&&next.aim){const span=Math.max(.05,next.to+next.age),kr=clamp(next.age/span);if(next.aim.includes(lane)){fall=kr**3;threat=1}else{lift=ease(0,.35,next.age);threat=.4*(1-lift)}}
+   else if(next&&next.pre&&a.phase>=1&&lane===(a.side?0:2))lift=.04*Math.sin(s.t*26);          // the decoy twitch
+   if(struck<.34){const q=1-ease(.08,.34,struck);if(q>fall){fall=q;threat=1}hit=Math.max(hit,1-ease(0,.34,struck))}
+   hit=Math.max(hit,fall**4);
+   const at=s.reach(lane,1.55),up=s.reach(lane,1.15);up.y+=1.36;const y=mix(up.y+lift*.55,at.y+.62,fall),p=up.lerp(at,fall);p.y=y;p.x*=mix(.97,1,fall);
+   const out=go*(1-ease(.35,1,lift)*.96),bob=s.motion?.03*Math.sin(s.t*2.4+lane*2)*(1-fall):0;p.y+=bob;
+   // a live wire back to the joint it left
+   if(out>.05){const j=arms[arm].hub.getWorldPosition(new T.Vector3()),w=boss.localToWorld(p.clone());s.fury.beam(j,w,{w0:a.size*.10,w1:a.size*.12,power:out*(.30+.5*fall)*Math.min(1,threat),color:0xff3148,core:.36})}
+   return {arm,at:p,dir:new T.Vector3((lane-1)*.06*(1-fall),-1,.10+.18*fall).normalize(),out,fall,threat};
+  });
+  s.from(body,new T.Vector3(0,-.03,.2));land(s,{color:0xff4a3a,size:a.size*2.5});const by=[];blades.forEach(b=>{by[b.arm]=b});return {blades:by,hang:go,hit};
+ }
 }

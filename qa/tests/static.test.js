@@ -101,3 +101,14 @@ test('picture grades: one hitch or a tab switch changes nothing; Ultra holds the
   const u = await director(); u.insist(true); feed(u, 16.7, false, 20); feed(u, 60, true, 60); assert.strictEqual(u.grade, 2);
   const s = await director({ slow: true }); assert.strictEqual(s.grade, 0); assert.strictEqual(s.prepare('triarch'), null); s.insist(true); assert.strictEqual(s.grade, 1); feed(s, 90, true, 60); assert.strictEqual(s.grade, 1, 'Ultra was asked for: it stays');
 });
+
+test('every blow lands on its strike: drawn back before it, all the way in on it, home after it', async () => {
+  const { swing } = await import(require('node:url').pathToFileURL(path.join(ROOT, 'titans/fury.mjs')).href);
+  for (const beat of [.34, .46, .6]) for (const gap of [1, 2]) {
+    const at = [0, 1, 2, 3].map((i) => 3 + i * gap * beat), act = (t) => ({ strikes: at.map((k, i) => ({ i, to: k - t, age: t - (i ? at[i - 1] : k - 4 * beat), aim: [i % 3], done: t >= k })) });
+    for (const k of at) assert.ok(Math.abs(swing(act(k), null).blow - 1) < 1e-9, 'contact is the strike itself');
+    let last = swing(act(0), null).pose;
+    for (let t = 0; t < at[3] + 1.5; t += 1 / 240) { const now = swing(act(t), null).pose; assert.ok(Math.abs(now - last) < .24, `no jump at ${t.toFixed(3)}`); last = now; }
+    assert.equal(swing(act(at[3] + 1), null).pose, 0);
+  }
+});

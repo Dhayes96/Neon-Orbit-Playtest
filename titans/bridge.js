@@ -16,7 +16,7 @@ function createTitanStage(){
   // How far below the boss bar a standing giant must sit so its face stays clear.
   let barLine=0,barAt=-9;
   function clear(t,y,r){
-    if(who!=='archon')return 0;
+    if(who!=='archon'||!director()?.standing)return 0;
     if(Math.abs(t-barAt)>.5){barAt=t;const b=$('bossBar').getBoundingClientRect();if(b.height>2)barLine=b.bottom;}
     return Math.max(0,barLine+r*1.02-y);
   }
@@ -53,6 +53,15 @@ function createTitanStage(){
     const s=a.strikes&&(a.strikes.find(k=>!k.done&&t>=k.from)||a.strikes.find(k=>!k.done));
     return s?.16+.84*smooth((t-s.from)/Math.max(.05,s.at-s.from)):0;
   }
+  // The attack as the picture needs it: when each strike lands, which lanes it
+  // takes and where they are. Read only, and only what the reticles already show.
+  function deed(t){
+    const a=dodge&&dodge.atk;if(!a||!a.called||state!=='bossBattle'||Flight.arena)return null;
+    const plan=a.strikes||[];
+    return {kind:a.kind,side:a.side,phase:a.phase,from:a.from,beat:a.cb||a.b,call:t-a.callAt,lead:a.T-t,locked:a.locked,done:a.done,hurt:a.hit,ship:dodge.st,
+      lanes:dodge.sts.map(p=>[p.x/W,p.y/H]),r:targetR/H,
+      strikes:plan.map((s,i)=>({i,to:s.at-t,age:t-s.from,aim:s.danger,done:s.done,burn:s.lingerUntil?s.lingerUntil-s.at:0,fold:s.foldAt?s.foldAt-t:null,folded:!!s.folded,was:s.preFold||null,turned:s.foldT?t-s.foldT:null,pre:!s.danger&&!!s.pre}))};
+  }
   function eclipseArrival(t,x){
     const E=ecl;if(!E||activeBoss.kind!=='eclipse')return 1;
     if(state==='bossIntro'){
@@ -88,7 +97,7 @@ function createTitanStage(){
     return {x:bossX()/W,y:(bossY()+drop)/H,r:bossR()/H,base:lay?[(lay.by+drop)/H,lay.r/H]:arena?null:undefined,zoom,
       arrive,phase:bossPhase,flash:.30*Math.min(1,bossHitFlash), // a glint on the beat, never a strobe
       hp:bossHealth/max,rage:1-clamp(bossHealth/max),beat:musicBeatFloat(),
-      thump:motion?Math.pow(1-musicBeatPhase(),3):0,heat:clamp(h),look:[gazeX,-.4],motion,dead:deadAt===null?null:Math.max(0,t-deadAt),
+      thump:motion?Math.pow(1-musicBeatPhase(),3):0,heat:clamp(h),look:[gazeX,-.4],motion,dead:deadAt===null?null:Math.max(0,t-deadAt),act:deed(t),
       shock:clamp((t-shockAt)/.75),finale:arena,extra:x};
   }
 
@@ -164,5 +173,23 @@ function createTitanStage(){
     g.addColorStop(0,'rgba(2,1,8,0)');g.addColorStop(1,'rgba(2,1,8,.62)');
     ctx.globalAlpha=m;ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,H+40);ctx.globalAlpha=1;
   }
-  return {begin,campaign,linger,shade,warm,get on(){return on();},get covers(){return shown&&(solo()||leaveAt!==null);},get hull(){return shown&&solo()&&leaveAt===null;}};
+  // Cubex, Hexatron and every flat portrait: the same body language, in two
+  // dimensions. It draws back as a strike gathers and is all the way in on it.
+  function pose(t){
+    const a=deed(t);if(!a||reduced())return null;
+    let wind=0,blow=0,x=0,sum=1e-4;
+    for(const k of a.strikes){
+      if(!k.aim)continue;
+      const w=k.to>=0?Math.max(0,1-k.to/.8):Math.max(0,1+k.to/.4);for(const i of k.aim){x+=(i-1)*w;sum+=w;}
+      if(k.to>=0){const all=Math.min(.74,k.to+Math.max(0,k.age)),cut=Math.min(.12,all*.45);
+        if(k.to>cut&&k.to<all)wind=Math.max(wind,smooth((all-k.to)/(all-cut)));
+        else if(k.to<=cut){wind=1;blow=Math.max(blow,Math.pow(1-k.to/cut,2.4));}
+      }else if(-k.to<.44)blow=Math.max(blow,1-smooth(-k.to/.44));
+    }
+    wind*=1-blow;const side=x/sum*clamp(sum);
+    return {x:side*(-.05*wind+.16*blow),y:-.15*wind+.34*blow,turn:side*(.07*wind-.13*blow),sx:1-.05*wind+.13*blow,sy:1+.05*wind+.08*blow,wind,blow};
+  }
+  // Where the weapon is on screen, for the line of fire. Null: the body's centre.
+  function muzzle(){const m=on()&&(shown||FirstJump.spatial)?director()?.muzzle:null;return m?[m[0]*W,m[1]*H]:null;}
+  return {begin,campaign,linger,shade,warm,muzzle,pose,get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return shown&&(solo()||leaveAt!==null);},get hull(){return shown&&solo()&&leaveAt===null;}};
 }

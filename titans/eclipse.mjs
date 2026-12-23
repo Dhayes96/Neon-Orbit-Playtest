@@ -2,6 +2,8 @@
 // eye. Its court stands until the star is wounded; then the masonry tears
 // loose, the eclipse sinks behind the horizon and becomes a hungry black hole.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,ngon,alloy,brushed,studio,neon,halo,motes,mist,burst,noiseField,crackField,dataMap,normals,once,rest} from './kit.mjs';
+import {swing,gather,land} from './fury.mjs';
+import {crescent} from './triarch.mjs';
 import {planet,cliff,mirrorFloor,mirrored,follow,sky,fbm,value} from './land.mjs';
 import {stone as rock} from './kit.mjs';
 
@@ -115,6 +117,8 @@ export async function create({renderer,low}){
  const stare=halo(0x9a4cff,1.05,.5,{x:1.25,y:.85});stare.position.set(0,.02,R*1.12);body.add(stare);
  await rest();
  // ---- three broken orbits
+ // one shard of the ring, kept sharp for the row
+ const sickle=crescent(.62,.98,.17,goldMat),scythe=new T.Group();sickle.position.y=-.55;scythe.add(sickle);scythe.visible=false;boss.add(scythe);
  const orbits=[
   {r:1.34,a:[[3.02,4.55]],q:[1.02,0,.30],w:.036},
   {r:1.31,a:[[-.42,.92],[2.34,3.64]],q:[.34,0,.265],w:.034},
@@ -221,6 +225,7 @@ export async function create({renderer,low}){
  const boom=burst([...chunks,...orbits.map(o=>o.g)],3),nova=halo(0xd9b8ff,5.4,1),nova2=halo(0xffd9a0,3.4,1);boss.add(nova,nova2);
  let fallen=0,seen=null;
  return {boss,world,shore,env:rt,fog:{color:0x33447a,density:.0052},light:{hemi:[0xa9b8f0,0x5a4a5c,1.5],key:[0xffd6a0,3.0,-1,7,-9],fill:[0xc4d0ff,3.4,-4,5,7],kick:[0xffa85a,.8,4,-2,4]},depth:58,tilt:.105,fit:.96,bloom:1.0,vignette:.3,
+  strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion,L=s.extra||{};
    dusk.tick(t);globe.tick(t);dust.tick(t);haze.forEach(h=>h.tick(t));sun.material.uniforms.time.value=m?t:0;ball.material.uniforms.time.value=t;
@@ -241,6 +246,10 @@ export async function create({renderer,low}){
    body.visible=true;nova.power(0);nova2.power(0);chunks.forEach(x=>x.visible=false);
    const appear=L.appear??ease(.0,.24,k);
    body.scale.setScalar(mix(.72,1,out(0,1,appear))*(1+thump*.008));body.position.set(0,m?.022*Math.sin(t*.9):0,0);body.rotation.set(-heat*.05,(m?.05*Math.sin(t*.31):0),(m?.022*Math.sin(t*.4):0)+flash*.02);
+   const act=s.act,W=swing(act,null,{draw:.85,snap:.12,rest:.46}),wind=W.wind*(1-W.blow),blow=W.blow,g=gather(act),look=s.look?.[0]||0;
+   // it leans in over the row, draws its breath of light, and the whole star kicks
+   body.position.y+=wind*.07-blow*.06;body.position.z=-wind*.16+blow*.26;body.rotation.x+=act?.10*g-wind*.05+blow*.12:0;body.rotation.y+=look*.16*g;
+   scythe.visible=false;if(act)strike(s,W,g);
    const awake=L.open??[1,1,1,1][phase]*ease(.72,.9,k),blink=(t*.19+.4)%1<.026&&k>=1&&L.open===undefined?Math.abs(((t*.19+.4)%1)/.026*2-1):1;
    eye.scale.set(1,Math.max(.035,awake*blink*(1-.10*heat+.05*flash)),1);
    const u=ball.material.uniforms;u.gaze.value.set(clamp((s.look?.[0]||0)*.17,-.2,.2),clamp((s.look?.[1]||0)*.035,-.05,.04));u.charge.value=heat+(phase>2?.25:0);u.flash.value=flash;u.pupil.value=1-.46*heat+.12*thump;u.wake.value=.25+.75*awake;
@@ -250,4 +259,19 @@ export async function create({renderer,low}){
    orbits.forEach((o,i)=>{const q=L.lock?L.lock[i]:back(.16+i*.14,.5+i*.14,k);const w=(m?t*[.20,-.13,.10][i]*(1+phase*.22):0)*(1);o.spin.rotation.y=.0+.34*Math.sin(w)+(1-q)*(i%2?-2.6:2.6);o.g.scale.setScalar(1+(1-q)*2.6);o.g.visible=q>.02&&(i<2||phase<3);o.g.rotation.z=o.q[2]+(m?.03*Math.sin(t*.37+i):0)+heat*.05});
   },
   dispose(){rt.dispose()}};
+ function strike(s,W,g){
+  const {act,fury,t}=s,z=act.size,from=s.from(body,V((s.look?.[0]||0)*.12,.02,R*1.02));
+  if(act.kind==='sweep'){ // the shard swings along the row through the spots it takes
+   const e=act.strikes[0];if(e?.aim){const right=e.aim.includes(2),far=e.aim.includes(1)?1:right?2:0,dir=right?-1:1,u=e.to>0?0:ease(0,.17,-e.to),show=ease(0,.4,act.call)*(e.to<0?1-ease(.2,.5,-e.to):1);
+    const a=s.reach(right?2:0,1.6),b=s.reach(far,1.6);a.x-=dir*.40;b.x+=dir*.20;const p=a.lerp(b,u);p.y+=.03*Math.sin(t*22)*(e.to>0?ease(.6,0,e.to):0);
+    scythe.visible=show>.01;scythe.position.copy(p);scythe.rotation.set(.12,0,dir*(PI*.5+.25-ease(.55,0,Math.max(0,e.to))*.5+u*1.1));scythe.scale.setScalar(show*(1.0+u*.15));
+    const w=boss.localToWorld(p.clone());fury.glow(w,{size:z*3,power:show*(.35+.6*u),color:0xffc060});if(u>0&&e.to>-.32){const st=boss.localToWorld(s.reach(right?2:0,1.6).add(V(-dir*.4,0,0)));fury.beam(st,w,{w0:z*.1,w1:z*.55,power:.8*(1-ease(.16,.32,-e.to)),color:0xffb648,core:.2})}
+    if(e.to>0)fury.beam(from,w,{w0:z*.03,w1:z*.05,power:show*.5,color:0xffc060,core:.5})}
+   land(s,{color:0xffb040,size:z*2.5});return;
+  }
+  for(const e of act.strikes)if(e.aim)for(const l of e.aim){const to=act.at[l],end=to.clone().addScaledVector(to.clone().sub(from).normalize(),z*1.1),a=-e.to;
+   if(e.to>0&&e.age>=0){const q=ease(.9,0,e.to);fury.beam(from,to,{w0:z*.04,w1:z*(.05+.09*q),power:.20+.6*q,color:0xb06cff,core:.5})}
+   else if(a>=0&&a<.34){const v=ease(.13,.34,a);fury.beam(from,end,{w0:z*.46,w1:z*1.15,tail:v*.97,power:1.1,color:0x9a4cff,core:.24});fury.beam(from,end,{w0:z*.75,w1:z*1.8,tail:v*.97,power:.42,color:0xffb648,core:0})}}
+  fury.glow(from,{size:z*(1.2+3.0*g*(1-W.blow)+2.6*W.blow),power:.25+g*.7+W.blow*.6,color:0xb87cff});land(s,{color:0xa45cff,size:z*2.8});
+ }
 }

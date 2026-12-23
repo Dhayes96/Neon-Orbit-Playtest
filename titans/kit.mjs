@@ -437,3 +437,23 @@ export function pin(o,cam,sx,sy,depth){
  const h=Math.tan(cam.fov*PI/360)*depth;
  o.position.set((sx*2-1)*cam.aspect*h,(1-sy*2)*h,-depth).applyQuaternion(cam.quaternion).add(cam.position);
 }
+
+// A plate laid on any flat polygon in space: raised, chamfered, a hair apart
+// from its neighbours. Points run counter-clockwise seen from outside.
+// Which way is out is settled here: away from `heart`, the middle of the head.
+const outward=(pts,heart)=>{const c=V(),n=V();for(const p of pts)c.add(p);c.multiplyScalar(1/pts.length);
+ for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];n.x+=(a.y-b.y)*(a.z+b.z);n.y+=(a.z-b.z)*(a.x+b.x);n.z+=(a.x-b.x)*(a.y+b.y)}
+ return n.dot(c.sub(heart))<0?[...pts].reverse():pts};
+const HEART=V(0,0,-.45);
+export const bedface=(f,pts,col,heart=HEART)=>f.face(outward(pts,heart),col);
+export function panel(f,pts,{h=.02,deep=.03,gap=.006,bevel=.008,cap,lip,side,heart=HEART}={}){
+ pts=outward(pts,heart);
+ const c=V(),n=V();for(const p of pts)c.add(p);c.multiplyScalar(1/pts.length);
+ for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];n.x+=(a.y-b.y)*(a.z+b.z);n.y+=(a.z-b.z)*(a.x+b.x);n.z+=(a.x-b.x)*(a.y+b.y)}n.normalize();
+ const x=pts[1].clone().sub(pts[0]);x.addScaledVector(n,-x.dot(n)).normalize();const y=n.clone().cross(x),m=f.m.clone();
+ const flat=pts.map(p=>{const q=p.clone().sub(c);return [q.dot(x),q.dot(y)]});
+ f.m.multiply(new T.Matrix4().makeBasis(x,y,n).setPosition(c));
+ f.extrude(gap?inset(flat,gap):flat,-deep,h,{bevel,cap,lip,side:side??0x120d10});f.m.copy(m);return f;
+}
+// Both halves of a face from one: the list is the viewer's right.
+export const pair=(pts,s)=>s>0?pts.map(p=>V(...p)):pts.map(p=>V(-p[0],p[1],p[2])).reverse();

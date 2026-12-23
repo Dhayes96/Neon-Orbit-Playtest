@@ -1,10 +1,11 @@
 // VORAXIS, the Star-Eater. One living armature drives every plate, rib and
 // spine; the coils behind it are the same animal, half a kilometre long.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,alloy,brushed,plating,studio,neon,halo,motes,mist,noiseField,once,rest} from './kit.mjs';
+import {swing,gather,now} from './fury.mjs';
 import {magma,sky,basalt,fbm,value} from './land.mjs';
 
 // One vertebra. x = flank, y = dorsal, z = toward the head, radius 1.
-function vertebra(kind){
+export function vertebra(kind){
  const f=new Forge(.55),g=new Forge(.5),r=rng(kind*77+5);
  const at=(th,rad,z)=>V(Math.sin(th)*rad,Math.cos(th)*rad,z);
  const N=12;for(let i=0;i<N;i++){const a=i/N*TAU,b=(i+1)/N*TAU;f.face([at(a,.80,.42),at(b,.80,.42),at(b,.84,-.62),at(a,.84,-.62)],0x241b20)}
@@ -32,13 +33,13 @@ function vertebra(kind){
  }
  return [f.geometry(),g.geometry()];
 }
-function spine(){ // a swept dorsal blade, base at the origin
+export function spine(){ // a swept dorsal blade, base at the origin
  const f=new Forge(.6),k=[[0,0,.26,.085],[.16,-.34,.24,.075],[.34,-.78,.17,.055],[.42,-1.26,.09,.032],[.36,-1.72,.004,.003]];
  const rings=k.map(([y,z,w,t])=>[V(0,y+w*.5,z+w*.1),V(-t,y,z),V(0,y-w*.6,z-.02),V(t,y,z)]);
  f.loft(rings,{col:(l,i)=>hex([0xc62a20,0x7d1417,0x2c1a1e,0xa01d1a][i<0?0:i%4]).multiplyScalar(.8+.1*l)});return f.geometry();
 }
 // Tapered horn along a bezier, triangular section.
-function horn(f,a,b,c,d,w,cols,n=9,flat=.6){
+export function horn(f,a,b,c,d,w,cols,n=9,flat=.6){
  const P=u=>{const v=1-u;return V().addScaledVector(a,v*v*v).addScaledVector(b,3*v*v*u).addScaledVector(c,3*v*u*u).addScaledVector(d,u*u*u)};
  const rings=[];for(let i=0;i<=n;i++){const u=i/n,p=P(u),t=P(Math.min(1,u+.02)).sub(P(Math.max(0,u-.02))).normalize(),s=V(0,0,1).cross(t).normalize(),q=t.clone().cross(s),ww=w*(1-u)**.8*(1+.12*Math.sin(u*26))+.002;
   rings.push([p.clone().addScaledVector(s,ww),p.clone().addScaledVector(q,ww*flat),p.clone().addScaledVector(s,-ww*.8),p.clone().addScaledVector(q,-ww*flat)].reverse())}
@@ -101,7 +102,7 @@ export async function create({renderer,low}){
  const hot=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,fog:false,side:T.DoubleSide});
  const COUNT=28,kinds=[vertebra(0),vertebra(1)],fin=spine();
  const plates=kinds.map(([g])=>{const m=new T.InstancedMesh(g,armour,COUNT);m.frustumCulled=false;body.add(m);return m}),fires=kinds.map(([,g])=>{const m=new T.InstancedMesh(g,hot,COUNT);m.frustumCulled=false;body.add(m);return m}),fins=new T.InstancedMesh(fin,armour,COUNT);fins.frustumCulled=false;body.add(fins);
- const sk=skull(armour,hot);body.add(sk.head);
+ const sk=skull(armour,hot);body.add(sk.head);const jet=await import('./breath.mjs'),mouth=new T.Object3D();mouth.position.set(.78,-.20,0);sk.head.add(mouth);
  const curve=new T.CatmullRomCurve3(NODES.map(p=>V(...p)),false,'centripetal'),seatAt=NODES.map(p=>V(...p)),dors=DORSAL.map(p=>V(...p));
  const m4=new T.Matrix4(),X=V(),Y=V(),Z=V(),P=V(),A=V(),B=V(),hide=new T.Matrix4().makeScale(0,0,0),tint=new T.Color();
  for(let i=0;i<COUNT;i++){const k=.82+.36*((i*7)%5)/5;plates.forEach(m=>m.setColorAt(i,tint.setScalar(k)));fins.setColorAt(i,tint.setScalar(k))}
@@ -160,7 +161,7 @@ export async function create({renderer,low}){
  const embers=motes(240,{size:[62,46,80],color:0xff5a18,color2:0xffc060,px:1.9,speed:.5,seed:12,power:1.1});embers.position.set(0,19,-32);world.add(embers);
  const flare=halo(0xffa050,4,1);boss.add(flare);flare.position.z=.6;
  const flame=neon([[V(.35,-.16,.05),V(2.0,-.95,.7)]],{width:.30,core:.3,power:0,color:0xff7a18,additive:true});sk.head.add(flame);
- return {boss,world,env:rt,fog:{color:0x7a1a34,density:.0068},light:{hemi:[0xffb0a8,0x7a2010,1.0],key:[0xffcfc0,2.1,-3,9,5],fill:[0xff8a5a,1.5,3,-4,7],kick:[0xff4060,1.6,5,4,-7]},depth:54,tilt:.105,fit:.95,bloom:1.0,vignette:.3,
+ return {boss,world,env:rt,fog:{color:0x7a1a34,density:.0068},light:{hemi:[0xffb0a8,0x7a2010,1.0],key:[0xffcfc0,2.1,-3,9,5],fill:[0xff8a5a,1.5,3,-4,7],kick:[0xff4060,1.6,5,4,-7]},depth:54,tilt:.105,fit:.95,bloom:1.0,vignette:.3,strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion;
    dome.tick(t);sea.tick(t,1+.12*thump);plumes.forEach(o=>o.tick(t));hazes.forEach(o=>o.tick(t));embers.tick(t);coil(m?t:0);windows.power(.62+.12*thump);
@@ -175,14 +176,17 @@ export async function create({renderer,low}){
    // head rides the first tangent, looks at the pilot, and rears on a hit
    curve.getPoint(0,P);curve.getTangent(0,Z).multiplyScalar(-1);
    const H=sk.head;H.position.copy(P).addScaledVector(Z,.02);
-   const yaw=-.50-(s.look?.[0]||0)*.2-heat*.24+(m?.05*Math.sin(t*.7):0),pitch=-.10-(m?.045*Math.sin(t*1.1+.6):0)-heat*.24+flash*.18+(1-rise)*.5;
+   // in a fight it turns to face the ship, and the breath leaves from its jaws
+   const act=s.act,W=swing(act,null,{draw:.75,snap:.16,rest:.42}),wind=W.wind*(1-W.blow),blow=W.blow,turn=act?ease(0,.5,act.call)*(act.done&&act.strikes.length?1-ease(.05,.5,-act.strikes[act.strikes.length-1].to):1):0;
+   if(act){H.position.x+=-.10*wind+.04*blow;H.position.y+=.12*wind-.14*blow;H.position.z+=-.10*wind+.50*blow}
+   const yaw=mix(-.50-(s.look?.[0]||0)*.2-heat*.24,-1.20-(s.look?.[0]||0)*.22,turn)+(m?.05*Math.sin(t*.7):0),pitch=-.10-(m?.045*Math.sin(t*1.1+.6):0)-heat*.24+flash*.18+(1-rise)*.5;
    H.rotation.set((m?.03*Math.sin(t*.9):0),yaw,pitch,'YZX');H.scale.setScalar(.60*(1+thump*.012));
-   const roar=ease(.62,.8,k)*(1-ease(.92,1,k)),gape=.40+heat*.32+roar*.36+rage*.08+(m?.05*Math.sin(t*1.7):0)+thump*.03;
+   const roar=ease(.62,.8,k)*(1-ease(.92,1,k)),gape=.40+heat*.32+wind*.20+blow*.35+roar*.36+rage*.08+(m?.05*Math.sin(t*1.7):0)+thump*.03;
    sk.jaw.rotation.z=-gape;sk.gullet.rotation.z=-gape*.36;
    const live=d!=null?Math.max(0,1-d*1.6):1,burn=(.86+.14*Math.sin(t*3.1)+thump*.16+heat*.7+flash*.6)*live*ease(.2,.6,k);
    hot.color.setRGB(Math.min(1.25,burn*1.02),Math.min(1.2,burn*(.92+heat*.25)),burn*.92);
    sk.glare.forEach(h=>h.power((.5+heat*.9+thump*.15+roar*.8)*live));sk.breath.power((.34+heat*1.3+thump*.2+roar*1.1)*live);sk.lens.material.color.setScalar(live*(1+heat*.3));
-   flame.power(d!=null?0:Math.max(roar*1.1,heat>.5?(heat-.5)*1.7:0));
+   flame.power(d!=null?0:roar*1.1);if(act&&d==null)jet.breathe(s,[mouth],()=>0);
    armour.emissive.setRGB(1,.22,.10);armour.emissiveIntensity=flash*0.05+heat*.05+(phase>2?.07+.05*Math.sin(t*11):0)+(d!=null?Math.exp(-d*2)*.10:0);
    if(d!=null){flare.power(1.15*Math.exp(-d*2.6));H.position.y-=d*d*.9;H.position.z+=d*.5;H.rotation.z-=d*1.4;H.rotation.x+=d*.9}else flare.power(0);
   },

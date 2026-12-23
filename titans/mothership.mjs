@@ -1,6 +1,7 @@
 // THE MOTHERSHIP. Two kilometres of scarred plate over three open hangars.
 // Its fighters launch from the real bays and return to them.
 import {T,V,PI,TAU,clamp,mix,ease,out,back,rng,hex,Forge,sector,alloy,brushed,plating,studio,neon,halo,motes,mist,noiseField,once,pin,rest} from './kit.mjs';
+import {swing,gather,land} from './fury.mjs';
 import {planet,sky,mirrorFloor,mirrored,fbm,value} from './land.mjs';
 import {stone} from './kit.mjs';
 
@@ -119,6 +120,7 @@ export async function create({renderer,low}){
  const P=V(),Q=V(),q0=new T.Quaternion(),mm=new T.Matrix4(),up=V(0,1,0);
  const course=(w,u,o)=>{const b=bays[w.b];const a=u*u;o.set(b.cx+(w.side*(.3+1.9*w.y)-b.cx*.2)*a,b.cy-.05-.22*Math.sin(Math.min(1,u*1.5)*PI)-(w.y-.55)*.55*a+(w.far?.12:0)*u,b.z-.25+1.5*u*(w.far?.2:1)+.2);return o};
  return {boss,world,env:rt,fog:{color:0x1c3a30,density:.0062},light:{hemi:[0xc4d8cc,0x3a4634,1.0],key:[0xe8fff0,2.6,7,8,-2],fill:[0xdce6de,2.7,-4,4,9],kick:[0xb0ff50,.45,0,-7,4]},depth:92,tilt:.105,fit:.96,bloom:1,vignette:.32,low:-.55,
+  strikes:true,
   frame(s){
    const {t,arrive:k,phase,flash,thump,heat,rage}=s,m=s.motion,L2=s.extra||{};
    dome.tick(t);globe.tick(t);pin(globe,s.cam,s.aspect<.8?.62:.62,s.aspect<.8?.17:.20,s.aspect<.8?3000:1743);dust.tick(t);hazes.forEach(o=>o.tick(t));floor.tick(t,thump*.5+heat);lamps.power(.76+.1*thump);
@@ -129,11 +131,30 @@ export async function create({renderer,low}){
    const live=dd!=null?Math.max(0,1-dd*.55)*(Math.sin(dd*47)>-.3?1:.25):1,on=ease(.50,.80,k)*live,hurt=phase>1?(Math.sin(t*17)*Math.sin(t*5.3)>-.35?1:.5):1;
    bays.forEach((b,i)=>{const q=on*(i===1&&phase>2?.35:1)*(i===0?1:hurt);b.roomMat.color.setScalar(.16+1.0*q*(1+heat*.5+thump*.06));b.st.power((.95+heat*.4)*q);b.air.power((.55+.12*thump+heat*.7*(i===0))*q);b.spill.tick(t);b.spill.material.uniforms.power.value=(.42+.1*thump)*q});
    windows.power(.8*on*hurt);visor.power((.82+.25*thump+heat*.5+rage*.2)*ease(.62,.84,k)*live);dread.power((.5+.22*thump+heat*.4+rage*.3)*ease(.62,.84,k)*live);
-   const charge=L2.cannon??heat;maw.power(charge*1.5);lance.power(charge>.72?(charge-.72)*3.2:0);guns.forEach((h,i)=>h.power(L2.gun&&L2.gun.i===i?L2.gun.k*1.6:0));
+   const charge=L2.cannon??heat;maw.power(charge*1.5);lance.power(0);guns.forEach(h=>h.power(0));if(s.act&&dd==null)salvo(s,charge);
    fires.forEach((h,i)=>h.power(dd==null&&i<phase*2+1&&phase>0?.45+.35*Math.sin(t*(7+i)+i*2)*Math.sin(t*3.1+i):0));
    blasts.forEach((h,i)=>{const a=dd!=null?dd-i*.13:-1;h.power(a>0&&a<.7?(1-a/.7)*1.7:0)});nova.power(dd!=null?Math.max(0,1-Math.abs(dd-2.35)/.5)*1.0:0);
    wing.forEach((w,i)=>{const u=((m?t*.105:0)+w.p)%1,show=ease(.02,.10,u)*(1-ease(.93,1,u))*on*(dd!=null?0:1);w.h.visible=show>.02;if(!w.h.visible)return;course(w,u,P);course(w,Math.min(1.02,u+.02),Q);w.h.position.copy(P);Q.sub(P).normalize();mm.lookAt(Q,V(0,0,0),up);w.h.quaternion.setFromRotationMatrix(mm);w.h.rotateZ(-w.side*u*.55);w.h.scale.setScalar(w.s*(w.far?.6:1)*(.6+.4*u));w.tr.power(.8*show);w.e.power(.6*show)});
    armour.emissive.setRGB(.85,1,.7);armour.emissiveIntensity=flash*0.053;
   },
   dispose(){rt.dispose()}};
+ // Three weapons, each from the part of the hull that carries it.
+ function salvo(s,charge){
+  const {act,fury,t}=s,z=act.size,W=swing(act,null,{draw:.9,snap:.10,rest:.5}),g=gather(act),kick=W.blow;
+  if(act.kind==='broadside'){ // the gun deck: a tracer per spot, rolling along the row
+   for(const e of act.strikes)if(e.aim)for(const l of e.aim){const gun=guns[(e.i+(act.side?2:0))%4],from=s.from(gun),to=act.at[l],fly=.26;gun.power(Math.max(gun.visible?0:0,e.to>0&&e.to<.6?(1-e.to/.6)*.6:0)+(e.to<=fly&&e.to>fly-.18?1.7*(1-(fly-e.to)/.18):0));
+    if(e.to<=fly&&e.to>=0){const u=1-e.to/fly;fury.beam(from,to,{w0:z*.16,w1:z*.50,head:u,tail:Math.max(0,u-.38),power:1.2,color:0xa8ff3c,core:.42})}}
+   ship.position.z-=kick*.05;ship.rotation.x+=kick*.03;land(s,{color:0xb4ff4a,size:z*2.5});return;
+  }
+  if(act.kind==='tractor'){
+   const e=act.strikes[0],l=e?.aim?.[0]??act.side,from=s.from(ship,V(.08,-.34,.36)),to=act.at[l],on=ease(0,.5,act.call)*(e&&e.to<0?1-ease(0,.25,-e.to):1);
+   const end=to.clone().addScaledVector(to.clone().sub(from).normalize(),z*.6);fury.beam(from,end,{w0:z*.35,w1:z*(1.45+.10*Math.sin(t*12)),power:on*(.26+.26*g),color:0x4cf02c,core:.0});fury.beam(from,end,{w0:z*.12,w1:z*.55,power:on*(.16+.22*g),color:0xa0ff70,core:.0});fury.glow(from,{size:z*3.2,power:on*.8,color:0x8cff50});
+   if(e?.aim){const gun=guns[l?3:0],a=s.from(gun),fly=.24;if(e.to<=fly&&e.to>=0){const u=1-e.to/fly;fury.beam(a,to,{w0:z*.16,w1:z*.55,head:u,tail:Math.max(0,u-.4),power:1.2,color:0xffa040,core:.42})}gun.power(e.to>0&&e.to<.5?1-e.to/.5:0)}
+   ship.rotation.z+=(l-1)*.05*on;s.from(ship,V(.08,-.34,.36));land(s,{color:0xb4ff4a,size:z*2.6});return;
+  }
+  // the main cannon: six beats of gathering, then the deck drops with the recoil
+  const from=s.from(maw);for(const e of act.strikes)if(e.aim)for(const l of e.aim){const to=act.at[l],end=to.clone().addScaledVector(to.clone().sub(from).normalize(),z*1.2),a=-e.to;
+   if(e.to>0)fury.beam(from,to,{w0:z*.05,w1:z*.09,power:.18+.6*ease(1.6,0,e.to),color:0xc8ff50,core:.5});else if(a<.46){const v=ease(.22,.46,a);fury.beam(from,end,{w0:z*.7,w1:z*1.55,tail:v*.97,power:1.1,color:0x8cf52c,core:.26});fury.beam(from,end,{w0:z*1.2,w1:z*2.3,tail:v*.97,power:.42,color:0x50d020,core:0})}}
+  fury.glow(from,{size:z*(1.2+4.4*charge),power:.2+charge*1.0,color:0xc8ff60});const shiver=s.motion?charge**3*.008*Math.sin(t*61):0;ship.position.x=shiver;ship.position.y+=shiver+kick*.05;ship.position.z-=kick*.10;ship.rotation.x-=kick*.05;land(s,{color:0xb4ff4a,size:z*3.4,life:.44});
+ }
 }
