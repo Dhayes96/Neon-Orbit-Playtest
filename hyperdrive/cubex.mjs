@@ -46,7 +46,7 @@ function create(){
  let width,height,lite,grain,cap,reduced=false,live=false,actor=null,flight=null,last=null,exit=null;
  const dir=new T.Vector3(),ndc=new T.Vector3(),focus=new T.Vector3();
  const vantage=new T.PerspectiveCamera();
- const slow=effort>20||/SwiftShader|llvmpipe/i.test((()=>{
+ const slow=effort>16||/SwiftShader|llvmpipe/i.test((()=>{
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
  })());
