@@ -8,8 +8,10 @@ const webgl = (page) => page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');
   gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl;
 });
+// 3D all the way, with the dials that only cost time on a processor turned down: these check what happens, not how it looks
+const LEAN = { preset: 'custom', from: 'ultra', own: { res: 0.6, aa: 0, world: 'light', mirror: 0, glow: 100, parts: 0.4, blur: false, shafts: false } };
 async function run(page, save = {}) {
-  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', ...(save.settings || {}) } } });
+  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', gfx: LEAN, ...(save.settings || {}) } } });
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
   return errors;
@@ -174,6 +176,7 @@ test('the full lens draws a giant at every size, and a drop in grade keeps the f
   await page.evaluate(() => { RVCubex.titans.grade = 3; return RVCubex.titans.prepare('metronox', false); });
   await bot(page); await enter(page, 'metronox');
   await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 45000 });
+  await page.evaluate(() => { save.settings.gfx = { preset: 'ultra' }; RVGraphics.apply(); });   // everything on, for this one
   for (const [width, height] of [[390, 844], [844, 390], [820, 1180], [1280, 720]]) {
     await page.setViewportSize({ width, height }); await page.waitForTimeout(1500);
     const lit = await page.evaluate(() => { const c = document.getElementById('rvFoundry'), k = document.createElement('canvas'); k.width = k.height = 32;
