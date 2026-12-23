@@ -10,7 +10,7 @@ import {stone as rock} from './kit.mjs';
 const R=.93,GOLD=0xffb545;
 const onStar=(x,y,k=1.004)=>{const e=mix(.83,.965,Math.min(1,Math.hypot(x,y))**2);x*=e;y*=e;const q=Math.min(.985,Math.hypot(x,y)),z=Math.sqrt(1-q*q);return V(x*R*k,y*R*k,z*R*k)};
 const lid=(x,top)=>{const u=clamp(Math.abs(x)/.75),c=Math.cos(u*PI/2);return (top?.245*c**2.0+.012*c:-.195*c**1.75-.010*c)+.035*u**3};
-function eyeball(){
+export function eyeball(){
  const p=[],q=[],idx=[],N=56,M=20;
  for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){const x=(i/N*2-1)*.75,y=mix(lid(x,0),lid(x,1),j/M);const v=onStar(x,y,1.006);p.push(v.x,v.y,v.z);q.push(x,y)}
  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=i*(M+1)+j,b=a+M+1;idx.push(a,b,a+1,b,b+1,a+1)}
@@ -40,7 +40,7 @@ function eyeball(){
    c+=vec3(1.,.8,.55)*charge*.36*exp(-r*2.6)+vec3(1.)*flash*.3;
    gl_FragColor=vec4(c*wake,1.);}`}));
 }
-function bezel(mat){
+export function bezel(mat){
  const p=[],n=[],c=[],u=[],idx=[],N=60,ring=[];
  for(let i=0;i<N;i++){const x=-.75+1.5*i/N;ring.push([x,lid(x,1),1])}
  for(let i=0;i<N;i++){const x=.75-1.5*i/N;ring.push([x,lid(x,0),0])}
@@ -55,7 +55,7 @@ function bezel(mat){
  const m=new T.Mesh(g,mat);return m;
 }
 // A flat orbital band: rectangular section, chamfered, open ended.
-function band(r0,a0,a1,w,h,mat,{taper=0,seg=40}={}){
+export function band(r0,a0,a1,w,h,mat,{taper=0,seg=40}={}){
  const f=new Forge(2);let last=null;
  for(let i=0;i<=seg;i++){
   const u=i/seg,a=mix(a0,a1,u),k=1-taper*Math.abs(u*2-1)**6,S=[[-h,-w*.72],[-h*.55,-w],[h*.55,-w],[h,-w*.72],[h,w*.72],[h*.55,w],[-h*.55,w],[-h,w*.72]].map(([dr,y])=>V(Math.cos(a)*(r0+dr*k),y*k,Math.sin(a)*(r0+dr*k)));

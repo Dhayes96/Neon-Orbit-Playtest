@@ -26,14 +26,40 @@ function solids(group){
  }
  return {tri,end};
 }
+// The parts the powers were taken as (titans/trophies.mjs), flown in depth. Each
+// one falls back to the solid it replaces until its picture is ready.
+function gear(group){
+ const made=new Map(),pool=[];let n=0;
+ // a stand-alone flight runs in its own frame; the shelf is in the game's
+ const shelf=()=>{try{return (window.RVCubex||window.parent.RVCubex)?.trophies}catch{return null}};
+ function skin(id){
+  let k=made.get(id);if(k)return k;
+  const p=shelf()?.part(id);if(!p)return null;
+  const map=new T.CanvasTexture(p.img);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  k={w:p.w,h:p.h,mat:new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,fog:false,toneMapped:false,forceSinglePass:true})};made.set(id,k);return k;
+ }
+ const card=new T.PlaneGeometry(1,1);
+ return {
+  put(id,x,y,z,k,a=0,rx=0,ry=0){
+   const s=skin(id);if(!s)return false;
+   let m=pool[n];if(!m){m=new T.Mesh(card,s.mat);m.frustumCulled=false;m.renderOrder=6;group.add(m);pool.push(m)}n++;
+   m.visible=true;m.material=s.mat;m.position.set(x,y,z);m.rotation.set(rx,ry,a,'XYZ');m.scale.set(s.w*k,s.h*k,1);return true;
+  },
+  end(alpha){for(let i=n;i<pool.length;i++)pool[i].visible=false;n=0;for(const k of made.values())k.mat.opacity=alpha}
+ };
+}
 const teal=0x00e7ff,lime=0x9dff18;
 const spectrum=[0xff3b44,0xff981f,0xffdb33,0x48ff76,0x0dc9ff,0xb160ff];
 // Each of the three existing discs has six steel shoes around a hollow
 // centre. The small inward teeth and rivets ride the same depth as the rim.
-function saw({line,ring,flare,tri,reduced},c,s,t){
+function saw({line,ring,flare,tri,put,reduced},c,s,t){
  for(let j=-1;j<=1;j++){
   const {x,y,z}=sawPosition(c,t,j),a=(reduced?0:8*t)*(j===0?-1:1)+.7*j,r=.38+1.37*unit(t*4);
   const point=(d,k,h=0)=>[x+r*k*Math.cos(d),y+.84*r*k*Math.sin(d),z+.34*r*k*Math.sin(d)+h];
+  if(put('disc',x,y,z,r*.98,a*1.6,.38)){
+   for(let i=0;i<3;i++){const d=a*2.2+i*TAU/3;for(let q=0;q<5;q++)line(...point(d-q*.12,1.04,.05),...point(d-q*.12-.12,1.04,.05),.085,q?teal:0xeaffff,.9-q*.17)}
+   flare(x,y,z+.1,r*.9,teal,.34);continue;
+  }
   for(let i=0;i<6;i++){
    const d=a+TAU*i/6;
    const A=point(d,.95),B=point(d+.52,1),C=point(d+1.047,.95);
@@ -64,7 +90,7 @@ function saw({line,ring,flare,tri,reduced},c,s,t){
   }
  }
 }
-function grid({line,flare,tri,reduced},c,s,t){
+function grid({line,flare,tri,put,reduced},c,s,t){
  function box(x,y,z,r,alpha,scope=false){
   for(let j=0;j<4;j++){
    const dx=j<2?1:-1,dy=j%2?1:-1,X=x+dx*r,Y=y+dy*r;
@@ -79,6 +105,7 @@ function grid({line,flare,tri,reduced},c,s,t){
     line(X,Y,Z,X-dx*r*.28,Y,Z,.087,lime,alpha);
     line(X,Y,Z,X,Y-dy*r*.28,Z,.087,lime,alpha);
     flare(X,Y,Z,.245,lime,.83*alpha);
+    if(dz===1&&!scope){const k=r*.62,q=[[-1,1],[1,1],[1,-1],[-1,-1]].findIndex(e=>e[0]===dx&&e[1]===dy);if(put('corner',X-dx*k*.5,Y-dy*k*.5,Z,k,-q*Math.PI/2))continue}
     if(scope)continue;
     const pad=(xx,yy)=>[X+xx,Y+yy,Z],size=.046*r;
     const a=pad(-size,-size),b=pad(size,-size),d=pad(-size,size),e=pad(size,size);
@@ -101,7 +128,7 @@ function grid({line,flare,tri,reduced},c,s,t){
   line(s.x,s.y+.56,-.37,o.x,o.y,o.z,.16,lime,1-u,t*4);
  }
 }
-function prism({line,flare,tri,reduced},c,s,t){
+function prism({line,flare,tri,put,reduced},c,s,t){
  const x=s.x,y=s.y,z=.12,r=2.09*unit(t*4+.24);
  const angle=reduced?0:t*.47;
  // Open crown, with light passing through a cut edge instead of an
@@ -111,6 +138,7 @@ function prism({line,flare,tri,reduced},c,s,t){
   const point=(h,b,d)=>[x+r*(h*dx-b*dy),y+r*(h*dy+b*dx)*.79,z+d+.57*Math.sin(2*a)];
   const A=point(.89,-.23,-.12),B=point(1.04,.014,.18),C=point(.84,.26,-.32);
   const tip=point(i%2?1.25:1.14,.33,-.22),D=point(.76,.14,.02);
+  const P=point(i%2?1.12:1.0,0,0);if(put('shard'+i%2,...P,r*(i%2?.46:.38),Math.atan2(dy*.79,dx)-Math.PI/2+(i%2?.10:-.12),.25*dy,.35*dx)){flare(...P,.62,0x8d46ff,.30);continue}
   tri(A,tip,B,0x544180);tri(B,tip,C,0x160e32);tri(A,D,B,0x120928);tri(B,D,C,0x6433a8);
   line(...A,...tip,.04,0x9857ff,.81);
   line(...tip,...B,.068,i%3?0xb667ff:0xffc7a2,.83);
@@ -135,13 +163,13 @@ function prism({line,flare,tri,reduced},c,s,t){
 const draw={triLaser:drawTri,hexSaw:saw,quantize:grid,prismGuard:prism};
 export function coreArt(scene,cam,ship){
  const group=new T.Group();scene.add(group);group.position.set(0,.65,2.7);group.visible=false;
- const lights=lightBatch(group),bodies=solids(group),fx={...lights,tri:bodies.tri};
+ const lights=lightBatch(group),bodies=solids(group),parts=gear(group),fx={...lights,tri:bodies.tri,put:parts.put};
  const cinema=movies(group,ship);
  function frame(f,s,playing,reduced=false){
   fx.reduced=reduced;
   const c=f.core;
   group.visible=!!(playing&&c&&c.age<c.dur);
-  if(!group.visible){cinema.frame(f,s,false,fx);return}
+  if(!group.visible){parts.end(1);cinema.frame(f,s,false,fx);return}
   const t=c.age,fade=unit((c.dur-t)*5.6);
   lights.begin(fade);
   if(t<.43&&!reduced&&c.id!=='triLaser'){
@@ -149,7 +177,7 @@ export function coreArt(scene,cam,ship){
    lights.ring(s.x,s.y,0,r,r,.14,c.id==='eventHorizon'?0xffbb54:0xb7eaff,.84*(1-u),0,42);
   }
   cinema.frame(f,s,true,fx);draw[c.id]?.(fx,c,s,t);
-  bodies.end(fade*(c.id==='prismGuard'?.84:.96));lights.end();
+  parts.end(fade);bodies.end(fade*(c.id==='prismGuard'?.84:.96));lights.end();
  }
  frame.render=cinema.render;
  return frame;

@@ -8,8 +8,8 @@ export function breathe(s,mouths,who){
  const list=act.strikes,P=V();
  list.forEach((k,i)=>{
   if(!k.aim)return;
-  if(k.burn){ // the breath: a jet that reaches, rakes and is bitten off
-   const next=list[i+1],rake=next&&next.burn&&next.at===undefined&&next.to-k.to<=act.beat*1.05?next.to-k.to:0,stay=rake||.26;
+  if(k.burn||act.kind==='rolling'){ // the breath: a jet that reaches, rakes and is bitten off
+   const next=list[i+1],rake=next&&next.burn&&(mouths.length<2||act.kind==='breath')&&next.at===undefined&&next.to-k.to<=act.beat*1.05?next.to-k.to:0,stay=rake||.26;
    if(k.to>.17||-k.to>stay+.16)return;
    k.aim.forEach((l,j)=>{
     P.copy(S[l]);if(rake&&k.to<0)P.lerp(S[next.aim[0]],ease(0,1,clamp(-k.to/rake)));

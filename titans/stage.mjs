@@ -78,13 +78,13 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  const ready=id=>grade&&slots.get(id)?.titan||null;
 
  // ---------------------------------------------------------------- placement
- // Standing giants touch the ground; floating ones are kept clear of it.
+ // Every giant hangs clear of its ground.
  function pitchFor(t,y,r){
   if(t.sinks===false)return t.tilt;
-  const D=t.depth,half=Math.tan(cam.fov*Math.PI/360),py=(1-y*2)*half*D,R=r*2*D*half*(t.fit||1),drop=t.ground??t.low??-1.12;
+  const D=t.depth,half=Math.tan(cam.fov*Math.PI/360),py=(1-y*2)*half*D,R=r*2*D*half*(t.fit||1),drop=t.low??-1.12;
   let a=-.12,b=.46;const h=q=>cam.position.y+(py+drop*R)*Math.cos(q)+D*Math.sin(q);
-  for(let i=0;i<16;i++){const k=(a+b)/2;h(k)<(t.ground?0:.6)?a=k:b=k}
-  return t.ground?b:Math.max(t.tilt,b);
+  for(let i=0;i<16;i++){const k=(a+b)/2;h(k)<.6?a=k:b=k}
+  return Math.max(t.tilt,b);
  }
  function pitch(t,y,r,time,k=1){
   const goal=pitchFor(t,y,r);
@@ -98,7 +98,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   t.boss.scale.setScalar(s.r*2*D*half*(t.fit||1)*(s.zoom||1));
  }
  function state(t,s,o){
-  return {t:o.t,arrive:1,phase:0,flash:0,thump:0,heat:0,rage:0,beat:0,look:[0,-.4],motion:!o.reduced,dead:null,extra:{},cam,aspect:cam.aspect,act:null,...s};
+  return {t:o.t,arrive:1,phase:0,flash:0,thump:0,heat:0,rage:0,beat:0,look:[0,-.4],motion:!o.reduced,dead:null,form:0,asc:null,extra:{},cam,aspect:cam.aspect,act:null,...s};
  }
  // ---------------------------------------------------------------- the attack
  // Lanes are lifted from the screen to the depth the ship flies at, so what a
@@ -122,13 +122,20 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   t.frame(q);fury.end();
  }
  const ZERO=V3();
+ // `dark` is the light a giant brings with its higher form.
  function light(t,k){
-  const q=t.light;if(!q||k<=0)return;
-  const tint=(l,h,p)=>{l.color.lerp(c.set(h),k);if(p!==undefined)l.intensity=mix(l.intensity,p,k)};
-  tint(rig.hemi,q.hemi[0],q.hemi[2]);rig.hemi.groundColor.lerp(c.set(q.hemi[1]),k);
-  LAMPS.forEach((n,i)=>{const l=rig.lamps[i],a=q[n];tint(l,a[0],a[1]);l.position.lerp(v.set(a[2],a[3],a[4]),k)});
+  if(!t.light||k<=0)return;
+  const cast=(q,k)=>{
+   const tint=(l,h,p)=>{l.color.lerp(c.set(h),k);if(p!==undefined)l.intensity=mix(l.intensity,p,k)};
+   tint(rig.hemi,q.hemi[0],q.hemi[2]);rig.hemi.groundColor.lerp(c.set(q.hemi[1]),k);
+   LAMPS.forEach((n,i)=>{const l=rig.lamps[i],a=q[n];tint(l,a[0],a[1]);l.position.lerp(v.set(a[2],a[3],a[4]),k)});
+  };
+  cast(t.light,k);if(t.dark&&t.higher>0)cast(t.dark,k*t.higher);
  }
- function atmosphere(fog,t,k){fog.color.lerp(c.set(t.fog.color),k);fog.density=mix(fog.density,t.fog.density,k)}
+ function atmosphere(fog,t,k){
+  fog.color.lerp(c.set(t.fog.color),k);fog.density=mix(fog.density,t.fog.density,k);
+  if(t.dark&&t.higher>0){fog.color.lerp(c.set(t.dark.fog),k*t.higher);fog.density=mix(fog.density,t.dark.density,k*t.higher)}
+ }
  // Skies are opaque on their own stage and dissolve in over a route's sky.
  function skies(t,k){
   t.world.traverse(o=>{
@@ -177,7 +184,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   // borrow the one light rig so both stages share every compiled program
   for(const l of[rig.hemi,...rig.lamps])solo.scene.add(l);
   rig.rest();light(t,1);
-  solo.scene.fog.color.set(t.fog.color);solo.scene.fog.density=t.fog.density;
+  atmosphere(solo.scene.fog,t,1);
   const wide=cam.aspect>1.07,s=o.titan,q=o.steer||[0,0,0];
   cam.position.set(q[0]*1.5,(wide?4.5:5.1)-q[1]*.7,wide?11.2:15.5);
   cam.rotation.set(pitch(t,s.base?.[0]??s.y,s.base?.[1]??s.r,o.t),0,o.reduced?0:-q[2]*.05,'YXZ');
@@ -204,6 +211,6 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
  function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}tilt=null}
  function lost(){lens?.dispose();lens=null}
- const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return mounted?.titan.boss.visible||solo?.titan?[.6,.6,.74,1][grade]:1},prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,pitch,light,atmosphere,shoot,lens:true,has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get standing(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.ground},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
+ const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return mounted?.titan.boss.visible||solo?.titan?[.6,.6,.74,1][grade]:1},prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,pitch,light,atmosphere,shoot,lens:true,has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;
 }

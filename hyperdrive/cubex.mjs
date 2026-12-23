@@ -10,6 +10,7 @@ import {createQuarry} from './quarry.mjs';
 import {slipstream,tapBank} from './slipstream.mjs';
 import {createSaucer} from './saucer.mjs';
 import {createDirector} from '../titans/stage.mjs';
+import {createTrophies} from '../titans/trophies.mjs';
 
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
 const ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
@@ -394,6 +395,7 @@ function create(){
   return {hull,lights,w:w/R,h:h/R};
  }
  try{portrait=sit()}catch(e){console.warn('The craft keeps its painted hull.',e)}
+ const trophies=createTrophies(renderer,{slow});
  // Preflight the first shaders before the music starts. Use a tiny hidden
  // viewport, so cold shader compilation cannot stall the first note.
  resize(48,84,true);
@@ -403,7 +405,7 @@ function create(){
  wake.update(cam,ship,0,false,1);
  renderer.render(scene,cam);
  wake.hide();
- return {pulse:wake.pulse,slow,titans,portrait,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,slow,titans,portrait,trophies,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get flight(){return flight},get travel(){return exit?.travel||0}};
 }

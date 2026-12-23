@@ -207,7 +207,7 @@ export function cliff({z=80,width=230,depth=64,material,seed=11,tones=[0x6a6880,
  if(glow.length){const n=neon(glow,{width:.34,core:.34,power:.9});g.add(n)}
  g.visible=false;return g;
 }
-export function mirrorFloor({deep=[.03,.032,.05],sheen=[.16,.17,.24],body='',head='',gold=[1,.72,.32],far=[.2,.2,.3],farRange=[-50,-160],clear=.42,size=460,z=-150,y=0,map,uniforms={}}={}){
+export function mirrorFloor({deep=[.03,.032,.05],sheen=[.16,.17,.24],body='',head='',tail='',gold=[1,.72,.32],far=[.2,.2,.3],farRange=[-50,-160],clear=.42,size=460,z=-150,y=0,map,uniforms={}}={}){
  const m=new T.ShaderMaterial({transparent:true,uniforms:{map:{value:map||stone(5).map},time:{value:0},charge:{value:0},solid:{value:0},craft:{value:V(0,0,0)},veil:{value:1},fogC:{value:new T.Color()},...uniforms},
   vertexShader:'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
   fragmentShader:`varying vec3 w;uniform sampler2D map;uniform float time,charge,solid,veil;uniform vec3 craft,fogC;${head}
@@ -220,7 +220,7 @@ export function mirrorFloor({deep=[.03,.032,.05],sheen=[.16,.17,.24],body='',hea
     float see=mix(${clear.toFixed(2)}*.35,${clear.toFixed(2)}*1.35,f)*(.55+.75*t2.r);
     ${body}
     c+=vec3(.42,.16,.9)*haze(p.x-craft.x,.62)*smoothstep(craft.z+7.,craft.z,p.y)*smoothstep(craft.z-3.,craft.z+1.2,p.y)*.34;
-    float o=smoothstep(float(${farRange[0]}),float(${farRange[1]}),w.z);c=mix(c,vec3(${far}),o);
+    float o=smoothstep(float(${farRange[0]}),float(${farRange[1]}),w.z);c=mix(c,vec3(${far}),o);${tail}
     float mist=(1.-veil)*(1.-exp(-pow(length(cameraPosition-w)*.0046,2.)));c=mix(c,fogC,mist);
     gl_FragColor=vec4(c,mix(1.-clamp(see,0.,.9),1.,max(max(o,solid),mist)));}`});
  const o=new T.Mesh(new T.PlaneGeometry(size,size),m);o.rotation.x=-PI/2;o.position.set(0,y,z);o.renderOrder=1;o.userData.veil=m.uniforms.veil;o.userData.keep=true;o.onBeforeRender=(_,scene)=>{if(scene.fog&&m.uniforms.veil.value<1){m.uniforms.fogC.value.copy(scene.fog.color).convertLinearToSRGB();m.uniformsNeedUpdate=true}};o.tick=(t,k=0)=>{m.uniforms.time.value=t;m.uniforms.charge.value=k};return o;
@@ -235,14 +235,14 @@ export function mirrored(group,y=-.02){
 // Follow moving originals (only for the few pieces that move).
 export const follow=list=>{for(const o of list){const c=o.userData.twin;if(c){c.position.copy(o.position);c.quaternion.copy(o.quaternion);c.scale.copy(o.scale);c.visible=o.visible}}};
 // A dark causeway with lit kerbs. It narrows for tall screens so both edges stay in view.
-export function runway({edge=0x38dcff,ink='.22,.86,1.',deep=[.014,.016,.024],sheen=[.07,.085,.12],far=[.05,.10,.16],farRange=[-120,-210],map,warm='.55,.34,.16',material,plate:tone=0x20242c}={}){
- const g=new T.Group(),floor=mirrorFloor({deep,sheen,far,farRange,clear:.62,map,uniforms:{edge:{value:12}},head:'uniform float edge;',body:`
+export function runway({edge=0x38dcff,ink='.22,.86,1.',deep=[.014,.016,.024],sheen=[.07,.085,.12],far=[.05,.10,.16],farRange=[-120,-210],map,warm='.55,.34,.16',dark:[ink2,far2]=[ink,far],material,plate:tone=0x20242c}={}){
+ const g=new T.Group(),floor=mirrorFloor({deep,sheen,far,farRange,clear:.62,map,uniforms:{edge:{value:12},night:{value:0}},head:'uniform float edge,night;',tail:`c=mix(c,vec3(${far2}),o*night);`,body:`
    float side=abs(p.x)-edge;float tx=seam(p.x*.34+.5,.010),ty=seam(p.y*.15,.010);c*=1.-.6*max(tx*step(side,0.),ty);c*=.8+.4*step(.5,fract(p.y*.075+.25))*step(side,0.);
-   float l=line(side,.085);c+=vec3(${ink})*(l*1.1+haze(side,.55)*.30+haze(side,2.4)*.10)*(1.+charge*.6);see*=1.-l;
+   float l=line(side,.085);c+=mix(vec3(${ink}),vec3(${ink2}),night)*(l*1.1+haze(side,.55)*.30+haze(side,2.4)*.10)*(1.+charge*.6);see*=1.-l;
    c+=vec3(${warm})*haze(abs(p.x)-edge*.55,1.1)*smoothstep(20.,-60.,p.y)*.30*(.6+.6*t2.r);
    c=mix(c,vec3(${deep}),smoothstep(.2,1.4,side)*.8);see*=1.-smoothstep(.2,1.,side)*.7;`});
  const kerbs=[-1,1].map(s=>{const f=new Forge(.3),k=new T.Group();for(let i=0;i<34;i++){const z=14-i*6;f.box(s*1.5,.22+.02*(i%3),z,2.4,.62,5.9,{bevel:.10,side:hex(tone).multiplyScalar(.7),cap:tone,lip:hex(tone).multiplyScalar(2.1)});f.box(s*4.4,.02,z,3.6,.6,5.9,{bevel:.10,side:hex(tone).multiplyScalar(.6),cap:hex(tone).multiplyScalar(.8),lip:hex(tone).multiplyScalar(1.6)})}k.add(f.mesh(material));g.add(k);return {k,s}});
- g.add(floor);
+ g.add(floor);g.night=floor.material.uniforms.night;
  g.tick=(t,charge,aspect)=>{const e=aspect<.8?5.6:aspect<1.2?9:14;floor.tick(t,charge);floor.material.uniforms.edge.value=e;kerbs.forEach(({k,s})=>k.position.x=s*e)};
  return g;
 }

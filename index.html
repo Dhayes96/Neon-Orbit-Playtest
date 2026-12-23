@@ -788,6 +788,9 @@
     .ability-swatch.equipped { border-color: var(--c1); box-shadow: 0 0 16px var(--glow1); }
     .ability-swatch.equipped .ab-name { color: var(--c1); }
     .ability-swatch.locked { opacity: 0.55; cursor: default; }
+    .ability-swatch .ab-core { position: absolute; right: 4px; top: 50%; width: 58px; height: 58px; transform: translateY(-50%); pointer-events: none; }
+    .ability-swatch.has-core { padding-right: 62px; min-height: 74px; }
+    .ability-swatch.locked .ab-core { filter: grayscale(1) brightness(0.35); }
     .ability-swatch .ab-lock { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--c3); margin-top: 2px; }
     .ability-swatch.ab-none { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; min-height: 0; }
     .theme-swatch {
@@ -4523,8 +4526,26 @@ function paintMesh(c,m,to,color,r,em=1,low=false){
  }
  return v;
 }
+// The real thing: a photograph of the piece you took, turning in its harness.
+// Until it has been developed (or without WebGL) the drawn core stands in.
+function trophy(c,x,y,r,art,o){
+ const still=o.reduce||o.reducedMotion,t=still?0:num(o.time),f=clamp(num(o.cue)),n=art.frames.length,R=r*(1.62+.14*f),col=art.rgb,k=R/art.size;
+ c.save();glow(c,x,y,r*3.2,col,.34+.22*f);glow(c,x,y+r*1.3,r*1.5,col,.20);
+ y+=Math.sin(t*1.7)*r*.035;
+ const u=(n-1)*(.5+.5*Math.sin(t*.85)),i=Math.floor(u),m=u-i,put=q=>c.drawImage(art.frames[q],x-R,y-R,2*R,2*R);
+ put(i);if(m>.02&&i+1<n){const a=c.globalAlpha;c.globalAlpha=a*m;put(i+1);c.globalAlpha=a}
+ if(!still){ // its own light, running round the ring
+  c.globalCompositeOperation='lighter';c.lineCap='round';
+  for(let j=0;j<(o.low?1:3);j++){const a=t*1.35+j*TAU/3;for(let q=0;q<5;q++){c.beginPath();c.ellipse(x,y,1.03*k,1.02*k,0,a-q*.10-.10,a-q*.10);c.strokeStyle=rgba(col,.85*(1-q/5));c.lineWidth=Math.max(.8,k*.055*(1-q*.12));c.stroke()}
+   const px=x+Math.cos(a)*1.03*k,py=y+Math.sin(a)*1.02*k;glow(c,px,py,k*.26,col,.8);dot(c,px,py,k*.026,'#ffffff')}
+ }
+ c.restore();
+}
 function drawCore(c,x,y,r,o={}){
  if(!(r>1))return;
+ const shelf=window.RVCubex?.trophies,key=o.ability||o.id||'none',art=shelf?.core(key);
+ if(art){trophy(c,x,y,r,art,o);return}
+ shelf?.want(key);
  const core=cores[o.ability||o.id||'none'];
  if(!core||core.scheme==='iris')return; // unpowered well is visibly empty
  const outline=rgba(core.light,.85), t=(o.reduce||o.reducedMotion)?.76:num(o.time),
@@ -8679,6 +8700,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
         btn.innerHTML = `<span class="ab-name">${hide ? '???' : meta.name}</span><span class="ab-type">Boss Core: ${hide ? '???' : meta.bossName}</span>` +
           (unlocked ? (isEq ? `<span class="ab-lock">Equipped</span>` : `<span class="ab-lock">Hold to use</span>`)
                     : `<span class="ab-lock">🔒 ${meta.unlockText}</span>`);
+        if (!hide) coreIcon(btn, id);
         btn.addEventListener('click', () => {
           if (!unlocked) { sfxDenied(); buzz(20); $('abilityDesc').textContent = meta.unlockText + '.'; return; }
           save.equippedAbility = id; persist(); sfxSelect(); buzz(14);
@@ -10440,6 +10462,12 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
         if (!dodge.floorSaid) { dodge.floorSaid = true; showToast('IT REFUSES TO FALL', activeBoss.colors[1] || '#ffd23d', 'SURVIVE ITS LEGEND'); }
       }
     }
+    // half beaten, a giant with a higher form has to change before it can be pushed any further
+    if (dodge && !dodge.form && activeBoss && (DODGE_BOSSES[activeBoss.id] || {}).higher) {
+      const fl = Math.ceil(bossMaxHealth * DODGE_ASCEND.hold);
+      if (bossHealth < fl) { if (bossStatsRun) bossStatsRun.damage = Math.max(0, bossStatsRun.damage - (fl - bossHealth)); bossHealth = fl; }
+      if (!dodge.asc && bossHealth <= bossMaxHealth * DODGE_ASCEND.at) dodge.asc = 'pending';
+    }
     const np = bossPhaseForHealth();
     if (np > bossPhase) {
       bossPhase = np;
@@ -10556,19 +10584,19 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
       bossDefeatNameEl.textContent = 'CLOCKWORK HEART CAPTURED';
       bossRewardLabelEl.textContent = '⚡ OVERCLOCK + PHANTOM STEP';
       bossRewardValueEl.textContent = 'Every core upgraded · Boss Core: Metronox';
-      coreCapture = { t0: clockNow() - startTime, dur: 1.9, color: def.colors[0] };
+      coreCapture = { t0: clockNow() - startTime, dur: 2.3, color: def.colors[0], id: def.ability };
     } else if (firstTime && def.id === 'nullstar') {
       bossDefeatNameEl.textContent = 'THE VOID FALLS';
       bossRewardLabelEl.textContent = 'MILKY WAY UNLOCKED';
       bossRewardValueEl.textContent = 'Boss Core: Nullstar';
-      coreCapture = { t0: clockNow() - startTime, dur: 2.4, color: '#ffe9a8' };
+      coreCapture = { t0: clockNow() - startTime, dur: 2.8, color: '#ffe9a8', id: def.ability };
     } else if (firstTime) {
       const ab = ABILITIES[def.ability];
       bossDefeatNameEl.textContent = 'BOSS CORE CAPTURED';
       bossRewardLabelEl.textContent = (ab ? ab.name.toUpperCase() : '') + ' UNLOCKED';
       bossRewardValueEl.textContent = def.id === 'eclipseSovereign' ? 'Play from Pause or the main menu' : 'Boss Core: ' + def.name.charAt(0) + def.name.slice(1).toLowerCase();
       // core-capture FX: energy streams from the boss into the player's target
-      coreCapture = { t0: clockNow() - startTime, dur: 1.4, color: def.colors[0] };
+      coreCapture = { t0: clockNow() - startTime, dur: 2.1, color: def.colors[0], id: def.ability };
     } else {
       const rb = def.repeatBonus || { score: 1500, xp: 60 };
       bossDefeatNameEl.textContent = def.id === 'nullstar' ? 'THE VOID FALLS AGAIN' : 'BOSS DEFEATED';
@@ -10580,12 +10608,31 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
 
   // Draw the boss-core capture: the core collapses inward and energy streams
   // down to the player's target, which flashes with the new ability color.
+  // The picture of a core on a card, as soon as it has been taken.
+  function coreIcon(btn, id) {
+    const shelf = window.RVCubex?.trophies; if (!shelf) return;
+    const c = document.createElement('canvas'); c.width = c.height = 176; c.className = 'ab-core'; c.setAttribute('aria-hidden', 'true');
+    btn.classList.add('has-core'); btn.appendChild(c); shelf.want(id);
+    let tries = 0;
+    (function wait() {
+      const art = shelf.core(id);
+      if (art) { c.getContext('2d').drawImage(art.frames[Math.floor(art.frames.length * 0.32)], 0, 0, 176, 176); return; }
+      if (shelf.has(id) || tries++ > 200 || !c.isConnected && tries > 2) { btn.classList.remove('has-core'); c.remove(); return; }
+      setTimeout(wait, 120);
+    })();
+  }
   function drawCoreCapture(t) {
     if (!coreCapture) return;
     const k = (t - coreCapture.t0) / coreCapture.dur;
     if (k >= 1) { coreCapture = null; return; }
     const bx = bossX(), by = bossY();
     const ease = k * k;
+    // the core itself, torn out of the wreck and brought home
+    if (coreCapture.id && window.RVIris) {
+      const out = clamp01(k / 0.34), fly = clamp01((k - 0.40) / 0.52), u = fly * fly * (3 - 2 * fly), big = bossR() * 0.52;
+      const x = bx + (tgt.x - bx) * u + Math.sin(u * Math.PI) * targetR * 1.4, y = by + (tgt.y - by) * u - Math.sin(out * Math.PI) * big * 0.25, r = (big * (1 - Math.pow(1 - out, 3)) * (1 - u) + targetR * 0.34 * u) * (1 - clamp01((k - 0.92) / 0.08));
+      window.RVIris.drawCore(ctx, x, y, r, { id: coreCapture.id, time: t, low: SpaceFX.low, reduce: !BossArrival.motion(), cue: u });
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // streams
@@ -17092,7 +17139,8 @@ void main(){
   function dodgeStart() {
     const lay = dodgeLayout();
     dodge = { st: 1, lay, sts: lay.sts, atk: null, seq: 0, nextAfter: 0, firstDone: false,
-      hits: 0, perfects: 0, clean: 0, ptrs: {}, stray: null, lastStep: null };
+      hits: 0, perfects: 0, clean: 0, ptrs: {}, stray: null, lastStep: null,
+      form: 0, asc: null, upSeq: 0 };                          // which body it is in; asc: 'pending', then { t0, t1 } while it changes
     return dodge;
   }
   function dodgeEnd() {
@@ -17140,14 +17188,31 @@ void main(){
     eclipseSovereign: { pools: [['gaze', 'gaze', 'sweep'], ['gaze', 'sweep', 'gaze', 'sweep']], hit: 14, chains: { gaze: [2, 3, 4, 4] } },
     metronox:         { pools: [['slow', 'quick']], hit: 14, chains: { quick: [3, 4, 5, 5] } },
     nullstar:         { pools: [['pull', 'crush', 'pull', 'signal'], ['pull', 'feint', 'split', 'pull', 'sweep', 'gaze']], hit: 16,
-                          chains: { pull: [2, 3, 4, 4], feint: [2, 3, 4, 4], split: [2, 3, 4, 5], gaze: [2, 3, 4, 4] } },
+                          chains: { pull: [2, 3, 4, 4], feint: [2, 3, 4, 4], split: [2, 3, 4, 5], gaze: [2, 3, 4, 4] },
+                          higher: { title: 'THE DEVOURER', bar: '#ff5a78', mend: 0.09, pool: ['grasp', 'undertow', 'split', 'grasp', 'pull', 'undertow', 'gaze'] } },
     mothership:       { pools: [['broadside', 'tractor', 'cannon'], ['cannon', 'broadside', 'tractor', 'broadside', 'cannon', 'tractor']], hit: 14 },
     // the SECRET REALMS (Dennel, Nov 14: "these battles could be legendary"). Each has its own rule
     // nobody else has, and a finale it saves for when it should fall (see `finale` below).
-    cyberDragon:      { pools: [['breath', 'meteor'], ['meteor', 'breath', 'meteor', 'breath']], finale: 'starEater', hit: 16 },
+    cyberDragon:      { pools: [['breath', 'meteor'], ['meteor', 'breath', 'meteor', 'breath']], finale: 'starEater', hit: 16,
+                          higher: { title: 'THE HYDRA', bar: '#ff5a1e', mend: 0.04, pool: ['crossfire', 'rolling', 'meteor', 'crossfire', 'breath', 'rolling'] } },
     ufo:              { pools: [['probe', 'fold'], ['fold', 'probe', 'fold', 'probe']], finale: 'contact', hit: 16 },
-    archon:           { pools: [['verdict', 'measure'], ['measure', 'verdict', 'measure', 'verdict']], finale: 'judgement', hit: 18 }
+    archon:           { pools: [['verdict', 'measure'], ['measure', 'verdict', 'measure', 'verdict']], finale: 'judgement', hit: 18,
+                          higher: { title: 'THE TRIBUNAL', bar: '#ff6a3a', mend: 0.02, pool: ['tip', 'counterweight', 'verdict'] } }
   };
+  // HIGHER FORMS (Dennel, Dec 22: "transition phases into their higher form", "slightly harder maybe
+  // by 10%", "unique attack patterns"). Voraxis, Archon and Nullstar fight in two bodies. A little past
+  // half beaten, once the attack in hand is over, the first body comes apart and the second takes its
+  // place on a downbeat. Nothing strikes while it changes, the rings keep coming and still count, and
+  // it cannot be pushed on to its last phase until it has changed. The higher form wins back `mend` of
+  // its health, hits a tenth harder and brings the attacks in `pool`:
+  //   VORAXIS   crossfire      the outer heads burn both ends of the row, then the middle one the centre.
+  //             rolling        the heads fire in turn, across the row and back: step in behind the fire.
+  //   ARCHON    tip            two weights at a time, and each swing of the scales comes sooner.
+  //             counterweight  one weight falls and stays: two spots left, and the staff wants yours.
+  //   NULLSTAR  grasp          both claws come down and hold the ends; they let go a count before the
+  //                            mouth fires down the centre.
+  //             undertow       it drags you under the claw, one side then the other: break back out.
+  const DODGE_ASCEND = { at: 0.55, hold: 0.405, hit: 1.1, secs: 3.3 };
   // The secret realms' bosses come at ~131 (the Abyss), 152 and 176 BPM: above ~133 BPM a step on
   // every beat is too quick, so their attacks count in half-time there (`counts`: every k, lockB, span, linger and lead below is in counts).
   const dodgeCU = (b) => b < 0.45 ? 2 : 1;                   // (above ~133 BPM)
@@ -17227,6 +17292,28 @@ void main(){
       build: (a) => { const out = [{ k: 0, dyn: 'verdict', lead: 4 }]; if (a.phase >= 1) out.push({ k: 3, dyn: 'verdict', lead: 2.5 }); return out; } },
     measure: { counts: true, lockB: 3, label: 'THE MEASURE', shape: 'square', span: (ph) => ph >= 1 ? 3 : 4,
       build: (a) => (a.phase >= 1 ? [0, 1, 2, 3] : [0, 2, 4]).map((k) => ({ k, dyn: 'track', lead: 2 })) },
+    // ---- the higher forms (all in counts; `hold`: that end of the row is shut until the claw or weight lifts) ----
+    crossfire: { counts: true, lockB: 4, label: 'CROSSFIRE', shape: 'ring', span: (ph) => ph >= 2 ? 6 : 4,
+      build: (a, s) => [0, 1, 2, 3].slice(0, a.phase >= 2 ? 4 : 3).map((i) => ({ k: i * 2, danger: (s === 1) === (i % 2 === 0) ? [1] : [0, 2], linger: 0.55 })) },
+    rolling: { counts: true, lockB: 4, closeB: 1, label: 'THREE THROATS', shape: 'ring', span: (ph) => ph >= 2 ? 4 : 2,
+      build: (a) => [a.side, 1, 2 - a.side, 1, a.side].slice(0, a.phase >= 2 ? 5 : 3).map((i, k) => ({ k, danger: [i] })) },
+    tip: { counts: true, lockB: 4, closeB: 1.5, label: 'THE SCALES TIP', shape: 'square', span: () => 3.5,
+      build: (a, s) => {
+        const path = [dodgeNext(s, a.side)];
+        for (let i = 1; i < 3; i++) path.push(dodgeNext(path[i - 1], i % 2 ? 2 - a.side : a.side));
+        return path.map((safe, i) => ({ k: [0, 2, 3.5][i], danger: dodgeBut(safe) }));
+      } },
+    counterweight: { counts: true, lockB: 4, label: 'COUNTERWEIGHT', shape: 'square', span: () => 4,
+      build: (a, s) => {
+        const end = s === 1 ? a.side : s, n = 2;
+        const out = [{ k: 0, danger: s === 1 ? [1, end].sort() : [end], hold: n * 2 + 0.35, holds: [end] }];
+        for (let i = 1; i <= n; i++) out.push({ k: i * 2, dyn: 'track', lead: 2 });
+        return out;
+      } },
+    grasp: { counts: true, lockB: 4, label: 'THE GRASP', shape: 'ring', span: (ph) => ph >= 2 ? 6 : 4,
+      build: (a) => { const g = { danger: [0, 2], hold: 0.8, holds: [0, 2] }, m = { danger: [1] }; return [g, m, g, m].slice(0, a.phase >= 2 ? 4 : 3).map((x, i) => ({ k: i * 2, ...x })); } },
+    undertow: { counts: true, lockB: 4, label: 'UNDERTOW', shape: 'ring', span: (ph) => ph >= 2 ? 7.5 : 5,
+      build: (a) => [a.side, 2 - a.side, a.side, 2 - a.side].slice(0, a.phase >= 2 ? 4 : 3).map((i, k) => ({ k: k * 2.5, danger: [i], drag: 1.5 })) },
     // the finales: once a fight, when the boss should fall. Survive one clean for a LEGENDARY counter.
     starEater: { counts: true, finale: true, title: 'STAR-EATER', lockB: 6, pullB: 4, pullCol: '#ff7a1a', label: 'STAR-EATER', shape: 'ring', span: () => 5,
       build: (a) => { const o = 2 - a.side; return [{ k: 0, danger: [1, a.side].sort(), linger: 1.5 }, { k: 3, danger: [0, 2] }, { k: 5, danger: [1, a.side].sort(), linger: 2 }]; void o; } },
@@ -17242,12 +17329,12 @@ void main(){
   };
   function dodgePlan(t) {
     const b = Conductor.beatDur(), cfg = DODGE_BOSSES[activeBoss.id];
-    const pool = cfg.pools[Math.min(cfg.pools.length - 1, bossPhase > 0 ? 1 : 0)];
-    let kind = pool[dodge.seq % pool.length];
+    const up = dodge.form ? cfg.higher : null, pool = up ? up.pool : cfg.pools[Math.min(cfg.pools.length - 1, bossPhase > 0 ? 1 : 0)];
+    let kind = pool[(dodge.seq - (up ? dodge.upSeq : 0)) % pool.length];       // a higher form opens with what only it can do
     if (cfg.finale && dodge.fin === 'pending') { kind = cfg.finale; dodge.fin = 'active'; }   // the legend, once
     const K = DODGE_KINDS[kind], cu = K.counts ? dodgeCU(b) : 1, cb = b * cu, unit = K.counts ? cu : (K.unit || 1);
     const spacing = bossPhase === 0 ? 12 : 8;                  // beats from one attack's end to the next impact
-    const lockB = (K.lockB + (dodge.firstDone ? 0 : 2)) * cu;  // the first attack of a fight is shown for longer
+    const lockB = (K.lockB + (dodge.firstDone && !(up && dodge.seq === dodge.upSeq) ? 0 : 2)) * cu;  // the first attack of a fight, or of a higher form, is shown for longer
     const T = dodgeDownbeat(Math.max(dodge.nextAfter, t + leadTime + (lockB + 1.5) * b));
     // Reserve the whole phrase now. Never extend a running attack when HP crosses a threshold:
     // the taps, the one-beat counter and the direction of a live warning must not shift.
@@ -17286,6 +17373,8 @@ void main(){
       // `from`: when this strike's own countdown starts (its reticle begins to close, and a step can count for it)
       const o = { at, danger: s.danger || null, pre: s.pre || null, done: false, perfect: false, from: a.K.closeB ? Math.max(prev, at - a.K.closeB * cb) : prev };
       if (s.linger) o.lingerUntil = at + s.linger * cb;
+      if (s.hold) { o.holdUntil = at + s.hold * cb; o.holds = s.holds; }
+      if (s.drag) o.dragAt = at - s.drag * cb;
       if (s.dyn) { o.dyn = s.dyn; o.danger = null; o.from = Math.max(a.lockAt, at - s.lead * cb); }   // decided later, from where you stand
       if (s.fold) { o.foldAt = at - s.fold.b * cb; o.foldTo = s.fold.to; }
       return o;
@@ -17366,8 +17455,8 @@ void main(){
     }
   }
   function dodgeStrikeFX(a, s, t, hit) {
-    const k = a.kind, fire = k === 'breath' || k === 'meteor' || k === 'starEater';
-    const col = fire ? '#ff7a1a' : (k === 'probe' || k === 'fold' || k === 'contact') ? '#5ef2ff' : '#e8fbff';
+    const k = a.kind, fire = k === 'breath' || k === 'meteor' || k === 'starEater' || k === 'crossfire' || k === 'rolling';
+    const col = k === 'grasp' || k === 'undertow' ? '#ff8a98' : dodge.form && !fire && activeBoss.id === 'archon' ? '#ffb27a' : fire ? '#ff7a1a' : (k === 'probe' || k === 'fold' || k === 'contact') ? '#5ef2ff' : '#e8fbff';
     for (const i of s.danger) {
       const p = dodge.sts[i];
       createBurst(p.x, p.y, col, 26, 1.5);
@@ -17401,10 +17490,12 @@ void main(){
     const last = s === a.strikes[a.strikes.length - 1], hit = s.danger.indexOf(dodge.st) !== -1;
     for (const i of s.danger) createBurst(dodge.sts[i].x, dodge.sts[i].y, DODGE.danger, 22, 1.3);
     if (a.cu) dodgeStrikeFX(a, s, t, hit);
+    if (s.holds) for (const i of s.holds) (dodge.walls = dodge.walls || []).push({ i: i ? 1 : 0, from: s.at, until: s.holdUntil, held: i });
     if (s.lingerUntil) (dodge.fires = dodge.fires || []).push({ spots: s.danger.slice(), from: s.at, until: s.lingerUntil, hurt: hit, label: a.K.label });
     shake = Math.max(shake, hit ? 11 : 5);
-    if (save.settings.sfx) { tone(55, 0.42, 'sine', 0.1); tone(a.kind === 'gaze' ? 1568 : 988, 0.1, 'sawtooth', 0.028); }
+    if (save.settings.sfx) { tone(55, 0.42, 'sine', 0.1); tone(a.kind === 'gaze' ? 1568 : 988, 0.1, 'sawtooth', 0.028); if (a.kind === 'signal') { tone(2350, 0.16, 'sawtooth', 0.014); tone(1480, 0.2, 'sawtooth', 0.014, 0.03); } }
     if (hit) { a.hit = true; dodgeHit(a); } else dodge.clean++;
+    if (dodge && s.holds && s.holds.indexOf(dodge.st) !== -1) dodgeDrag(1, t, activeBoss.colors[0]);   // never shut in with it: it throws you back to the centre
     if (a.chain && !last && dodge && state === 'bossBattle') {
       const i = a.strikes.indexOf(s) + 1, next = a.strikes[i], here = dodge.st;
       // Every reveal leaves exactly one adjacent exit, even after a blown dodge.
@@ -17433,7 +17524,7 @@ void main(){
   function dodgeHit(a) {
     if (guardBlock('hit')) return;                              // Black Prism takes it
     dodge.hits++;
-    energy = Math.max(0, energy - Math.round(((DODGE_BOSSES[activeBoss.id] || {}).hit || DODGE.hitEnergy) * (a.K.hitMul || 1)));
+    energy = Math.max(0, energy - Math.round(((DODGE_BOSSES[activeBoss.id] || {}).hit || DODGE.hitEnergy) * (a.K.hitMul || 1) * (dodge.form ? DODGE_ASCEND.hit : 1)));
     energyBar.style.width = energy + '%';
     dodgeTierDrop();
     showToast('HIT', '#ffd76b', a.K.label);
@@ -17538,6 +17629,7 @@ void main(){
     if (state !== 'bossBattle') return;
     if (dodge.fires || dodge.walls) { dodgeBurn(t); if (!dodge) return; }    // Voraxis's fires burn on; Archon's doors open
     const a = dodge.atk;
+    if (dodge.asc && dodgeAscend(t)) return;
     if (!a) { if (bossHealth > 0) dodgePlan(t); return; }
     if (!a.called && t >= a.callAt) { a.called = true; dodgeCall(a); }
     if (!a.locked && t >= a.lockAt) dodgeLock(a);
@@ -17550,6 +17642,7 @@ void main(){
       if (K.pullB && !a.pulled && t >= a.T - K.pullB * (a.cb || a.b)) { a.pulled = true; const to = K.pullTo ? K.pullTo(a) : 1; if (dodge.st !== to) dodgeDrag(to, t, K.pullCol); }
       for (const s of a.strikes) {
         if (s.foldAt && !s.folded && t >= s.foldAt) dodgeFold(a, s, t);       // the Visitor folds space
+        if (s.dragAt && !s.dragged && t >= s.dragAt) { s.dragged = true; if (dodge.st !== s.danger[0]) dodgeDrag(s.danger[0], t, '#ff3a5e'); }   // the Devourer's undertow
         if (s.dyn && !s.danger && !s.done && t >= s.from) dodgeDyn(a, s, t);  // Archon decides, from where you stand
       }
       const k = Math.floor((t - a.lockAt) / (a.unit * a.b) + 0.02);       // it ticks on its own count
@@ -17563,6 +17656,37 @@ void main(){
       for (const s of a.strikes) if (!s.done && s.danger && t >= s.at) { dodgeStrike(a, s, t); if (!dodge) return; }
     }
     if (dodge && a.done && t > a.last + 0.55) dodge.atk = null;
+  }
+  // A giant changes. It waits for the attack in hand to end; then nothing strikes until the new body stands.
+  function dodgeAscend(t) {
+    const q = dodge.asc, b = Conductor.beatDur(), cols = activeBoss.colors, sfx = save.settings.sfx;
+    if (q === 'pending') {
+      if (dodge.atk) return false;
+      dodge.asc = { t0: t, t1: dodgeDownbeat(t + DODGE_ASCEND.secs), k: -1 };
+      if (sfx) { tone(41, 1.5, 'sawtooth', 0.05); tone(55, 1.4, 'sine', 0.09); [220, 277, 330, 440, 554].forEach((f, i) => tone(f, 0.3, 'sawtooth', 0.014, 0.25 + i * 0.2)); }
+      buzz([30, 60, 40, 50, 50, 40, 60]);
+      return true;
+    }
+    const u = (t - q.t0) / Math.max(0.1, q.t1 - q.t0), k = Math.floor((t - q.t0) / b);
+    if (u < 0.40) { if (k !== q.k) { q.k = k; shake = Math.max(shake, 3 + 9 * u); } }
+    else if (!q.torn) {                                          // the first body gives way
+      q.torn = true; shake = Math.max(shake, 16); bgPulse = 1; buzz([120, 40, 160]);
+      for (const c of [cols[0], cols[1]]) createBurst(bossX(), bossY(), c, 34, 1.9);
+      shockwaves.push({ x: bossX(), y: bossY(), r: bossR() * 0.4, alpha: 0.9, speed: 900, width: 8, color: cols[1] });
+      if (sfx) { tone(32, 1.6, 'sine', 0.13); tone(49, 0.9, 'sawtooth', 0.07); tone(1760, 0.12, 'square', 0.02); [98, 131, 156].forEach((f, i) => tone(f, 1.2, 'sawtooth', 0.026, 0.35 + i * 0.12)); }
+    }
+    if (t < q.t1) return true;
+    // it stands, on the downbeat
+    dodge.form = 1; dodge.asc = null; dodge.upSeq = dodge.seq;
+    dodge.up = t; dodge.nextAfter = t + 2 * b;
+    bossHealth = Math.min(bossMaxHealth, bossHealth + Math.round(bossMaxHealth * DODGE_BOSSES[activeBoss.id].higher.mend)); bossHitFlash = 1;
+    bossSubEl.textContent = DODGE_BOSSES[activeBoss.id].higher.title;
+    bossBar.style.setProperty('--boss-col', DODGE_BOSSES[activeBoss.id].higher.bar);
+    shake = Math.max(shake, 12); bgPulse = 1; firePulse(); buzz([60, 30, 60, 30, 140]);
+    shockwaves.push({ x: bossX(), y: bossY(), r: bossR() * 0.6, alpha: 0.8, speed: 760, width: 6, color: cols[0] });
+    if (sfx) { [55, 65, 82, 110].forEach((f, i) => tone(f, 0.9, 'sawtooth', 0.045, i * 0.04)); tone(36, 1.2, 'sine', 0.1); }
+    applyBossMusic(true);
+    return true;
   }
   // each attack has its own call, always the same, one beat before it locks on
   function dodgeCall(a) {
@@ -17587,6 +17711,13 @@ void main(){
     else if (k === 'fold') { tone(392, 0.25, 'sine', 0.035); tone(784, 0.25, 'sine', 0.025, 0.08); tone(392, 0.25, 'sine', 0.035, 0.2); }
     else if (k === 'verdict') { tone(98, 0.15, 'square', 0.05); tone(98, 0.15, 'square', 0.05, 0.22); tone(1568, 0.5, 'triangle', 0.025, 0.42); }
     else if (k === 'measure') { [2093, 2093, 2637].forEach((f, i) => tone(f, 0.03, 'square', 0.016, i * 0.09)); tone(131, 0.4, 'triangle', 0.035, 0.27); }
+    // the higher forms
+    else if (k === 'crossfire') { [82, 110].forEach((f) => tone(f, 0.3, 'sawtooth', 0.04)); tone(62, 0.6, 'sawtooth', 0.05, 0.3); }
+    else if (k === 'rolling') { [73, 87, 110].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.045, i * 0.16)); }
+    else if (k === 'tip') { [196, 165, 131, 98].forEach((f, i) => tone(f, 0.12, 'square', 0.035, [0, 0.22, 0.38, 0.48][i])); }
+    else if (k === 'counterweight') { tone(73, 0.6, 'square', 0.055); [1568, 1568].forEach((f, i) => tone(f, 0.05, 'triangle', 0.025, 0.35 + i * 0.14)); }
+    else if (k === 'grasp') { tone(1319, 0.08, 'sawtooth', 0.018); tone(988, 0.1, 'sawtooth', 0.018, 0.07); tone(52, 0.8, 'sawtooth', 0.055, 0.16); }
+    else if (k === 'undertow') { tone(147, 0.8, 'sine', 0.06); tone(110, 0.8, 'sine', 0.06, 0.2); tone(73, 0.9, 'sine', 0.07, 0.4); }
     else if (k === 'starEater' || k === 'contact' || k === 'judgement') { tone(36, 1.8, 'sine', 0.09); [110, 131, 165, 196].forEach((f) => tone(f, 1.2, 'sawtooth', 0.018)); }
   }
 
@@ -17630,6 +17761,53 @@ void main(){
     ctx.closePath(); ctx.fill();
     BossMotion.beam(ex, ey, p, w1, alpha, nx, ny, nl);
   }
+  // HEXATRON throws its own blades (Dennel, Dec 22: "attacking with his saws instead of laser eyes").
+  // Read-only: which of its six has left the wheel, where it is going, and how long until it lands.
+  // It is on the spot exactly when the volley is judged, grinds there for a moment and flies home.
+  const SAW_CUT = 0.16;
+  function dodgeSaws(t) {
+    const a = dodge && dodge.atk;
+    if (!a || a.kind !== 'signal' || !a.locked || !a.strikes) return [];
+    const gap = a.strikes.length > 1 ? a.strikes[1].at - a.strikes[0].at : 1, fly = Math.min(0.62, gap * 0.6), back = Math.min(0.46, gap * 0.5), out = [];
+    a.strikes.forEach((s, n) => {
+      const to = s.at - t;
+      if (!s.danger || to > fly || to < -SAW_CUT - back) return;
+      const set = n % 2 ? [3, 0] : [2, 1];                       // the lower pair, then the side pair: a blade is always home before it is needed
+      [...s.danger].sort().forEach((lane, j) => out.push({ lane, plate: set[j], to, fly, back, n }));
+    });
+    return out;
+  }
+  function dodgeDrawSaws(t, sts, r) {
+    const list = dodgeSaws(t); if (!list.length || !window.RVDrive) return;
+    const inv = ctx.getTransform().inverse(), R = bossR(), calm = !BossMotion.animated();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    for (const f of list) {
+      const p = sts[f.lane], side = f.plate === 0 || f.plate === 1 ? 1 : -1, px = window.RVWarden && window.RVWarden.seats[f.plate];
+      const s0 = px ? inv.transformPoint(new DOMPoint(px[0], px[1])) : { x: bossX() + side * R * 0.5, y: bossY() + R * (f.plate % 3 ? 0.72 : 0.1) };
+      // out in an arc, always a little wide of the body, then straight down the lane
+      const mx = s0.x + side * R * 0.55 + (p.x - s0.x) * 0.25, my = s0.y + (p.y - s0.y) * 0.18, small = R * 0.40, big = r * 1.34;
+      const at = (u) => { const v = 1 - u; return [v * v * s0.x + 2 * v * u * mx + u * u * p.x, v * v * s0.y + 2 * v * u * my + u * u * p.y]; };
+      const cut = f.to <= 0 && f.to > -SAW_CUT, home = f.to <= -SAW_CUT, u = f.to > 0 ? Math.pow(1 - f.to / f.fly, 1.55) : cut ? 1 : 1 - Math.pow(clamp01((-f.to - SAW_CUT) / f.back), 0.8);
+      const size = small + (big - small) * u, spin = side * t * (calm ? 0 : 3.1), heat = f.to > 0 ? u * 0.55 : cut ? 1 : u * 0.8;
+      if (f.to > 0 && !calm) for (let k = 3; k > 0; k--) { const [x, y] = at(Math.max(0, u - k * 0.075)); window.RVDrive.disc(ctx, x, y, size * (1 - k * 0.05), spin - side * k * 0.03, { alpha: 0.16 * (4 - k) * Math.min(1, u * 4), squash: 0.94 }); }
+      let [x, y] = at(u); if (cut && !calm) { x += Math.sin(t * 190) * r * 0.035; y += Math.cos(t * 170) * r * 0.03; }
+      window.RVDrive.disc(ctx, x, y, size, spin, { heat, squash: 0.94, lean: side * 0.12 * (1 - u), fast: calm ? 0 : 0.55 + 0.45 * u });
+      // what it takes off the row
+      if (f.to <= 0.03 && f.to > -0.42) {
+        const k = clamp01(-f.to / 0.42);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        ctx.globalAlpha = Math.pow(1 - k, 1.4); ctx.strokeStyle = '#ff7a2a'; ctx.lineWidth = r * 0.20 * (1 - k); ctx.beginPath(); ctx.moveTo(p.x - r * 1.25, p.y + r * 0.42 * side); ctx.lineTo(p.x + r * 1.25, p.y - r * 0.42 * side); ctx.stroke();
+        ctx.strokeStyle = '#fff2d0'; ctx.lineWidth = r * 0.06; ctx.stroke();
+        if (!calm) for (let j = 0; j < (SpaceFX.low ? 9 : 20); j++) {
+          const h = (j * 0.6180339 + f.lane * 0.37 + f.n * 0.21) % 1, q = (j * 0.7548777 + 0.13) % 1, an = -Math.PI / 2 + side * (0.25 + 1.5 * h) + (j % 4 === 0 ? Math.PI : 0), sp = r * (2.2 + 4.2 * q), d = r * 0.7 + sp * k * (1.5 - 0.5 * k), fall = r * 5.5 * k * k, l = r * 0.42 * (1 - k);
+          const sx = p.x + Math.cos(an) * d, sy = p.y + Math.sin(an) * d + fall;
+          ctx.globalAlpha = Math.pow(1 - k, 1.2); ctx.strokeStyle = j % 5 === 0 ? '#7af4ff' : j % 2 ? '#ffb24a' : '#fff2d0'; ctx.lineWidth = r * (0.035 + 0.035 * q);
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - Math.cos(an) * l, sy - Math.sin(an) * l - fall * 0.12); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
   function dodgeDrawBack(t) {
     if (!dodge || !bossActive || state === 'bossDefeat') return;
     const sts = dodge.sts, C = sts[1], dx = sts[2].x - C.x, low = !!(SpaceFX && SpaceFX.low);
@@ -17661,7 +17839,8 @@ void main(){
     const a = dodge.atk;
     if (a && a.called) {
       const [ex, ey] = dodgeEye(), K = a.K, u = a.unit * a.b;
-      const solid = TitanStage.strikes;              // a 3D giant throws its own attack; only the reticles are drawn here
+      const saws = a.kind === 'signal' && !TitanStage.strikes && !!window.RVDrive;     // blades, not beams
+      const solid = TitanStage.strikes || saws;      // it throws its own attack; only the reticles are drawn here
       // A clustered volley stays inside its lane, even on small phones.
       const dr = a.chain ? Math.min(targetR * 0.68, dx * 0.31) : targetR * 0.8;
       const ph = a.locked ? (((t - a.lockAt) / u) % 1 + 1) % 1 : 0, pulse = Math.pow(1 - ph, 2);
@@ -17729,6 +17908,7 @@ void main(){
         }
       });
       ctx.globalCompositeOperation = 'source-over';
+      if (saws) fxSafe(() => dodgeDrawSaws(t, sts, dr));
       // --- each attack's own body ---
       if (solid && a.kind !== 'pull') { /* its own blades, shells and beams are already on the way */ }
       else if (a.kind === 'crush') {
@@ -18002,9 +18182,10 @@ void main(){
         } else {
           const p = sts[s.danger[0]], w = R * 1.1;
           const cg = ctx.createLinearGradient(p.x, 0, p.x, p.y);
-          cg.addColorStop(0, 'rgba(107,213,255,0)'); cg.addColorStop(1, `rgba(107,213,255,${(0.12 + 0.3 * kk).toFixed(3)})`);
+          const ink = dodge.form ? '255,122,58' : '107,213,255';
+          cg.addColorStop(0, `rgba(${ink},0)`); cg.addColorStop(1, `rgba(${ink},${(0.12 + 0.3 * kk).toFixed(3)})`);
           ctx.globalAlpha = 1; ctx.fillStyle = cg; ctx.fillRect(p.x - w / 2, 0, w, p.y);
-          ctx.strokeStyle = '#d6f3ff'; ctx.lineWidth = 2;
+          ctx.strokeStyle = dodge.form ? '#ffe2c8' : '#d6f3ff'; ctx.lineWidth = 2;
           for (let j = 0; j < 6; j++) {                          // the ruler, counting down onto you
             const y = p.y - ((j / 6 + t * 0.9) % 1) * p.y;
             ctx.globalAlpha = 0.25 + 0.35 * kk; ctx.beginPath(); ctx.moveTo(p.x - w * 0.42, y); ctx.lineTo(p.x - w * 0.22, y); ctx.moveTo(p.x + w * 0.22, y); ctx.lineTo(p.x + w * 0.42, y); ctx.stroke();
@@ -18045,12 +18226,18 @@ void main(){
     // ARCHON: the walls between the spots, and the door that opens
     if (dodge.walls) for (const w of dodge.walls) {
       const x = (sts[w.i].x + sts[w.i + 1].x) / 2, rise = clamp01((t - w.from) / 0.18), open = t < w.until ? 0 : clamp01((t - w.until) / 0.3);
+      const held = w.held !== undefined, [wa, wb, wc] = held ? (activeBoss.id === 'archon' ? ['#ff7a3a', '#fff0dc', '#ffc890'] : ['#ff4a64', '#ffe8ec', '#ffa0ae']) : ['#6bd5ff', '#ffffff', '#bfeaff'];
+      if (held && rise > 0 && open < 1) {                        // that end of the row is under a claw or a weight
+        const p = sts[w.held]; ctx.globalAlpha = 0.26 * rise * (1 - open); ctx.fillStyle = wa; dodgeShape(p.x, p.y, R * 0.92, 'square'); ctx.fill();
+        ctx.globalAlpha = 0.8 * rise * (1 - open); ctx.strokeStyle = wc; ctx.lineWidth = 2.5; ctx.beginPath();
+        const c = R * 0.34; ctx.moveTo(p.x - c, p.y - c); ctx.lineTo(p.x + c, p.y + c); ctx.moveTo(p.x + c, p.y - c); ctx.lineTo(p.x - c, p.y + c); ctx.stroke();
+      }
       if (rise <= 0 || open >= 1) continue;
       const h = R * 1.5, top = C.y - h, bot = C.y + h * 0.75, yb = bot - (bot - top) * open, yt = top - R * 0.4 * open;
-      const soon = w.door && t < w.until && t > w.until - cb ? 0.5 + 0.5 * Math.sin(t * 30) : 0;
-      ctx.globalAlpha = (0.35 + 0.25 * soon) * rise * (1 - open); ctx.fillStyle = soon ? '#ffe9a8' : '#6bd5ff'; ctx.fillRect(x - 9, yt, 18, (yb - yt) * rise);
-      ctx.globalAlpha = 0.95 * rise * (1 - open); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, yt, 4, (yb - yt) * rise);
-      ctx.strokeStyle = soon ? '#ffe9a8' : '#bfeaff'; ctx.lineWidth = 2;
+      const soon = (w.door || held) && t < w.until && t > w.until - cb ? 0.5 + 0.5 * Math.sin(t * 30) : 0;
+      ctx.globalAlpha = (0.35 + 0.25 * soon) * rise * (1 - open); ctx.fillStyle = soon ? '#ffe9a8' : wa; ctx.fillRect(x - 9, yt, 18, (yb - yt) * rise);
+      ctx.globalAlpha = 0.95 * rise * (1 - open); ctx.fillStyle = wb; ctx.fillRect(x - 2, yt, 4, (yb - yt) * rise);
+      ctx.strokeStyle = soon ? '#ffe9a8' : wc; ctx.lineWidth = 2;
       for (let j = 1; j < 6; j++) { const y = yt + (yb - yt) * rise * j / 6; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.stroke(); }
       if (dodge.bump && dodge.bump.i === w.i && t - dodge.bump.t < 0.25) {
         const f = 1 - (t - dodge.bump.t) / 0.25;
@@ -18097,6 +18284,23 @@ void main(){
       ctx.shadowBlur = 0;
     }
   }
+  // ---- a higher form: its name, as the new body stands up ----
+  function dodgeDrawAscend(t) {
+    const q = dodge && dodge.asc && dodge.asc.t1 ? dodge.asc : null, end = q ? q.t1 : dodge && dodge.up, from = q ? q.t0 + (q.t1 - q.t0) * 0.66 : end;
+    if (!end || !bossActive || state !== 'bossBattle' || t > end + 1.7 || q && t < from) return;
+    const cfg = (DODGE_BOSSES[activeBoss.id] || {}).higher; if (!cfg) return;
+    if (q) dodge.shown = dodge.shown || t;
+    const f = Math.min(clamp01((t - (dodge.shown || end)) / 0.25), 1 - clamp01((t - end - 1.2) / 0.5)), sc = 1.3 - 0.3 * (1 - Math.pow(1 - clamp01((t - (dodge.shown || end)) / 0.45), 3));
+    const side = dodge.lay.side, x = side ? dodge.sts[1].x : W / 2, y = side ? H * 0.5 : Math.min(H * 0.45, dodge.sts[1].y - targetR * 2.3), cols = activeBoss.colors, room = side ? Math.min(W - x, x) * 1.8 : W * 0.9;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = f;
+    let big = Math.round(Math.min(W * (side ? 0.06 : 0.105), 60) * sc);
+    ctx.font = '900 ' + big + 'px Inter, system-ui, sans-serif';
+    const tw = ctx.measureText(cfg.title).width; if (tw > room) big = Math.floor(big * room / tw);
+    ctx.shadowColor = '#000000'; ctx.shadowBlur = 18; ctx.fillStyle = cols[1] || '#ffd23d';
+    ctx.font = '800 ' + Math.round(big * 0.27) + 'px Inter, system-ui, sans-serif'; ctx.fillText('H I G H E R   F O R M', x, y - big * 0.76);
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 ' + big + 'px Inter, system-ui, sans-serif'; ctx.fillText(cfg.title, x, y);
+    ctx.restore();
+  }
   function dodgeDrawFront(t) {
     if (!dodge || state !== 'bossBattle') return;
     const a = dodge.atk, s = a && a.locked ? a.strikes.find((x) => !x.done && x.danger && t >= x.from) : null;
@@ -18129,7 +18333,8 @@ void main(){
     // you are standing in it: chevrons point at the way out, on its count
     const ph = (((t - a.lockAt) / (a.unit * a.b)) % 1 + 1) % 1, pulse = Math.pow(1 - ph, 2);
     const burns = (i) => !!(dodge.fires && dodge.fires.some((f) => f.spots.indexOf(i) !== -1 && s.at < f.until));
-    const ok = (i) => i >= 0 && i <= 2 && s.danger.indexOf(i) === -1 && !burns(i);
+    const shut = (i) => !!(dodge.walls && dodge.walls.some((w) => w.held === i && s.at < w.until));
+    const ok = (i) => i >= 0 && i <= 2 && s.danger.indexOf(i) === -1 && !burns(i) && !shut(i);
     ctx.save();
     ctx.strokeStyle = dodgeRev(t) ? '#5ef2ff' : DODGE.safe; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const d of [-1, 1]) {
@@ -21939,8 +22144,10 @@ void main(){
     const frac = tune ? Math.min(1, left / tune.dur) : 0;
     const collapse = left < 0.6 ? 1 - left / 0.6 : 0;
     const [ox, oy] = bangOrbXY();
-    const R = targetR * 2.0 * e * (1 - 0.88 * collapse) * (1 + 0.12 * bangPulse);
+    const R = targetR * (window.RVCubex?.trophies?.part('girdle') ? 1.0 : 2.0) * e * (1 - 0.88 * collapse) * (1 + 0.12 * bangPulse);
     const low = SpaceFX.low;
+    // Nullstar's own ring, still closed: the star burns inside what is left of it
+    const caged = window.RVDrive?.cage(ctx, ox, oy, targetR * 1.12 * (1 + 0.05 * bangPulse), t, BossArrival.motion(), bangPulse, e * (1 - 0.9 * collapse)), T = caged ? 0.96 : 0.48;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // the tether: energy running up from the craft into the universe it made
@@ -21952,7 +22159,7 @@ void main(){
     const dg = ctx.createRadialGradient(ox, oy, 0, ox, oy, R * 1.25);
     dg.addColorStop(0, `rgba(255,230,180,${0.5 * e})`); dg.addColorStop(0.35, `rgba(255,90,190,${0.18 * e})`);
     dg.addColorStop(0.7, `rgba(90,200,255,${0.12 * e})`); dg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.save(); ctx.translate(ox, oy); ctx.scale(1, 0.5);
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(1, T);
     ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     // the spiral galaxy: three arms of stars
@@ -21963,7 +22170,7 @@ void main(){
         const u = i / per;
         const ang = spin + a * Math.PI * 2 / arms + u * 4.4 * (1 + collapse);
         const rr = R * (0.1 + u * 0.9);
-        const sx = ox + Math.cos(ang) * rr, sy = oy + Math.sin(ang) * rr * 0.48;
+        const sx = ox + Math.cos(ang) * rr, sy = oy + Math.sin(ang) * rr * T;
         const tw = 0.7 + 0.3 * Math.sin(i * 7.7 + a * 3.1 + t * 9);
         ctx.globalAlpha = (0.3 + 0.7 * (1 - u)) * e * tw;
         ctx.fillStyle = u < 0.28 ? COL[0] : COL[1 + (a + (i % 2)) % 2];
@@ -21987,13 +22194,13 @@ void main(){
     }
     // a lens of bent space round it, and the fuse
     ctx.strokeStyle = `rgba(255,255,255,${0.25 * e})`; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.ellipse(ox, oy, R * 1.18, R * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+    if (!caged) { ctx.beginPath(); ctx.ellipse(ox, oy, R * 1.18, R * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
     const fuse = ['#ff2e4d', '#ffb21e', '#ffe14d', '#a6ff3d', '#00f5ff', '#b06bff'];
     ctx.lineWidth = 2.5;
     const seg = (Math.PI * 2 * frac) / fuse.length;
     for (let i = 0; i < fuse.length; i++) {
       ctx.strokeStyle = fuse[i];
-      ctx.beginPath(); ctx.ellipse(ox, oy, R * 1.32, R * 0.68, 0, -Math.PI / 2 + i * seg, -Math.PI / 2 + (i + 1) * seg); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(ox, oy, R * (caged ? 0.90 : 1.32), R * (caged ? 0.90 : 0.68), 0, -Math.PI / 2 + i * seg, -Math.PI / 2 + (i + 1) * seg); ctx.stroke();
     }
     ctx.restore();
   }
@@ -22076,6 +22283,7 @@ void main(){
   function drawPowerFX(t, x, y) {
     if (abActive) {
       const moving=BossArrival.motion();
+      window.RVDrive?.loose(ctx,abilityId,x,y,targetR,powerAge(t),moving);
       if (abilityId === 'hexSaw') window.RVDrive?.saw(ctx,x,y,hexSawR(t),t,moving);
       else if (abilityId === 'triLaser') window.RVDrive?.basalt(ctx,x,y,targetR,t,moving,notes,noteRadius);
       else if (abilityId === 'prismGuard') {
@@ -23353,6 +23561,12 @@ void main(){
     ctx.globalAlpha = alpha;
     ctx.translate(cx, cy + rec);
     if (portrait !== 1) ctx.scale(portrait,portrait);
+    if (dodge && (dodge.form || dodge.asc && dodge.asc.torn) && !TitanStage.on) {   // a flat portrait changes too: bigger, and burning
+      ctx.scale(1.12, 1.12);
+      const hot = DODGE_BOSSES[activeBoss.id].higher.bar, g = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.75);
+      g.addColorStop(0, hexToRgba(hot, 0.5)); g.addColorStop(0.55, hexToRgba(hot, 0.2)); g.addColorStop(1, hexToRgba(hot, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2); ctx.fill();
+    }
     const lunge = TitanStage.pose(t);                 // it attacks with its whole body, on the strike
     if (lunge) { ctx.translate(lunge.x * r, lunge.y * r); ctx.rotate(lunge.turn); ctx.scale(lunge.sx, lunge.sy); }
     if (state === 'bossIntro' && !ecl && BossArrival.motion()) {
@@ -23385,7 +23599,7 @@ void main(){
     }
     if (!Flight.arena && !runWasDaily && !doomMode && stage<=50 &&
         activeBoss===BOSSES[stage] && window.RVWarden?.draw(ctx,kind,r*breathe,
-          {t,phase:bossPhase,flash,hp:lowFrac,beat:musicBeatPhase(),arrival:BossArrival.at(t),motion:BossArrival.motion(),attack:dodge?.atk})) {
+          {t,phase:bossPhase,flash,hp:lowFrac,beat:musicBeatPhase(),arrival:BossArrival.at(t),motion:BossArrival.motion(),attack:dodge?.atk,saws:kind==='hex'?dodgeSaws(t).map(f=>f.plate):null})) {
       ctx.restore();return;
     }
     if (kind === 'hex') drawHexatron(t, r * breathe, spin + extraSpin, cols, flash, lowFrac, extraSpin);
@@ -25742,6 +25956,7 @@ void main(){
     drawTarget(t);
     if (dodge) fxSafe(() => dodgeDrawFront(t));                  // the way out, when you are standing in it
     if (dodge && dodge.legend) fxSafe(() => dodgeDrawLegend(t, 'front'));
+    if (dodge && (dodge.asc || dodge.up)) fxSafe(() => dodgeDrawAscend(t));
     drawParticles();
     if (Fleet.active) fxSafe(() => Fleet.drawFront(t));
     drawCoreCapture(t);

@@ -86,7 +86,7 @@ export function lightBatch(parent){
 
 // The wedges follow the same three strike planes tested by orbit(). The
 // legacy module and save id remain stable for old loadouts.
-export function drawTri({line,flare,tri,reduced},c,s,t){
+export function drawTri({line,flare,tri,put,reduced},c,s,t){
  const grow=reduced?1:1-(1-unit(t/.22))**3,angle=sweepAngle(c,t);
  const x=s.x,y=s.y+.14;
  function cut(X,Y,Z,r,phase,gap,alpha,tilt){
@@ -111,18 +111,21 @@ export function drawTri({line,flare,tri,reduced},c,s,t){
   const left=at(base,-.54*grow,-.13),right=at(base,.54*grow,-.13);
   const crest=at(base-.33*grow,0,.4),ridge=at(base-.035,0,.1);
   const back=at(base+.03,0,-.36);
-  // Lava joints between the two dark facets, chipped shoulder and crown.
-  tri(left,back,tip,0x241a20);tri(back,right,tip,0x211a1c);
-  tri(left,tip,crest,0x110d16);tri(crest,tip,right,0x32212b);
-  tri(left,crest,ridge,0x514651);tri(right,crest,ridge,0x342c39);
-  tri(left,ridge,back,0x251925);tri(ridge,back,right,0x17111c);
-  line(...left,...right,.033,0xcb9f89,.76);
-  line(...crest,...right,.038,0xffcc92,.61);
-  line(...left,...tip,.039,0xff6126,.72);
   const crack=at(1.42+.49*grow,-.023,.18);
+  const razor=put?.('razor',...at(1.52+.62*grow,0,.06),1.02*grow+.05,Math.atan2(.86*dy,dx),.2*dy);
+  if(!razor){
+   // Lava joints between the two dark facets, chipped shoulder and crown.
+   tri(left,back,tip,0x241a20);tri(back,right,tip,0x211a1c);
+   tri(left,tip,crest,0x110d16);tri(crest,tip,right,0x32212b);
+   tri(left,crest,ridge,0x514651);tri(right,crest,ridge,0x342c39);
+   tri(left,ridge,back,0x251925);tri(ridge,back,right,0x17111c);
+   line(...left,...right,.033,0xcb9f89,.76);
+   line(...crest,...right,.038,0xffcc92,.61);
+   line(...left,...tip,.039,0xff6126,.72);
   line(...crest,...crack,.055,ember,.76);
   line(...crack,...tip,.092,ember,1);
   line(...crack,...at(1.45+.63*grow,.16,.135),.033,ember,.92);
+  }
   flare(...tip,.42,ember,.86);flare(...tip,.16,amber,1);
   if(!reduced)for(let j=0;j<4;j++){
    const v=(t*2.5+j*.25+i*.33)%1;

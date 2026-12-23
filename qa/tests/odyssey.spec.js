@@ -115,8 +115,9 @@ test('losing to a giant leaves it standing behind the result, and the next run s
   await page.waitForTimeout(500);
   // A slow machine can trip the game's own stall pause here. A run never ends while it is paused, so resume first.
   await page.waitForFunction(() => {
-    if (state === 'paused') { document.getElementById('pauseResumeBtn').click(); return false; }
-    if (state !== 'bossBattle' || !TitanStage.on || !document.getElementById('pauseOverlay').hidden && document.getElementById('pauseOverlay').classList.contains('show')) return false;
+    const pause = document.getElementById('pauseOverlay');
+    if (state === 'paused') { if (!pause.classList.contains('counting')) document.getElementById('pauseResumeBtn').click(); return false; }   // (a second click would restart the countdown)
+    if (state !== 'bossBattle' || !TitanStage.on || !pause.hidden && pause.classList.contains('show')) return false;
     energy = 0; endGame(); return true;
   }, null, { timeout: 30000, polling: 200 });
   await page.waitForSelector('#overScreen:not(.hidden)');
@@ -247,4 +248,110 @@ test('secret realms and the sectors past 50 show the real craft, solid on every 
     expect(got.used.length, String(realm)).toBeGreaterThan(0);
     for (const [mode, alpha] of got.used) { expect(mode).toBe('source-over'); expect(alpha).toBeGreaterThan(.75); }
   }
+});
+
+// ---- Two bodies. Half beaten, three of the bosses change into a higher form.
+const HIGHER = { cyberDragon: 'THE HYDRA', archon: 'THE TRIBUNAL', nullstar: 'THE DEVOURER' };
+for (const [id, title] of Object.entries(HIGHER)) {
+  test(`${id}: changes into its higher form half way, fairly, and starts whole the next time`, async ({ page }) => {
+    test.setTimeout(150000);
+    const errors = await run(page);
+    test.skip(!(await webgl(page)), 'needs WebGL 2');
+    await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
+    await bot(page);
+    await page.evaluate((id) => { const real = RVCubex.duel; RVCubex.duel = (v) => { window.__seen = v.titan; return real(v); }; return RVCubex.titans.prepare(id, false).then(() => {}); }, id);
+    await enter(page, id);
+    await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 40000 });
+    expect(await page.evaluate(() => [dodge.form, dodge.asc])).toEqual([0, null]);
+    // one enormous hit cannot skip it: it holds until it has changed, and its last phase has to wait
+    const held = await page.evaluate(() => { damageBoss(bossMaxHealth, true, true); return { hp: bossHealth / bossMaxHealth, phase: bossPhase, asc: dodge.asc, state }; });
+    expect(held.hp).toBeGreaterThan(0.40); expect(held.hp).toBeLessThan(0.42);
+    expect(held).toMatchObject({ phase: 1, asc: 'pending', state: 'bossBattle' });
+    // while it changes nothing strikes, the rings keep coming, and the picture has both bodies to draw
+    await page.waitForFunction(() => dodge.asc && dodge.asc.t1, null, { timeout: 40000 });
+    const mid = await page.evaluate(() => new Promise((go) => { const out = { atk: 0, rings: 0, u: 0 }, tick = () => { if (!dodge || dodge.form) return go(out); if (dodge.atk) out.atk++; if (notes.some((n) => !n.hit && !n.missed)) out.rings++; if (window.__seen?.asc) out.u = Math.max(out.u, window.__seen.asc.u); requestAnimationFrame(tick); }; tick(); }));
+    expect(mid.atk).toBe(0); expect(mid.rings).toBeGreaterThan(0); expect(mid.u).toBeGreaterThan(0.4);
+    const up = await page.evaluate(() => ({ form: dodge.form, asc: dodge.asc, title: document.getElementById('bossSub').textContent, hp: bossHealth / bossMaxHealth }));
+    expect(up).toMatchObject({ form: 1, asc: null, title }); expect(up.hp).toBeGreaterThan(held.hp);
+    await page.waitForFunction(() => window.__seen?.form === 1 && !window.__seen.asc, null, { timeout: 10000 });
+    // its first attack is one only the higher form has
+    await page.waitForFunction(() => dodge.atk, null, { timeout: 20000 });
+    expect(await page.evaluate(() => ['crossfire', 'rolling', 'tip', 'counterweight', 'grasp', 'undertow'].includes(dodge.atk.kind))).toBe(true);
+    // the same boss again, in the same sitting: whole, alive and in its first body
+    await page.evaluate(() => { returnToMenu(); window.__seen = null; });
+    await page.click('#startBtn'); await page.waitForFunction(() => state === 'playing');
+    await enter(page, id);
+    await page.waitForFunction(() => window.__seen, null, { timeout: 40000 });
+    expect(await page.evaluate(() => [window.__seen.form, window.__seen.asc, window.__seen.dead])).toEqual([0, null, null]);
+    expect(real(errors)).toEqual([]);
+  });
+}
+
+test('every new attack leaves a way out one step at a time, from any spot', async ({ page }) => {
+  await boot(page);
+  const stuck = await page.evaluate(() => {
+    const bad = [], keep = dodge;
+    for (const kind of ['crossfire', 'rolling', 'tip', 'counterweight', 'grasp', 'undertow']) for (const phase of [1, 2, 3]) for (const side of [0, 2]) for (const from of [0, 1, 2]) {
+      const K = DODGE_KINDS[kind], S = K.build({ kind, phase, side }, from);
+      if (S.at(-1).k !== K.span(phase)) bad.push([kind, phase, 'its length does not match its plan']);
+      // walk it: a step takes a moment, a shut or burning spot cannot be entered, a drag puts you where it wants
+      const step = 0.2, end = S.at(-1).k;
+      const walk = (k, at, S) => {
+        if (k > end + 0.001) return true;
+        const now = Math.round(k * 10) / 10;
+        let list = S;
+        for (const s of S) {
+          if (s.drag && Math.abs(s.k - s.drag - now) < 0.051) at = s.danger[0];
+          if (s.dyn === 'track' && Math.abs(s.k - s.lead - now) < 0.051) { list = list.map((x) => x === s ? { ...s, danger: [at] } : x); }
+        }
+        const burning = (i) => list.some((s) => s.danger && s.linger && s.danger.includes(i) && now >= s.k && now < s.k + s.linger);
+        const shut = (i) => list.some((s) => s.holds && s.holds.includes(i) && now >= s.k && now < s.k + s.hold);
+        for (const s of list) if (Math.abs(s.k - now) < 0.051 && s.danger && s.danger.includes(at)) return false;
+        if (burning(at)) return false;
+        for (const next of [at, at - 1, at + 1]) {
+          if (next < 0 || next > 2 || next !== at && (shut(next) || shut(at) || burning(next))) continue;
+          if (walk(Math.round((k + step) * 10) / 10, next, list)) return true;
+        }
+        return false;
+      };
+      if (!walk(-3, from, S)) bad.push([kind, phase, side, from, 'no way through']);
+    }
+    void keep; return bad;
+  });
+  expect(stuck).toEqual([]);
+});
+
+test('Hexatron throws its own blades: they leave the wheel, land on the strike and come home', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = await run(page);
+  await bot(page);
+  await page.evaluate(() => { stage = 20; startBossEncounter(20); });
+  await page.waitForFunction(() => state === 'bossBattle' && dodge.atk && dodge.atk.locked, null, { timeout: 40000 });
+  const r = await page.evaluate(() => {
+    const a = dodge.atk, on = (t) => dodgeSaws(t), all = a.strikes.map((s) => ({ hit: on(s.at).filter((f) => Math.abs(f.to) < 1e-6).map((f) => f.lane).sort(), danger: [...s.danger].sort() })), last = a.strikes.at(-1).at;
+    const during = []; for (let t = a.T - 1; t < last + 1; t += 0.02) { const p = on(t).map((f) => f.plate); if (new Set(p).size !== p.length) during.push(t); }
+    return { all, twice: during, before: on(a.T - 0.8).length, after: on(last + 1).length };
+  });
+  for (const s of r.all) expect(s.hit).toEqual(s.danger);        // a blade on every spot it takes, and nowhere else
+  expect(r.twice).toEqual([]);                                     // no blade is ever in two places
+  expect([r.before, r.after]).toEqual([0, 0]);
+  await page.waitForFunction(() => !dodge.atk || dodge.atk.done, null, { timeout: 20000 });
+  expect(real(errors)).toEqual([]);
+});
+
+test('every core and every power has its picture, and the loadout shows them', async ({ page }) => {
+  test.setTimeout(180000);
+  const errors = await boot(page, { save: { bossUnlocks: { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, nullstar: true, fleet: false } } });
+  test.skip(!(await webgl(page)), 'needs WebGL 2');
+  await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
+  await page.evaluate(() => { const s = RVCubex.trophies; s.want(...ABILITY_ORDER, ...Object.values(s.GEAR).flat(), 'disc'); });
+  await page.waitForFunction(() => RVCubex.trophies.pending === 0, null, { timeout: 150000 });
+  const blank = await page.evaluate(() => {
+    const s = RVCubex.trophies, ink = (c) => { const g = document.createElement('canvas').getContext('2d'); g.canvas.width = g.canvas.height = 32; g.drawImage(c, 0, 0, 32, 32); const d = g.getImageData(0, 0, 32, 32).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; };
+    return [...ABILITY_ORDER.filter((id) => !s.core(id) || ink(s.core(id).frames[0]) < 60), ...[...Object.values(s.GEAR).flat(), 'disc'].filter((id) => !s.part(id) || ink(s.part(id).img) < 60)];
+  });
+  expect(blank).toEqual([]);
+  await page.evaluate(() => { showScreen('settings'); refreshSettings(); });
+  await expect.poll(() => page.locator('#abilityGrid canvas.ab-core').count()).toBe(7);
+  expect(real(errors)).toEqual([]);
 });

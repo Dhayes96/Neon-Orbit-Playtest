@@ -112,3 +112,9 @@ test('every blow lands on its strike: drawn back before it, all the way in on it
     assert.equal(swing(act(at[3] + 1), null).pose, 0);
   }
 });
+
+test('a claw or a weight that comes down to stay stays down for as long as the rule says', async () => {
+  const { swing } = await import(require('node:url').pathToFileURL(path.join(ROOT, 'titans/fury.mjs')).href);
+  const act = (t) => ({ strikes: [{ i: 0, to: 2 - t, age: t, aim: [0, 1], hold: 1.2, holds: [0], done: t >= 2 }] });
+  assert.equal(swing(act(3.1), 0).blow, 1); assert.ok(swing(act(3.1), 1).blow === 0); assert.equal(swing(act(3.9), 0).blow, 0);
+});

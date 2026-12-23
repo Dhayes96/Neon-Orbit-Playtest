@@ -38,7 +38,7 @@ export function crescent(R,half,thick,mat){
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(idx.flatMap((_,i)=>i%3?[]:[idx[i],idx[i+2],idx[i+1]]));
  return new T.Mesh(g,mat);
 }
-function blade(env){
+export function blade(env){
  const g=new T.Group(),f=new Forge(1.2),L=.80;
  // [along, half width, half depth, jitter]; a central seam splits the ruby
  const keys=[[0,.052,.05],[.07,.095,.075],[.18,.134,.098],[.36,.115,.09],[.58,.077,.064],[.8,.038,.034],[1,.0025,.0025]];

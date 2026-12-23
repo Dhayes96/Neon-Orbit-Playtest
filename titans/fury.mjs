@@ -15,7 +15,9 @@ export function swing(act,lane,{draw=.62,snap=.13,rest=.44}={}){
    const all=Math.min(draw,k.to+Math.max(0,k.age)),cut=Math.min(snap,all*.45);
    if(k.to<all&&k.to>cut)wind=Math.max(wind,ease(0,all-cut,all-k.to));
    else if(k.to<=cut){blow=Math.max(blow,(1-k.to/cut)**2.4);wind=1}   // held back until contact, so the blow leaves from there
-  }else if(-k.to<rest)blow=Math.max(blow,1-ease(0,rest,-k.to));
+  }else{ // a claw or a weight that has come down to stay stays down
+   const age=-k.to-(k.hold&&(lane==null||k.holds.includes(lane))?k.hold:0);if(age<rest)blow=Math.max(blow,1-ease(0,rest,age));
+  }
  }
  return {wind,blow,pose:blow-wind*(1-blow)};
 }

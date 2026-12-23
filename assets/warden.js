@@ -177,12 +177,16 @@
     const open=motion?Math.max(deploy,close,1-smooth(arrival,.28,.81)):0;
     const yaw=-.20+.235*Math.sin(.64*t),pitch=-.18+.074*Math.sin(.88*t);
     const P=projector(yaw,pitch,.047*Math.sin(.45*t),1);
+    // It winds its blades up the way it plays its signal: a click of the wheel
+    // to a beat, once round and home before any of them is thrown.
+    const spun=live&&motion?wind((o.t-attack.lockAt)/attack.b,Math.round((attack.T-attack.lockAt)/attack.b)-1)*tau/6:0;
+    const away=o.saws||[],base0=c.getTransform();
     const rim=(r,z)=>Array.from({length:6},(_,i)=>{
       const a=(i-.5)*tau/6;
       return P(Math.cos(a)*r,Math.sin(a)*r,z);
     });
     const sides=Array.from({length:6},(_,i)=>{
-      const a=i*tau/6,n=Math.cos(a),m=Math.sin(a);
+      const a=i*tau/6+spun,n=Math.cos(a),m=Math.sin(a);
       return {i,n,m,depth:-n*Math.sin(yaw)*Math.cos(pitch)+m*Math.sin(pitch)};
     }).sort((a,b)=>a.depth-b.depth);
     function shield({i,n,m},ram){
@@ -210,6 +214,20 @@
           }
         }
         return;
+      }
+      // where this blade sits right now, so it can be thrown from there
+      const at=base0.transformPoint(new DOMPoint(...q(reach+20,0,10)));seats[i]=[at.x,at.y];
+      if(away.includes(i)){ // gone: the empty mount, still hot
+        c.save();c.globalCompositeOperation='lighter';spot(c,...q(reach+4,0,12),20,'#ff8a2a');spot(c,...q(reach+4,0,12),9,'#ffe2b0');c.restore();return;
+      }
+      // six cutting teeth on every shield, all hooked the way it turns
+      const bite=8.5+5.5*charge;
+      for(let j=0;j<6;j++){
+        const y0=-46+j*15.4,y1=y0+15,tip=F(39+bite,y1-1.5,14);
+        poly(c,[F(38,y0,20),tip,F(38,y1,20)],linear(c,...F(38,y0),...tip,'#5b6c7c','#eef6fb'),'#060b14',1.1);
+        poly(c,[F(38,y0,2),F(38,y0,20),tip],'#1c2734');
+        beam(c,[F(38,y0,20),tip],charge>.25?'#ffd9a0':'#f4fbff',.9);
+        if(charge>.05){c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=charge;spot(c,...tip,8,'#ff9a3a');c.restore()}
       }
       const edge=[[0,-28],[36,-49],[39,-47],[39,47],[36,49],[0,28]];
       const front=face(edge),back=face(edge,-19);
@@ -676,6 +694,13 @@
     c.restore();
   }
 
+  // sixths of a turn after `beats`, spread over `n` clicks; the last ones are the longest
+  function wind(beats,n){
+    n=Math.max(1,Math.min(6,n));let sum=0;
+    for(let i=0;i<n;i++)sum+=smooth(beats,i,i+.42)*(i<n-(6%n)?Math.floor(6/n):Math.floor(6/n)+1);
+    return sum%6;
+  }
+  const seats=[];                          // Hexatron's six blades, in canvas pixels
   const painters={cube,hex,tri,prism};
   function draw(c,kind,r,o){
     if(!Object.prototype.hasOwnProperty.call(painters,kind)||!(r>0))return false;
@@ -689,5 +714,5 @@
     }finally{c.restore()}
     return true;
   }
-  window.RVWarden=Object.freeze({draw,eclipse,orbits});
+  window.RVWarden=Object.freeze({draw,eclipse,orbits,seats});
 })();

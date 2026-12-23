@@ -6,7 +6,7 @@ import {runway,sky,fbm,aboveGround} from './land.mjs';
 import {stone} from './kit.mjs';
 
 const BR=[0x9a7850,0x8a6a44,0xa8865c,0x7a5a38],ST=[0x6d727b,0x5a5f68,0x7d828b],DK=0x2a2521,CY=0x28d8ff;
-function wheel(f,r0,r1,teeth,h,w,z,{cap,side,lip,spokes=0,skew=0,bevel=.012,hub=0}={}){
+export function wheel(f,r0,r1,teeth,h,w,z,{cap,side,lip,spokes=0,skew=0,bevel=.012,hub=0}={}){
  const n=6,P=(r,a)=>[Math.cos(a)*r,Math.sin(a)*r];
  for(let i=0;i<teeth;i++){
   const a=i/teeth*TAU,b=(i+1)/teeth*TAU,m=(a+b)/2,q=(b-a)*.5*w;

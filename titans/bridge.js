@@ -11,15 +11,8 @@ function createTitanStage(){
   const director=()=>window.RVCubex?.ready?window.RVCubex.titans:null;
   const clamp=x=>x<0?0:x>1?1:x, smooth=x=>(x=clamp(x),x*x*(3-2*x));
   let past=null,leaveAt=null;
-  let who=null,deadAt=null,phaseSeen=0,shockAt=-9,shown=false,revealAt=null,gazeX=0,lastT=0,rang=false;
+  let who=null,deadAt=null,phaseSeen=0,shockAt=-9,shown=false,revealAt=null,gazeX=0,lastT=0,rang=false,form=0,torn=null,was='';
 
-  // How far below the boss bar a standing giant must sit so its face stays clear.
-  let barLine=0,barAt=-9;
-  function clear(t,y,r){
-    if(who!=='archon'||!director()?.standing)return 0;
-    if(Math.abs(t-barAt)>.5){barAt=t;const b=$('bossBar').getBoundingClientRect();if(b.height>2)barLine=b.bottom;}
-    return Math.max(0,barLine+r*1.02-y);
-  }
   const name=()=>bossActive&&activeBoss&&giants.has(activeBoss.id)?activeBoss.id:null;
   // The 3D giant is up as soon as it is built; until then the flat portrait plays.
   function on(){const id=name(),d=director();return !!(id&&d&&d.ready(id));}
@@ -27,7 +20,19 @@ function createTitanStage(){
 
   // Which giant is coming next. Built in slices, long before its entrance.
   let wall=0;
+  // The cores and the parts the powers are made of: pictured between songs. Only
+  // what is equipped may be finished while one is playing.
+  let asked='';
+  function shelve(){
+    const shelf=window.RVCubex?.trophies;if(!shelf)return;
+    const core=(state==='menu'?save.equippedAbility:abilityId)||'none',key=state+core+stage;if(key===asked)return;asked=key;
+    shelf.hold||=id=>(state==='playing'||state==='bossBattle'||state==='bossIntro')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'));
+    if(core!=='none')shelf.rush(...(shelf.GEAR[core]||[]),core);
+    if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');
+    for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
+  }
   function warm(){
+    shelve();
     const d=director();if(!d)return;
     // Wall time is read only to judge the load, never to place anything.
     const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle';
@@ -60,7 +65,7 @@ function createTitanStage(){
     const plan=a.strikes||[];
     return {kind:a.kind,side:a.side,phase:a.phase,from:a.from,beat:a.cb||a.b,call:t-a.callAt,lead:a.T-t,locked:a.locked,done:a.done,hurt:a.hit,ship:dodge.st,
       lanes:dodge.sts.map(p=>[p.x/W,p.y/H]),r:targetR/H,
-      strikes:plan.map((s,i)=>({i,to:s.at-t,age:t-s.from,aim:s.danger,done:s.done,burn:s.lingerUntil?s.lingerUntil-s.at:0,fold:s.foldAt?s.foldAt-t:null,folded:!!s.folded,was:s.preFold||null,turned:s.foldT?t-s.foldT:null,pre:!s.danger&&!!s.pre}))};
+      strikes:plan.map((s,i)=>({i,to:s.at-t,age:t-s.from,aim:s.danger,done:s.done,burn:s.lingerUntil?s.lingerUntil-s.at:0,hold:s.holdUntil?s.holdUntil-s.at:0,holds:s.holds||null,drag:s.dragAt?s.dragAt-t:null,fold:s.foldAt?s.foldAt-t:null,folded:!!s.folded,was:s.preFold||null,turned:s.foldT?t-s.foldT:null,pre:!s.danger&&!!s.pre}))};
   }
   function eclipseArrival(t,x){
     const E=ecl;if(!E||activeBoss.kind!=='eclipse')return 1;
@@ -74,7 +79,12 @@ function createTitanStage(){
   }
   function portrait(t){
     const id=name(),dt=Math.max(0,Math.min(.1,t-lastT));lastT=t;
-    if(who!==id){who=id;deadAt=null;phaseSeen=bossPhase;shockAt=-9;rang=false;gazeX=0;}
+    // a new fight always starts with a whole giant, even the same one again
+    const fresh=state==='bossIntro'&&was!=='bossIntro';was=state;
+    if(who!==id||fresh){who=id;deadAt=null;phaseSeen=bossPhase;shockAt=-9;rang=false;gazeX=0;form=0;torn=null;}
+    // half beaten, some of them become something worse
+    let asc=null;if(dodge){form=dodge.form;const q=dodge.asc;if(q&&q.t1){asc={u:clamp((t-q.t0)/(q.t1-q.t0)),dur:q.t1-q.t0};if(!torn&&asc.u>=.40){torn=1;shockAt=t;}}else if(form&&torn===1){torn=2;shockAt=t;}}
+    if(deadAt!==null&&asc){asc=null;form=torn?1:0;}                 // beaten in the act: whichever body was standing falls
     const arena=!!Flight.arena,x={},motion=BossArrival.motion();
     if(state==='bossDefeat'||bossHealth<=0){if(deadAt===null){deadAt=t;shockAt=t+(id==='nullstar'?.6:.05);}}
     if(bossPhase!==phaseSeen){if(bossPhase>phaseSeen)shockAt=t;phaseSeen=bossPhase;}
@@ -91,13 +101,13 @@ function createTitanStage(){
     }
     if(a&&id==='metronox'){x.slow=a.kind==='slow';x.quick=a.kind==='quick';}
     gazeX+=(look-gazeX)*(motion?1-Math.exp(-dt*7):1);
-    const lay=dodge&&!arena?dodge.lay:null,drop=clear(t,lay?lay.by:bossY(),lay?lay.r:bossR()),max=Math.max(1,bossMaxHealth);
+    const lay=dodge&&!arena?dodge.lay:null,max=Math.max(1,bossMaxHealth);
     // The picture swells a little as a strike gathers. The aim point never moves.
     const zoom=(arena?1.42:1)*(1+(BossArrival.portrait(t)-1)*.42);
-    return {x:bossX()/W,y:(bossY()+drop)/H,r:bossR()/H,base:lay?[(lay.by+drop)/H,lay.r/H]:arena?null:undefined,zoom,
+    return {x:bossX()/W,y:bossY()/H,r:bossR()/H,base:lay?[lay.by/H,lay.r/H]:arena?null:undefined,zoom,
       arrive,phase:bossPhase,flash:.30*Math.min(1,bossHitFlash), // a glint on the beat, never a strobe
       hp:bossHealth/max,rage:1-clamp(bossHealth/max),beat:musicBeatFloat(),
-      thump:motion?Math.pow(1-musicBeatPhase(),3):0,heat:clamp(h),look:[gazeX,-.4],motion,dead:deadAt===null?null:Math.max(0,t-deadAt),act:deed(t),
+      thump:motion?Math.pow(1-musicBeatPhase(),3):0,heat:clamp(h),look:[gazeX,-.4],motion,dead:deadAt===null?null:Math.max(0,t-deadAt),act:asc?null:deed(t),form,asc,
       shock:clamp((t-shockAt)/.75),finale:arena,extra:x};
   }
 
@@ -136,10 +146,11 @@ function createTitanStage(){
       ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();
     }else ctx.clearRect(-40,-40,W+80,H+80);
     // The judgement hall is bright: keep the boss name and bar readable over it.
-    if(name()==='archon'){
+    const lit=1-(p.form?1:p.asc?smooth((p.asc.u-.4)/.3):0);            // until its lamps go out
+    if(name()==='archon'&&lit>.01){
       const top=safeInsets().top+190,g=ctx.createLinearGradient(0,0,0,top);
       g.addColorStop(0,'rgba(16,18,26,.74)');g.addColorStop(.62,'rgba(16,18,26,.50)');g.addColorStop(1,'rgba(16,18,26,0)');
-      ctx.save();ctx.globalAlpha=k;ctx.fillStyle=g;ctx.fillRect(-40,-40,W+80,top+40);ctx.restore();
+      ctx.save();ctx.globalAlpha=k*lit;ctx.fillStyle=g;ctx.fillRect(-40,-40,W+80,top+40);ctx.restore();
       // and the words of its fall
       if(deadAt!==null){
         const y0=H*.22,y1=H*.66,q=ctx.createLinearGradient(0,y0,0,y1);
