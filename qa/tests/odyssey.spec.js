@@ -26,6 +26,11 @@ test.afterEach(async ({ page }, info) => {
 async function run(page, save = {}) {
   const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', gfx: LEAN, ...(save.settings || {}) } } });
   await patient(page);
+  // nobody taps in most of these: the run must not run dry before the test is through, however long the machine takes
+  await page.evaluate(() => {
+    const end = window.endGame; window.__fed = setInterval(() => { if (state === 'playing' || state === 'bossBattle') energy = 100; }, 8);
+    window.endGame = function (o) { if (window.__fed && !(o && o.toMenu) && energy <= 0) { energy = 100; return; } return end.apply(this, arguments); };
+  });
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
   return errors;
@@ -126,8 +131,6 @@ test('the picture never moves the fight: aim points, rings and strike times are 
 test('losing to a giant leaves it standing behind the result, and the next run starts clean', async ({ page }) => {
   test.setTimeout(90000);
   const errors = await run(page);
-  // nobody taps in this one: the run must not run dry before the test ends it, however long the machine takes
-  await page.evaluate(() => { const end = window.endGame; window.__fed = setInterval(() => { energy = 100; }, 8); window.endGame = function (...a) { if (window.__fed) { energy = 100; return; } return end.apply(this, a); }; });
   test.skip(!(await webgl(page)), 'needs WebGL 2');
   await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
   await page.evaluate(() => RVCubex.titans.prepare('triarch', false));
