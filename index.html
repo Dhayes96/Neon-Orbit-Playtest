@@ -25916,6 +25916,7 @@ void main(){
       // THE BOSS FINALE: the arena you fly, the boss far ahead
       fxSafe(() => Flight.draw(t));
       drawParticles();
+      if (state === 'bossDefeat') fxSafe(() => drawCoreCapture(t));   // its core flies home here too
       fxSafe(() => Flight.hud(t));
       ctx.restore();
       return;
