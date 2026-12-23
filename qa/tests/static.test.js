@@ -66,7 +66,7 @@ test('every local file the page and its modules name is shipped', () => {
   const looks = text['hyperdrive/orbits.mjs'], paint = text['hyperdrive/terra.mjs'];
   for (const m of looks.matchAll(/sky:'(\w+)'/g)) need('worlds', 'sky-' + m[1] + '.webp');
   for (const m of looks.matchAll(/\['(\w+)',-?\d+,-?\d+,-\d+/g)) need('worlds', 'orb-' + m[1] + '.webp');
-  for (const m of (looks + paint).matchAll(/(?:tex:|stone:|dust:|deckTex:|\|\|)'(rock|dust|stone|slab|panel|ice|snow)'/g)) need('worlds', 'scan-' + m[1] + '.webp');
+  for (const m of (looks + paint).matchAll(/(?:tex:|stone:|dust:|deckTex:|\|\|)'(rock|dust|stone|slab|panel|ice|snow)'/g)) for (const half of ['-a', '-n']) need('worlds', 'scan-' + m[1] + half + '.jpg');
   assert.deepStrictEqual(missing, []);
 });
 

@@ -1,16 +1,21 @@
 // TROPHIES. What you took off them. Every core and every power is a piece of
 // the boss it came from, cut from the same metal with the same tools. They are
 // photographed once, off stage, so a phone only ever draws a picture.
-import {T,V,PI,TAU,clamp,mix,ease,rng,hex,Forge,ngon,inset,sector,alloy,brushed,plating,studio,neon,halo} from './kit.mjs';
+import {turn} from '../hyperdrive/stagehand.mjs';
+import {T,V,PI,TAU,clamp,mix,ease,rng,hex,Forge,ngon,inset,sector,alloy,brushed,plating,studio,neon,halo,grow} from './kit.mjs';
 
 const LIME=0xb4ff2a,CYAN=0x2ff0ff,EMBER=0xff5a20,VIOLET=0xb070ff,SUN=0xffc45a,ICE=0x52e6ff,ACID=0x9dff3a,DAWN=0xffe2a0;
 const M=(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(s,s,s));
 const polar=(r,a)=>[Math.cos(a)*r,Math.sin(a)*r];
 const ccw=p=>T.ShapeUtils.area(p.map(q=>new T.Vector2(...q)))>0?p:[...p].reverse();
 let env=null,mats=null;
-function metals(renderer){
+async function metals(renderer){
  if(mats)return mats;
- env=studio(renderer,{sky:0x3a4866,ground:0x1c1420,power:1.0,blur:.03,panels:[[0xf4f8ff,7,[-.5,1,.6],4,2.6],[0xffffff,4,[.8,.7,.5],2,4],[0x86b8ff,3.4,[-1,-.1,.1],1.6,6],[0xffb27a,2.8,[.9,-.5,.2],3,4],[0xffffff,1.3,[0,.2,1],6,.7]]}).texture;
+ const drop=await grow([['n',256,4,6,4],['n',256,64,3,6],['n',256,4,6,9],['n',256,64,3,11],['n',512,8,6,26],['n',512,64,3,32]]);
+ try{
+ env||=studio(renderer,{sky:0x3a4866,ground:0x1c1420,power:1.0,blur:.03,panels:[[0xf4f8ff,7,[-.5,1,.6],4,2.6],[0xffffff,4,[.8,.7,.5],2,4],[0x86b8ff,3.4,[-1,-.1,.1],1.6,6],[0xffb27a,2.8,[.9,-.5,.2],3,4],[0xffffff,1.3,[0,.2,1],6,.7]]}).texture;await turn();
+ brushed(4);await turn();brushed(9);await turn();plating(23,{cells:3});await turn();
+ }finally{drop()}
  const A=(o,r)=>alloy({envMap:env,fog:false,...o},r);
  return mats={
   steel:A({plate:brushed(4),envMapIntensity:1.0,roughness:.72,metalness:.92},{rim:0xbfe0ff,rimPower:.22,rimWidth:2.6,rimDir:[-.3,.8,.1]}),
@@ -176,7 +181,7 @@ export function createTrophies(renderer,{slow=false}={}){
   g.putImageData(img,0,0);return c;
  }
  const free=root=>root.traverse(o=>{o.geometry?.dispose();for(const x of[o.material].flat())if(x&&!Object.values(mats).includes(x))x.dispose()});
- const pause=()=>new Promise(go=>setTimeout(go,slow?30:12));
+ const pause=()=>slow?new Promise(go=>setTimeout(go,30)):turn();
  // Nothing is photographed while a song is being played, not even the rest of a
  // roll already begun. A picture the song itself needs goes first.
  async function clear(id){while(!off&&api.hold?.(id)){const i=jobs.findIndex(j=>!api.hold(j));if(i>=0)await make(jobs.splice(i,1)[0]);else await new Promise(go=>setTimeout(go,180))}}
@@ -185,13 +190,13 @@ export function createTrophies(renderer,{slow=false}={}){
  async function rehearse(root){scene.add(root);root.visible=true;const was=renderer.getRenderTarget();let done;try{renderer.setRenderTarget(proof);done=renderer.compileAsync(scene,cam)}finally{renderer.setRenderTarget(was);root.visible=false;scene.remove(root)}await done}
  const FRAMES=13,SWAY=.46;
  async function core(id){
-  const m=metals(renderer),spec=cores[id],model=await spec.build(m),rack=new T.Group(),ring=harness(spec.color,m);rack.add(model,ring);ring.rotation.set(-.16,.10,0);const y0=model.rotation.y,x0=model.rotation.x;
+  const m=await metals(renderer),spec=cores[id],model=await spec.build(m),rack=new T.Group(),ring=harness(spec.color,m);rack.add(model,ring);ring.rotation.set(-.16,.10,0);const y0=model.rotation.y,x0=model.rotation.x;
   const frames=[],n=slow?1:FRAMES;await pause();await clear(id);await rehearse(rack);scene.add(rack);
   for(let i=0;i<n;i++){await clear(id);const u=n>1?i/(n-1)*2-1:0;rack.visible=true;model.rotation.y=y0+u*SWAY;model.rotation.x=x0+.05*Math.sin(u*3);ring.rotation.y=.10-u*.20;frames.push(shoot(1.34,1.34,slow?160:224));rack.visible=false;await pause()}
   scene.remove(rack);free(rack);const q=hex(spec.color).getHexString();return {frames,size:1.34,color:'#'+q,rgb:[0,2,4].map(i=>parseInt(q.slice(i,i+2),16))};
  }
  async function part(id){
-  const m=metals(renderer),s=parts[id],g=await s.build(m),w=s.w||s.size,h=s.h||s.size;await pause();await clear(id);await rehearse(g);await clear(id);g.visible=true;scene.add(g);const c=shoot(w,h,slow?Math.round(s.px*.6):s.px);scene.remove(g);free(g);
+  const m=await metals(renderer),s=parts[id],g=await s.build(m),w=s.w||s.size,h=s.h||s.size;await pause();await clear(id);await rehearse(g);await clear(id);g.visible=true;scene.add(g);const c=shoot(w,h,slow?Math.round(s.px*.6):s.px);scene.remove(g);free(g);
   const out={img:c,w:w*2,h:h*2};
   if(id==='saw'||id==='disc'){ // the same blade, too quick to see
    const k=document.createElement('canvas');k.width=k.height=c.width;const q=k.getContext('2d');q.translate(c.width/2,c.width/2);const n=14;for(let i=0;i<n;i++){q.save();q.rotate(i/n*TAU/6);q.globalAlpha=1/(i+1);q.drawImage(c,-c.width/2,-c.width/2);q.restore()}out.blur=k}

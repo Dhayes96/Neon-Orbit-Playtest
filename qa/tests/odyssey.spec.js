@@ -362,3 +362,33 @@ test('every core and every power has its picture, and the loadout shows them', a
   await expect.poll(() => page.locator('#abilityGrid canvas.ab-core').count()).toBe(7);
   expect(real(errors)).toEqual([]);
 });
+
+// The world is up before the first ring. Machines without a graphics chip never wait, so the test plays both parts:
+// a real chip, and a world that is still on its way.
+const slowWorld = async (page) => {
+  const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, tutorialDone: true, settings: { music: true, lowGraphics: false } } });
+  await page.waitForFunction(() => window.RVCubex?.ready);
+  await page.evaluate(() => { window.__up = false; window.RVCubex = Object.create(window.RVCubex, { slow: { value: false }, up: { get: () => window.__up } }); });
+  return errors;
+};
+const seen = (page) => page.evaluate(() => ({ state, rings: notes.length, energy, misses: runStats.misses, waiting: TitanStage.arriving, t: clockNow() - startTime }));
+test('a run opens on its world: no ring, no drain and no miss before the land is there', async ({ page }) => {
+  const errors = await slowWorld(page);
+  await page.evaluate(() => startGame(false)); await page.waitForTimeout(2500);
+  const wait = await seen(page); expect(wait).toMatchObject({ state: 'levelup', rings: 0, misses: 0, waiting: true }); expect(wait.energy).toBe(100);
+  await page.evaluate(() => { window.__first = null; const end = setInterval(() => { if (notes.length) { window.__first = notes[0].hitTime - (clockNow() - startTime); clearInterval(end); } }, 4); window.__up = true; });
+  await page.waitForFunction(() => state === 'playing' && window.__first !== null);
+  expect(await page.evaluate(() => window.__first / leadTime), 'the first ring comes with its full approach').toBeGreaterThan(0.6);
+  expect((await seen(page)).waiting).toBe(false);
+  // the next run finds the world standing: nothing to wait for
+  await page.evaluate(() => startGame(false)); expect((await seen(page)).state).toBe('playing');
+  expect(real(errors)).toEqual([]);
+});
+test('a world that never arrives does not keep the player waiting for ever, and pausing the wait is safe', async ({ page }) => {
+  const errors = await slowWorld(page);
+  await page.evaluate(() => startGame(false)); await page.waitForTimeout(600);
+  await page.evaluate(() => pauseGame()); await page.waitForTimeout(600); expect((await seen(page)).state).toBe('paused');
+  await page.evaluate(() => requestResume());
+  await page.waitForFunction(() => state === 'playing', null, { timeout: 30000 });
+  await page.waitForFunction(() => notes.length > 0); expect(real(errors)).toEqual([]);
+});

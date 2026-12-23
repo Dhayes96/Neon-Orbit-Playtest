@@ -2,6 +2,7 @@
 // carries the light that reaches it; the shader adds what depends on the eye:
 // surface scans, the sun's gleam, the sky in wet stone, glow and air.
 import * as T from './vendor/three.module.min.js';
+import {turn} from './stagehand.mjs';
 const at=n=>new URL('../worlds/'+n,import.meta.url).href;
 export const KIND={ROCK:0,DUST:1,STONE:2,PANEL:3,GLOW:4,LAVA:5,ICE:6,WATER:7};
 // ---------------------------------------------------------------- unpacking
@@ -29,24 +30,24 @@ function slowInflate(src){
 // Worlds are big. Nothing is fetched until something is about to show one, or the game says it is a good time.
 let open=null;const settled=typeof document==='undefined'?Promise.resolve():new Promise(go=>{open=go});
 export const wake=()=>open?.();
-const breathe=()=>new Promise(go=>setTimeout(go,0));
 async function unpack(name){
  await settled;
  const res=await fetch(at(name));if(!res.ok)throw Error(name+' '+res.status);
- const raw=await inflate(await res.arrayBuffer()),size=new DataView(raw.buffer,raw.byteOffset).getUint32(0,true);
- const head=JSON.parse(new TextDecoder().decode(raw.subarray(4,4+size)));let o=4+size,spent=0;
+ const raw=await inflate(await res.arrayBuffer()),size=new DataView(raw.buffer,raw.byteOffset).getUint32(0,true);await turn();
+ const head=JSON.parse(new TextDecoder().decode(raw.subarray(4,4+size)));let o=4+size;
  const plane16=(n,k)=>{const lo=raw.subarray(o,o+n*k*0+n),r=[];for(let i=0;i<k*2;i++)r.push(raw.subarray(o+i*n,o+(i+1)*n));o+=n*k*2;return r};
  const weave=(n,k,T_)=>{const a=new T_(n*4);for(let j=0;j<k;j++){const p=raw.subarray(o+j*n,o+(j+1)*n);for(let i=0;i<n;i++)a[i*4+j]=p[i]}o+=n*k;return a};
  const parts=[];
- for(const p of head.parts){
+ for(const p of head.parts){await turn();
   const n=p.n,P=new Uint16Array(n*4),q=plane16(n,3);
   for(let k=0;k<3;k++){const lo=q[k*2],hi=q[k*2+1];let v=0;for(let i=0;i<n;i++){const z=lo[i]|hi[i]<<8;v=v+((z>>>1)^-(z&1))&65535;P[i*4+k]=v}}
   const N=weave(n,3,Int8Array);let U=null;
   if(p.k===2||p.k===3||p.k===4||p.k===5){U=new Int16Array(n*2);const u=plane16(n,2);for(let k=0;k<2;k++){const lo=u[k*2],hi=u[k*2+1];let v=0;for(let i=0;i<n;i++){const z=lo[i]|hi[i]<<8;v=(v+((z>>>1)^-(z&1)))<<16>>16;U[i*2+k]=v}}}
+  await turn();
   const C=weave(n,4,Uint8Array),E=weave(n,4,Uint8Array),I=new Uint16Array(p.t),x=plane16(p.t,1);let top=0;for(let i=0;i<p.t;i++){const d=x[0][i]|x[1][i]<<8;I[i]=top-d;if(!d)top++}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,4,true));g.setAttribute('nor',new T.BufferAttribute(N,4,true));if(U)g.setAttribute('map',new T.BufferAttribute(U,2,false));g.setAttribute('tint',new T.BufferAttribute(C,4,true));g.setAttribute('lit',new T.BufferAttribute(E,4,true));g.setIndex(new T.BufferAttribute(I,1));
   g.boundingSphere=new T.Sphere(new T.Vector3(p.d[0],p.d[1],p.d[2]).multiplyScalar(.5/p.s),Math.hypot(...p.d)*.5/p.s);g.boundingBox=new T.Box3(new T.Vector3(),new T.Vector3(...p.d).divideScalar(p.s));
-  parts.push({...p,g});spent+=n;if(spent>60000){spent=0;await breathe()}
+  parts.push({...p,g});
  }
  return {...head,parts};
 }
@@ -58,24 +59,22 @@ export function dropWorld(name){const p=shelf.get(name);if(!p)return;shelf.delet
 export function keepOnly(names){for(const n of[...shelf.keys()])if(!names.has(n))dropWorld(n)}
 // ---------------------------------------------------------------- pictures
 const pictures=new Map();let sharp=8;
+// Unpacked off to the side, so handing it to the chip is only a copy.
+const image=async(name,kind='.webp')=>{if(typeof Image==='undefined')return null;const i=new Image();i.decoding='async';i.src=at(name+kind);
+ try{await i.decode()}catch{if(!(i.complete&&i.naturalWidth)&&!await new Promise(go=>{if(i.complete)return go(false);i.onload=()=>go(true);i.onerror=()=>go(false)}))return null}return i};
 export function picture(name,{srgb=false,repeat=true,mips=true}={}){
  let t=pictures.get(name);if(t)return t;
- t=new T.TextureLoader().load(at(name+'.webp'));t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;
+ t=new T.Texture();t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.userData.done=image(name).then(i=>{if(i){t.image=i;t.needsUpdate=true}});
  t.wrapS=t.wrapT=repeat?T.RepeatWrapping:T.ClampToEdgeWrapping;t.anisotropy=sharp;t.generateMipmaps=mips;t.minFilter=mips?T.LinearMipmapLinearFilter:T.LinearFilter;
  pictures.set(name,t);return t;
 }
-// A surface scan ships as six grey plates on one sheet: colour, polish and
-// height, then the normal and the cavities. They are dealt into two textures.
+// A surface scan is two pictures: colour, polish and height, then the normal and the cavities.
 const scans=new Map();
 export function scan(name){
  let s=scans.get(name);if(s)return s;
- const make=v=>{const t=new T.DataTexture(new Uint8Array(v),1,1);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=sharp;t.needsUpdate=true;return t};
- s={a:make([110,210,128,255]),n:make([128,128,190,255])};scans.set(name,s);
- s.done=settled.then(()=>new Promise(go=>{const i=new Image();i.onload=async()=>{try{
-  const N=i.width/3|0,c=document.createElement('canvas');c.width=N;c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
-  for(const [t,row]of[[s.a,0],[s.n,1]]){const d=new Uint8Array(N*N*4);for(let k=0;k<3;k++){x.drawImage(i,-k*N,-row*N);const q=x.getImageData(0,0,N,N).data;for(let j=0,o=(0)+k;j<q.length;j+=4,o+=4)d[o]=q[j];await breathe()}for(let j=3;j<d.length;j+=4)d[j]=255;t.dispose();t.image={data:d,width:N,height:N};t.needsUpdate=true}
-  c.width=c.height=0}catch(e){console.warn('A surface stays plain.',e)}go(s)};i.onerror=()=>go(s);i.src=at('scan-'+name+'.webp')}));
- return s;
+ const make=(part,plain)=>{const t=new T.Texture();t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=sharp;t.flipY=false;
+  t.userData.done=settled.then(()=>image('scan-'+name+part,'.jpg')).then(i=>{if(!i){console.warn('A surface stays plain.',name);i=document.createElement('canvas');i.width=i.height=1;const c=i.getContext('2d');c.fillStyle=plain;c.fillRect(0,0,1,1)}t.image=i;t.needsUpdate=true});return t};
+ s={a:make('-a','rgb(110,210,128)'),n:make('-n','rgb(128,128,190)')};scans.set(name,s);return s;
 }
 // ----------------------------------------------------------------- shading
 const AIR=`
@@ -88,7 +87,7 @@ const AIR=`
   float k=1.-exp(-max(0.,d-air.z)*air.x*mean);
   vec3 tone=mix(airLow,airHigh,smoothstep(-20.,55.,mix(eye,y,.55)));tone=mix(tone,heaven(v,5.)*1.6,air.w);
   float s=max(0.,dot(v,sunDir));tone+=sunGlow*(pow(s,5.)*.5+pow(s,28.));
-  return mix(col,tone,clamp(mix(1.,k,born),0.,1.));
+  return mix(col,tone,clamp(k,0.,1.))*born;
  }`;
 const VERT=`
  attribute vec3 nor;attribute vec4 tint,lit;
@@ -350,19 +349,18 @@ export function orb(name,x,y,z,r,{turn=0,gain=1,additive=false}={}){
 }
 let backstage=null;
 export const onArrival=f=>{backstage=f};
-// Put a world under a group. Resolves when its pieces are in place.
-export function raise(root,name,terra,{full=name,movers=[]}={}){
- const group=new T.Group(),waiting=[],here=isHere(name);root.add(group);const state={group,chunks:new Map(),ready:false,gone:false,meshes:[],then_(f){state.ready?f(state):waiting.push(f)}};
- state.done=fetchWorld(name).catch(e=>{if(full===name)throw e;return fetchWorld(full)}).then(w=>{if(state.gone)return state;state.end=w.end;
+// Put a world under a group. It is ready when the whole of it, pictures and shaders too, can appear in one frame;
+// until then none of it does. `whole` is what has to be ready with it: the sky, the air, the far planets.
+export function raise(root,name,terra,{full=name,movers=[],whole=root}={}){
+ const group=new T.Group(),waiting=[];group.visible=false;root.add(group);const state={group,chunks:new Map(),ready:false,gone:false,meshes:[],then_(f){state.built?f(state):waiting.push(f)}};
+ state.done=fetchWorld(name).catch(e=>{if(full===name)throw e;return fetchWorld(full)}).then(async w=>{if(state.gone)return state;state.end=w.end;await turn();
   for(const p of w.parts){const m=new T.Mesh(p.g,terra.material(p.k));m.position.set(...p.o);m.scale.setScalar(p.s);m.updateMatrix();m.matrixAutoUpdate=false;m.userData.kind=p.k;m.userData.shared=true;group.add(m);state.meshes.push(m);if(!state.chunks.has(p.c))state.chunks.set(p.c,[]);state.chunks.get(p.c).push(m)}
   // parts that move are kept out of the land; the world hands out copies
   for(const c of movers)for(const m of state.chunks.get(c)||[]){group.remove(m);state.meshes.splice(state.meshes.indexOf(m),1)}
   state.spawn=(c,x,y,z)=>{const g=new T.Group();for(const m of state.chunks.get(c)||[]){const o=new T.Mesh(m.geometry,m.material);o.position.copy(m.position);o.position.x-=x;o.position.y-=y;o.position.z-=z;o.scale.copy(m.scale);o.updateMatrix();o.matrixAutoUpdate=false;o.userData.shared=true;g.add(o)}group.add(g);return g};
-  const show=()=>{state.ready=true;for(const f of waiting)f(state);return state};
-  // one that arrives while the game is running has its shaders built first, off to the side
-  if(here||!backstage)return show();
-  const one=new Map(),group2=new T.Group();for(const m of state.meshes)if(!one.has(m.userData.kind))one.set(m.userData.kind,new T.Mesh(m.geometry,m.material));group2.add(...one.values());
-  group.visible=false;return Promise.race([Promise.resolve(backstage(group2)).catch(()=>{}),new Promise(go=>setTimeout(go,4000))]).then(()=>{group.visible=true;return state.gone?state:show()})}).catch(e=>{console.warn('This world keeps its older ground.',e);state.failed=true;return state});
+  state.built=true;for(const f of waiting)f(state);
+  if(backstage)await Promise.race([Promise.resolve(backstage(whole,()=>!state.gone)).catch(()=>{}),new Promise(go=>setTimeout(go,12000))]);
+  if(!state.gone){group.visible=true;state.ready=true}return state}).catch(e=>{console.warn('This world keeps its older ground.',e);state.failed=true;return state});
  return state;
 }
 

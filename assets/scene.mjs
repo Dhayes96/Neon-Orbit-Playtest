@@ -1,5 +1,6 @@
 import * as T from '../hyperdrive/vendor/three.module.min.js';
 import {cabin} from './cabin.mjs';
+import {turn} from '../hyperdrive/stagehand.mjs';
 import {landmark} from './landmarks.mjs';
 
 function debris(route){
@@ -277,7 +278,7 @@ export function createScene(canvas,lost,baking=false){
   if(!gl)throw new Error('WebGL 2 unavailable');
   const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
   renderer.autoClear=false;
-  renderer.setClearColor(0,0);
+  renderer.setClearColor(0,0);renderer.debug.checkShaderErrors=false;
   const outside=new T.Scene(),inside=new T.Scene();
   const lens=new T.PerspectiveCamera(42,1,.09,24);
   lens.position.set(0,0,2.605);
@@ -359,5 +360,10 @@ export function createScene(canvas,lost,baking=false){
       renderer.render(inside,lens);
     }
   }
-  return {draw,dispose(){release(inside);release(outside);renderer.dispose()}};
+  // The cabin and its shaders, before the first time it is seen.
+  async function warm(w,h,dpr,deck){
+    await turn();if(!hull||w!==width||h!==height){renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);ratio=dpr;width=w;height=h;release(inside);inside.clear();lens.aspect=w/h;lens.updateProjectionMatrix();await turn();hull=cabin(T,w,h,deck);hull.userData.top=deck.top;inside.add(hull);lastPaint=null}
+    await turn();await renderer.compileAsync(inside,lens);await turn();
+  }
+  return {draw,warm,dispose(){release(inside);release(outside);renderer.dispose()}};
 }

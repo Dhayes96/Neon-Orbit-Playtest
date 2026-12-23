@@ -39,10 +39,10 @@ function createTitanStage(){
   function shelve(){
     const shelf=window.RVCubex?.trophies;if(!shelf)return;
     const core=(state==='menu'?save.equippedAbility:abilityId)||'none',key=state+core+stage;if(key===asked)return;asked=key;
-    shelf.hold||=id=>(state==='playing'||state==='bossBattle'||state==='bossIntro')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&id===activeBoss?.ability));
+    shelf.hold||=id=>!window.RVCubex.tempo.curtain&&(state==='playing'||state==='bossBattle'||state==='bossIntro'||state==='bossDefeat'||state==='levelup'&&FirstJump.phase!=='base')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&id===activeBoss?.ability));
     if(window.RVCubex.slow)return;                                    // no graphics chip: the drawn stand-ins play, and only the loadout asks for pictures
     if(core!=='none')shelf.rush(...(shelf.GEAR[core]||[]),core);
-    if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');
+    if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');if(stage>10&&stage<=20)shelf.rush('disc');
     if(activeBoss?.ability)shelf.rush(activeBoss.ability);             // its core, before it is torn out
     for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
     if(state==='menu')shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
@@ -53,14 +53,15 @@ function createTitanStage(){
   function supply(run,calm,now){
     if(stirred)return;
     const c=navigator.connection,thrifty=!!c&&(c.saveData||/2g|3g/.test(c.effectiveType||'')),slow=window.RVCubex.slow,idle=calm&&!ZeroFiles.open;
-    if(run?!slow||stage>=5:idle&&quiet&&now-quiet>5000&&!thrifty&&!slow){stirred=true;window.RVCubex.stir();}
+    if(run?!slow||stage>=5:idle&&quiet&&now-quiet>1600&&!thrifty&&!slow){stirred=true;window.RVCubex.stir();}
     quiet=idle?quiet||now:0;
   }
   function warm(){
     shelve();
     const d=director();if(!d)return;
     // Wall time is read only to judge the load, never to place anything.
-    const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle',calm=state==='menu';
+    const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle',calm=state==='menu',T_=window.RVCubex.tempo;
+    T_.song=run;if(T_.curtain&&!hold)T_.curtain=false;
     d.insist(save.settings.spaceQuality==='ultra');supply(run,calm,now);
     // the menu shows what this screen can do; every 3D view is held against it
     if((run||calm)&&!document.hidden)d.pace(wall?now-wall:0,!calm&&(on()||!!road||FirstJump.spatial));
@@ -75,6 +76,8 @@ function createTitanStage(){
       }
     }
     if(!next&&(state==='playing'||state==='levelup'))next=owner();
+    // the next road is built while the gate that leads to it is still falling, or behind the choice it brings
+    if((state==='bossDefeat'||state==='paused'||state==='levelup')&&!doomMode&&!runWasDaily&&stage>=50&&stage%10===0&&bossDefeatedStagesThisRun.has(stage))next=stage<60?'mothership':stage<80?'metronox':'nullstar';
     if(next)d.prepare(next,lite());
   }
 
@@ -155,7 +158,7 @@ function createTitanStage(){
         }
       }
       if(shown)window.RVCubex?.opacity(1);
-      shown=false;revealAt=leaveAt=past=null;return ride(t);
+      shown=false;revealAt=leaveAt=past=null;return ride(t)||hold?.dark(t)||false;
     }
     leaveAt=null;if(road){if(road===name()){shown=true;revealAt=t-9;}road=null;}
     const p=portrait(t),po=phantomOffset(t),arena=!!Flight.arena;
@@ -187,13 +190,51 @@ function createTitanStage(){
     }
     return true;
   }
+  // ---------------------------------------------------------------- arrival
+  // A run opens on its world, not on an empty sky that fills up later. If the world is not up yet the craft is
+  // already under way in the dark, the song is already playing, and the first ring waits for the land to appear.
+  let hold=null,out=null,veil=1,roadDark=false;
+  const night=()=>{ctx.fillStyle='#04030a';ctx.fillRect(-40,-40,W+80,H+80);};
+  function there(){
+    const c=window.RVCubex;if(!c?.ready||c.slow)return true;
+    const id=owner();if(id)return !!c.titans.ready(id)||!c.titans.grade;
+    return FirstJump.spatial?c.up:true;
+  }
+  function arrive(){
+    hold=out=null;const c=window.RVCubex;if(!c?.ready||c.slow||there())return;
+    c.stir();c.fit(W,H,lite());const at=clockNow()-startTime;state='levelup';levelPauseUntil=Infinity;notes=[];lastScheduledHitT=-Infinity;
+    const lines=[];let n=9173;const rnd=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);for(let i=0;i<90;i++)lines.push([rnd()*6.2832,rnd(),.5+rnd(),rnd()]);
+    hold={at,lines,dark(){if(!owner())return false;night();return true;}};c.tempo.curtain=true;
+  }
+  // called while the game waits: true as long as it has to
+  function waiting(t){
+    if(!hold)return false;
+    const c=window.RVCubex,age=t-hold.at;if(age>=.35&&(there()||age>12)){out={at:t,lines:hold.lines,from:hold.at};hold=null;c.tempo.curtain=false;levelPauseUntil=t;return false;}
+    return true;
+  }
+  function streaks(t){
+    if(hold&&state!=='levelup'&&state!=='paused'){hold=null;const c=window.RVCubex;if(c)c.tempo.curtain=false;} // something else began: the wait is over
+    const q=hold||out;if(!q)return;
+    const a=hold?smooth((t-q.at)/.35):1-smooth((t-q.at)/1.1);if(!hold&&a<=0){out=null;return;}
+    if(!hold&&(state==='menu'||state==='gameover')){out=null;return;}
+    const still=reduced(),x0=W/2,y0=H*.40,R=Math.hypot(W,H)*.62,tint=doomMode&&doomCfg?doomCfg.enter[1]:'#bfe6ff',from=q.from??q.at;
+    ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=tint;ctx.lineCap='round';
+    for(const [w,p,v,b]of q.lines){
+      const u=still?p:((t-from)*.42*v+p)%1,r0=R*u*u*1.1+R*.05,len=still?1.5:R*(.012+.15*u*u)*v,c=Math.cos(w),n=Math.sin(w);
+      ctx.globalAlpha=a*Math.min(1,u*2.4)*(.16+.5*b);ctx.lineWidth=.6+1.5*u*b;ctx.beginPath();ctx.moveTo(x0+c*r0,y0+n*r0);ctx.lineTo(x0+c*(r0+len),y0+n*(r0+len));ctx.stroke();
+    }
+    const wait=hold?smooth((t-q.at-1.6)/.6):0;
+    if(wait>0){ctx.globalCompositeOperation='source-over';ctx.globalAlpha=wait*(.62+.18*Math.sin(t*3.2));ctx.fillStyle='#dcecff';ctx.textAlign='center';ctx.font='600 12px Inter, system-ui, sans-serif';ctx.fillText('A P P R O A C H I N G',x0,H*.80);}
+    ctx.restore();
+  }
   function ride(t){
-    const id=owner(),run=state==='playing'||state==='levelup'||state==='bossIntro',d=director();
+    const run=state==='playing'||state==='levelup'||state==='bossIntro',d=director();
+    let id=owner();if(id&&road&&road!==id&&d&&!d.ready(id)&&d.ready(road))id=road;      // the old road runs on until the new one is there
     if(!id||!run||!d||!d.ready(id)){if(road)window.RVCubex?.opacity(1);road=null;return false;}
-    const po=phantomOffset(t),goal=along();if(road!==id){road=id;roadAt=t;nearBy=goal;}nearBy=goal;
+    const po=phantomOffset(t),goal=along();if(road!==id){roadDark=!!(hold||out);road=id;roadAt=t;nearBy=goal;}nearBy=goal;
     if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal})){road=null;return false;}
-    const k=smooth((t-roadAt)/(reduced()?.3:1.6));window.RVCubex.opacity(k);
-    if(k<1){drawBackground(t);ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();}
+    veil=smooth((t-roadAt)/(reduced()?.3:roadDark?.9:1.6));const k=veil;window.RVCubex.opacity(k);
+    if(k<1){if(roadDark)night();else drawBackground(t);ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();}
     else ctx.clearRect(-40,-40,W+80,H+80);
     return true;
   }
@@ -239,5 +280,5 @@ function createTitanStage(){
   }
   // Where the weapon is on screen, for the line of fire. Null: the body's centre.
   function muzzle(){const m=on()&&(shown||FirstJump.spatial)?director()?.muzzle:null;return m?[m[0]*W,m[1]*H]:null;}
-  return {begin,campaign,linger,shade,warm,muzzle,pose,get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road||shown&&solo()&&leaveAt===null;}};
+  return {begin,campaign,linger,shade,warm,muzzle,pose,arrive,waiting,streaks,get arriving(){return !!hold;},get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road&&veil>=1||shown&&solo()&&leaveAt===null&&(revealAt===null||lastT-revealAt>=(reduced()?.2:.7));}};
 }

@@ -74,5 +74,12 @@ export function createLens(renderer,{samples=4}={}){
   draw(comp,to);renderer.info.autoReset=auto;
  }
  function dispose(){[shot,a,b,c,d,r,bright,blur,shafts,comp,quad.geometry].forEach(x=>x.dispose())}
- return {render,dispose};
+ // every pass and every mix of the last one, asked for before the first picture is taken through it
+ async function warm(turn){
+  const ask=(m,to)=>{const was=renderer.getRenderTarget();quad.material=m;renderer.setRenderTarget(to);try{renderer.compile(stage,eye)}finally{renderer.setRenderTarget(was)}};
+  ask(bright,a);ask(blur,b);ask(shafts,b);
+  for(const [s,r]of[[1,1],[0,1],[0,0],[1,0]]){await turn();define('SHINE',!!s);define('RUSH',!!r);ask(comp,null)}
+ }
+ const samplesAre=n=>{if(shot.samples!==n){shot.samples=n;shot.dispose()}};
+ return {warm,samples:samplesAre,render,dispose};
 }
