@@ -25982,7 +25982,8 @@ void main(){
     if (RiftBridge.active) { lastNow = nowAbs; requestAnimationFrame(loop); return; }
     // Docking and traversal have an empty note queue. A slow GPU warm-up
     // cannot cost a hit here. The first ring always gets a new full approach.
-    if (_loopGapMs > LONG_FREEZE_PAUSE_MS && !FirstJump.cinematic) pauseGame('freeze');   // before anything is judged
+    // The arrival is the same: no ring is out before the world is up.
+    if (_loopGapMs > LONG_FREEZE_PAUSE_MS && !FirstJump.cinematic && !TitanStage.arriving) pauseGame('freeze');   // before anything is judged
     // T6 audio watchdog: if the audio was live in this run and is now gone
     // (some browsers skip 'statechange'), pause instead of playing on silently.
     if (audioCtx) {

@@ -9,9 +9,23 @@ const webgl = (page) => page.evaluate(() => {
   gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl;
 });
 // 3D all the way, with the dials that only cost time on a processor turned down: these check what happens, not how it looks
-const LEAN = { preset: 'custom', from: 'ultra', own: { res: 0.6, aa: 0, world: 'light', mirror: 0, glow: 100, parts: 0.4, blur: false, shafts: false } };
+const LEAN = { preset: 'custom', from: 'ultra', own: { res: 0.4, aa: 0, world: 'light', mirror: 0, glow: 100, parts: 0.4, blur: false, shafts: false } };
+// A player whose game pauses itself after a freeze presses Resume. A machine that draws 3D on its processor can freeze
+// for seconds, so the tests press it too, and say in the log how often and why.
+const patient = (page) => page.evaluate(() => {
+  window.__pauses = [];
+  setInterval(() => {
+    if (state !== 'paused' || !pauseInfo || pauseInfo.countdownStart || !['freeze', 'audio'].includes(pauseInfo.reason)) return;
+    window.__pauses.push(pauseInfo.reason); requestResume();
+  }, 200);
+});
+test.afterEach(async ({ page }, info) => {
+  const pauses = await page.evaluate(() => window.__pauses || []).catch(() => []);
+  if (pauses.length) console.log(`the game paused itself ${pauses.length}x (${[...new Set(pauses)].join(', ')}) in: ${info.title}`);
+});
 async function run(page, save = {}) {
   const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, ...save, settings: { music: true, sfx: true, lowGraphics: false, spaceQuality: 'ultra', gfx: LEAN, ...(save.settings || {}) } } });
+  await patient(page);
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
   return errors;
@@ -66,8 +80,8 @@ for (const id of Object.keys(GIANTS)) {
     await page.evaluate((k) => RVCubex.titans.prepare(k, false), id);
     await enter(page, id); await bot(page);
     await page.waitForFunction((id) => bossActive && activeBoss.id === id && TitanStage.on, id, { timeout: 45000 });
-    await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 45000 });
-    await page.waitForTimeout(2500);
+    await page.waitForFunction(() => state === 'bossBattle' && bossHealth < bossMaxHealth, null, { timeout: 45000 });
+    await page.waitForTimeout(500);
     const s = await page.evaluate(() => ({ on: TitanStage.on, failed: RVCubex.titans.failed(activeBoss.id), hidden: document.getElementById('rvFoundry').hidden,
       hit: bossHealth < bossMaxHealth, inFrame: bossX() > 0 && bossX() < W && bossY() > 0 && bossY() < H, target: [tgt.x > 0 && tgt.x < W, tgt.y > 0 && tgt.y < H] }));
     expect(s).toEqual({ on: true, failed: false, hidden: false, hit: true, inFrame: true, target: [true, true] });
@@ -112,19 +126,19 @@ test('the picture never moves the fight: aim points, rings and strike times are 
 test('losing to a giant leaves it standing behind the result, and the next run starts clean', async ({ page }) => {
   test.setTimeout(90000);
   const errors = await run(page);
+  // nobody taps in this one: the run must not run dry before the test ends it, however long the machine takes
+  await page.evaluate(() => { const end = window.endGame; window.__fed = setInterval(() => { energy = 100; }, 8); window.endGame = function (...a) { if (window.__fed) { energy = 100; return; } return end.apply(this, a); }; });
   test.skip(!(await webgl(page)), 'needs WebGL 2');
   await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
   await page.evaluate(() => RVCubex.titans.prepare('triarch', false));
   await enter(page, 'triarch');
   await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 30000 });
   await page.waitForTimeout(500);
-  // A slow machine can trip the game's own stall pause here. A run never ends while it is paused, so resume first.
+  // (a run never ends while it is paused)
   await page.waitForFunction(() => {
-    const pause = document.getElementById('pauseOverlay');
-    if (state === 'paused') { if (!pause.classList.contains('counting')) document.getElementById('pauseResumeBtn').click(); return false; }   // (a second click would restart the countdown)
-    if (state !== 'bossBattle' || !TitanStage.on || !pause.hidden && pause.classList.contains('show')) return false;
-    energy = 0; endGame(); return true;
-  }, null, { timeout: 30000, polling: 200 });
+    if (state !== 'bossBattle' || !TitanStage.on) return false;
+    clearInterval(window.__fed); window.__fed = 0; energy = 0; endGame(); return true;
+  }, null, { timeout: 45000, polling: 100 });
   await page.waitForSelector('#overScreen:not(.hidden)');
   await page.waitForFunction(() => document.getElementById('rvFoundry').hidden, null, { timeout: 15000 });
   await page.click('#retryBtn');
@@ -285,6 +299,7 @@ for (const [id, title] of Object.entries(HIGHER)) {
     await page.waitForFunction(() => dodge.atk, null, { timeout: 20000 });
     expect(await page.evaluate(() => ['crossfire', 'rolling', 'tip', 'counterweight', 'grasp', 'undertow'].includes(dodge.atk.kind))).toBe(true);
     // the same boss again, in the same sitting: whole, alive and in its first body
+    await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 30000 });   // (not in the middle of a pause)
     await page.evaluate(() => { returnToMenu(); window.__seen = null; });
     await page.click('#startBtn'); await page.waitForFunction(() => state === 'playing');
     await enter(page, id);
@@ -367,7 +382,7 @@ test('every core and every power has its picture, and the loadout shows them', a
 // a real chip, and a world that is still on its way.
 const slowWorld = async (page) => {
   const errors = await boot(page, { save: { level: 60, hyperTutDone: true, flightDone: true, tutorialDone: true, settings: { music: true, lowGraphics: false } } });
-  await page.waitForFunction(() => window.RVCubex?.ready);
+  await page.waitForFunction(() => window.RVCubex?.ready); await patient(page);
   await page.evaluate(() => { window.__up = false; window.RVCubex = Object.create(window.RVCubex, { slow: { value: false }, up: { get: () => window.__up } }); });
   return errors;
 };
@@ -375,6 +390,9 @@ const seen = (page) => page.evaluate(() => ({ state, rings: notes.length, energy
 test('a run opens on its world: no ring, no drain and no miss before the land is there', async ({ page }) => {
   const errors = await slowWorld(page);
   await page.evaluate(() => startGame(false)); await page.waitForTimeout(2500);
+  // a long freeze while the world is still coming is no reason to pause: nothing is in play
+  await page.evaluate(() => { const end = performance.now() + 3400; while (performance.now() < end); }); await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__pauses)).toEqual([]);
   const wait = await seen(page); expect(wait).toMatchObject({ state: 'levelup', rings: 0, misses: 0, waiting: true }); expect(wait.energy).toBe(100);
   await page.evaluate(() => { window.__first = null; const end = setInterval(() => { if (notes.length) { window.__first = notes[0].hitTime - (clockNow() - startTime); clearInterval(end); } }, 4); window.__up = true; });
   await page.waitForFunction(() => state === 'playing' && window.__first !== null);
