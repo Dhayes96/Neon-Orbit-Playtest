@@ -1,5 +1,5 @@
 import {drift} from './dogfight.mjs';
-export const duration=20, limit=4.25;
+export const duration=25, limit=4.25;
 export const field=[
  [1.90,-5.55,2.0,0], [3.0,0,1.44,1], [4.05,3.72,1.55,2],
  [5.0,-3.7,1.67,3], [6.45,-2.35,1.35,2],[6.45,2.65,1.49,0],
@@ -28,7 +28,7 @@ export const limits={x:5.05,y:4.1};
 export const sectors=[
  {name:'Sunken Armada',short:'Underwater',desc:'Dive through a colossal wreck. Thread the coral and watch for manta interceptors in the blue.',hazard:'Coral ahead',color:'#7cf6ef',route:[[3.7,-2.9,-1.15,1.15,0],[5.8,2.7,.8,1.4,1],[8.7,.1,1.55,1.25,2],[11,-3.3,.65,1.25,3],[13.2,2.7,-1.35,1.65,2],[16.1,-2.0,-.85,1.24,1],[18.3,1.4,1.1,1.06,0]]},
  {name:'Pyramids of Giza',short:'Pyramids',desc:'Skim the Giza colonnade as scarab fighters dive out of the sunset.',hazard:'Raider ahead',color:'#ffcc8b',route:[]},
- {name:'Orbital Break',short:'Station',desc:'Dodge wreckage and station sentries. Burst out of the hangar toward the planet’s sunlit rim.',hazard:'Wreckage ahead',color:'#ffbc73',route:[[2.8,-2.7,-1.3,1.5,0],[4.6,2.8,.85,1.5,1],[6.6,0,1.4,1.8,2],[8.3,-2.6,-1.6,1.7,3],[10,2.4,-1.6,1.8,2],[12.35,-3.7,1.7,1.9,1],[12.35,3.7,1.7,1.9,0],[14.6,.3,-1.6,2.1,3],[16.6,3.2,0,1.4,0],[17.55,-1.7,.8,1.8,2]]},
+ {name:'Orbital Break',short:'Station',desc:'Dodge wreckage and station sentries. Burst out of the hangar toward the planet’s sunlit rim.',hazard:'Wreckage ahead',color:'#ffbc73',route:[[2.8,-2.7,-1.3,1.5,0],[4.6,2.8,.85,1.5,1],[6.6,0,1.4,1.8,2],[8.3,-2.6,-1.6,1.7,3],[10,2.4,-1.6,1.8,2],[12.35,-3.7,1.7,1.9,1],[12.35,3.7,1.7,1.9,0],[14.6,.3,-1.6,2.1,3],[16.6,3.2,0,1.4,0],[17.55,-1.7,.8,1.8,2],[19.35,2.9,-1.2,1.7,3],[21.1,-3.3,.9,1.8,1],[22.9,1.2,-1.7,1.6,0]]},
  {name:'Ghost Nebula',short:'Nebula',desc:'Follow the cloud banks, watch for ghost ships, and fly under a colossal carrier.',hazard:'Debris ahead',color:'#c69fff',route:[[3.1,-2.5,.3,1.15,1],[5.3,1.9,-1,1.3,0],[7.45,-.3,1.2,1.42,2],[10,3.2,-1.4,1.18,3],[11.7,-3,-.65,1.49,1],[19.5,-3,1.4,1.42,3]]}
 ];
 const clamp=(x,m)=>Math.max(-m,Math.min(m,x));

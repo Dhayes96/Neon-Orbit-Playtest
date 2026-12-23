@@ -180,10 +180,10 @@ function rearLights(){
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     blending:T.AdditiveBlending,toneMapped:false,
-    uniforms:{aft:{value:new T.Vector3(0,0,1)},power:{value:1},quiet:{value:0}},
+    uniforms:{still:{value:0},aft:{value:new T.Vector3(0,0,1)},power:{value:1},quiet:{value:0}},
     vertexShader:`
       uniform vec3 aft;
-      uniform float power,quiet;
+      uniform float power,quiet,still;
       attribute float trace;
       varying float ribbon,alpha;
       varying vec2 coord;
@@ -200,7 +200,7 @@ function rearLights(){
           float t=.5+.5*uv.y;
           p.xyz+=dir*t*run*(1.-quiet*.65);
           p.xy+=normal*size*uv.x*.095;
-          alpha=(.41+.59*power)*(1.-quiet*.67)*smoothstep(.018,.094,mag);
+          alpha=(.41+.59*power)*(1.-quiet*.67)*smoothstep(.018,.094,mag)*(1.-still);
         }else{
           p.xy+=uv*vec2(.32,.255)*size;
         }
@@ -232,12 +232,13 @@ function rearLights(){
 export function createSaucer(){
   const ship=new T.Group(),light=rearLights();
   ship.add(hull(),light);
-  function animate(reduced,power,vx=0,vy=0){
+  // `still` folds the three wakes away: a craft that holds its ground leaves none.
+  function animate(reduced,power,vx=0,vy=0,still=0){
     const u=light.material.uniforms;
     // All existing 3D routes cover 34 world units per flight second.
     u.aft.value.set(-vx,-vy,34).normalize();
     u.power.value=Math.min(1,Math.max(0,power));
-    u.quiet.value=+!!reduced;
+    u.quiet.value=+!!reduced;u.still.value=still;
   }
   return {ship,animate};
 }

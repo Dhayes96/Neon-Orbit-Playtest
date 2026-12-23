@@ -18,6 +18,19 @@ function createTitanStage(){
   function on(){const id=name(),d=director();return !!(id&&d&&d.ready(id));}
   const solo=()=>on()&&!FirstJump.spatial;
 
+  // Beyond the campaign, and in the secret realms, the stages run through the
+  // world of whoever waits at the end of them.
+  let road=null,roadAt=null,nearBy=0;
+  function owner(){
+    if(FirstJump.spatial||Fleet.active||Hyper.active||Flight.arena||FlightBridge.open)return null;
+    if(doomMode&&doomCfg)return doomCfg.boss().id;
+    if(runWasDaily||stage<=50)return null;
+    return stage<=60?'mothership':stage<=80?'metronox':'nullstar';
+  }
+  function along(){
+    if(doomMode&&doomCfg)return clamp((stage-1)/Math.max(1,doomCfg.stages-1));
+    return stage<=60?(stage-51)/9:stage<=70?(stage-61)/9:stage<=80?(stage-71)/9:(stage-81)/19;
+  }
   // Which giant is coming next. Built in slices, long before its entrance.
   let wall=0;
   // The cores and the parts the powers are made of: pictured between songs. Only
@@ -38,10 +51,11 @@ function createTitanStage(){
     shelve();
     const d=director();if(!d)return;
     // Wall time is read only to judge the load, never to place anything.
-    const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle';
+    const now=performance.now(),run=state==='playing'||state==='bossIntro'||state==='bossBattle',calm=state==='menu';
     d.insist(save.settings.spaceQuality==='ultra');
-    if(run&&!document.hidden)d.pace(wall?now-wall:0,on());
-    wall=run?now:0;
+    // the menu shows what this screen can do; every 3D view is held against it
+    if((run||calm)&&!document.hidden)d.pace(wall?now-wall:0,!calm&&(on()||!!road||FirstJump.spatial));
+    wall=run||calm?now:0;
     let next=name();
     if(!next){
       if(doomMode&&doomCfg)next=doomCfg.boss().id;
@@ -51,6 +65,7 @@ function createTitanStage(){
         if(def&&giants.has(def.id)&&!bossDefeatedStagesThisRun.has(gate)&&(stage>50?gate-stage<=8:runWasDaily&&gate-stage<=4))next=def.id;
       }
     }
+    if(!next&&(state==='playing'||state==='levelup'))next=owner();
     if(next)d.prepare(next,lite());
   }
 
@@ -131,9 +146,9 @@ function createTitanStage(){
         }
       }
       if(shown)window.RVCubex?.opacity(1);
-      shown=false;revealAt=leaveAt=past=null;return false;
+      shown=false;revealAt=leaveAt=past=null;return ride(t);
     }
-    leaveAt=null;
+    leaveAt=null;if(road){if(road===name()){shown=true;revealAt=t-9;}road=null;}
     const p=portrait(t),po=phantomOffset(t),arena=!!Flight.arena;
     const steer=arena?Flight.helm():null;
     past={id:name(),t,w:W,h:H,x:arena?steer[3]:tgt.x+(po?.[0]||0),y:arena?steer[4]:tgt.y+(po?.[1]||0),craft:targetR*.83*(arena?steer[5]:1),orb:craftIsZero(),
@@ -161,6 +176,16 @@ function createTitanStage(){
         ctx.save();ctx.globalAlpha=k*smooth((t-deadAt)/.45);ctx.fillStyle=q;ctx.fillRect(-40,y0,W+80,y1-y0);ctx.restore();
       }
     }
+    return true;
+  }
+  function ride(t){
+    const id=owner(),run=state==='playing'||state==='levelup'||state==='bossIntro',d=director();
+    if(!id||!run||!d||!d.ready(id)){if(road)window.RVCubex?.opacity(1);road=null;return false;}
+    const po=phantomOffset(t),goal=along();if(road!==id){road=id;roadAt=t;nearBy=goal;}nearBy=goal;
+    if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal})){road=null;return false;}
+    const k=smooth((t-roadAt)/(reduced()?.3:1.6));window.RVCubex.opacity(k);
+    if(k<1){drawBackground(t);ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();}
+    else ctx.clearRect(-40,-40,W+80,H+80);
     return true;
   }
   // For the campaign arenas: the giant's state travels with the existing view.
@@ -205,5 +230,5 @@ function createTitanStage(){
   }
   // Where the weapon is on screen, for the line of fire. Null: the body's centre.
   function muzzle(){const m=on()&&(shown||FirstJump.spatial)?director()?.muzzle:null;return m?[m[0]*W,m[1]*H]:null;}
-  return {begin,campaign,linger,shade,warm,muzzle,pose,get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return shown&&(solo()||leaveAt!==null);},get hull(){return shown&&solo()&&leaveAt===null;}};
+  return {begin,campaign,linger,shade,warm,muzzle,pose,get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road||shown&&solo()&&leaveAt===null;}};
 }

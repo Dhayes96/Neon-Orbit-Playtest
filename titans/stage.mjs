@@ -6,6 +6,8 @@ import * as T from '../hyperdrive/vendor/three.module.min.js';
 import {createLens} from './lens.mjs';
 import {clearBeyond} from './land.mjs';
 import {createFury} from './fury.mjs';
+import {createRealm,hasLook} from '../hyperdrive/orbits.mjs';
+import {fetchWorld} from '../hyperdrive/terra.mjs';
 
 const cast={
  triarch:()=>import('./triarch.mjs'),vantaPrism:()=>import('./prism.mjs'),eclipseSovereign:()=>import('./eclipse.mjs'),
@@ -13,6 +15,8 @@ const cast={
  mothership:()=>import('./mothership.mjs'),metronox:()=>import('./metronox.mjs'),nullstar:()=>import('./nullstar.mjs')};
 const clamp=x=>x<0?0:x>1?1:x,mix=(a,b,u)=>a+(b-a)*u,ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
 const LAMPS=['key','fill','kick'];
+// Giants of the late sectors: their halls were raised in the forge too.
+const OWN=new Set(['cyberDragon','archon','metronox','nullstar','mothership'].filter(hasLook));
 
 export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  // ------------------------------------------------------------------- pace
@@ -51,6 +55,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   if(!cast[id]||!grade)return null;
   low=low||grade<2;
   let s=slots.get(id);if(s)return s.promise;
+  if(OWN.has(id))fetchWorld(id).catch(()=>{});
   s={id,titan:null,failed:false,used:0};slots.set(id,s);
   s.promise=queue=queue.catch(()=>{}).then(async()=>{
    if(slots.get(id)!==s)return null;
@@ -150,8 +155,9 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  function mount(body,id,end){
   if(mounted?.id===id&&mounted.body===body)return;
   const t=ready(id);if(!t)return;
-  unmount();t.world.position.set(0,0,-end);body.add(t.world);rig.scene.add(t.boss);t.boss.visible=false;
-  order(t,1);if(t.shore)t.shore.visible=true;clearBeyond(body,26-end,t.world);mounted={id,titan:t,body,end};tilt=null;
+  unmount();const bare=!!body.userData.terra;rig.scene.add(t.boss);t.boss.visible=false;order(t,1);
+  if(!bare){t.world.position.set(0,0,-end);body.add(t.world);if(t.shore)t.shore.visible=true;clearBeyond(body,26-end,t.world)}
+  mounted={id,titan:t,body,end,bare};tilt=null;
  }
  function unmount(){
   if(!mounted)return;const t=mounted.titan;fury?.hide();fury?.group.removeFromParent();t.world.removeFromParent();t.boss.removeFromParent();t.world.position.set(0,0,0);skies(t,1);order(t,0);if(t.shore)t.shore.visible=false;if(t.curtain)t.curtain.visible=false;mounted=null;
@@ -160,9 +166,9 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  function campaign(o,travel,k){
   if(!mounted)return 0;
   const t=mounted.titan,end=mounted.end,near=ease(travel,end-190,end-35)*k;
-  t.world.visible=travel>end-430;if(!t.world.visible){t.boss.visible=false;return 0}
-  skies(t,near);
-  if(t.curtain){const q=1-ease(travel,end-425,end-250);t.curtain.visible=q>.003;t.curtain.material.opacity=q}
+  if(!mounted.bare){t.world.visible=travel>end-430;if(!t.world.visible){t.boss.visible=false;return 0}
+  skies(t,near)}
+  if(t.curtain&&!mounted.bare){const q=1-ease(travel,end-425,end-250);t.curtain.visible=q>.003;t.curtain.material.opacity=q}
   const s=o.titan;t.boss.visible=!!s;
   if(s&&!o.held)place(t,s);
   if(s&&!o.held)perform(t,s,{...o,w:o.w||1,h:o.h||1,x:o.x??.5,y:o.y??.64},rig.scene);else{fury?.hide();t.frame(state(t,s||{arrive:0},o))}
@@ -170,16 +176,39 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
 
  // ------------------------------------------------------- stand-alone duels
- function duel(o){
-  const t=ready(o.id);if(!t)return false;
+ function dropLand(){const l=solo?.land;if(!l)return;solo.land=null;l.group.removeFromParent();l.frame.dispose?.();l.group.traverse(o=>{if(o.userData.shared)return;o.geometry?.dispose();for(const m of[o.material].flat())m?.dispose?.()})}
+ // The hall replaces what stood here as soon as it has arrived.
+ function hall(t,o){
+  const l=solo.land;if(!l)return null;
+  if(!l.frame.world.ready){l.group.visible=false;return null}
+  if(!l.on||l.of!==t){l.on=true;l.of=t;for(const c of t.world.children)c.visible=!!c.userData.stay;l.group.visible=true}
+  l.frame.mood?.(t.higher>0?t.higher:0);l.frame(0,o.t,o.reduced,0);if(grade>=3)api.reflect?.(solo.scene,l.frame);return l.frame.optics;
+ }
+ function stand(t){
   if(solo?.titan!==t){
    if(mounted?.titan===t)unmount();
    if(!solo){solo={scene:new T.Scene(),ship:saucer()};solo.scene.fog=new T.FogExp2(0,0);solo.scene.background=new T.Color(0x020308);solo.scene.add(solo.ship.ship)}
    solo.titan?.boss.removeFromParent();solo.titan?.world.removeFromParent();
    solo.titan=t;solo.scene.add(t.boss,t.world);t.world.position.set(0,0,0);skies(t,1);tilt=null;
   }
+  const id=t.id;if(solo.land&&solo.land.id!==id){solo.scene.remove(solo.land.group);dropLand()}
+  if(OWN.has(id)&&!solo.land){const group=new T.Group();group.userData.terra=true;solo.scene.add(group);solo.land={id,group,frame:createRealm(group,id),on:false}}
+  return true;
+ }
+ // the craft under the reticle, at the depth it always flies
+ function craftAt(o){
+  const ship=solo.ship.ship;ship.visible=!!o.craft&&!o.orb;
+  if(ship.visible){
+   const d=cam.position.z-2.7,half=Math.tan(cam.fov*Math.PI/360);
+   ship.position.set((o.x/o.w*2-1)*cam.aspect*half*d,(1-o.y/o.h*2)*half*d,-d).applyQuaternion(cam.quaternion).add(cam.position);
+   ship.scale.setScalar(o.craft*d*2*half/(o.h*1.59));ship.rotation.set(.03+cam.rotation.x,0,o.bank||0);solo.ship.animate(o.reduced,.42,0,0,o.titan?1:0);
+  }
+ }
+ function duel(o){
+  const t=ready(o.id);if(!t)return false;
+  stand(t);
   if(slow&&solo.at&&solo.at.id===o.id&&o.t>solo.at.t&&o.t-solo.at.t<.1&&solo.at.w===o.w&&solo.at.h===o.h&&Math.abs(o.x-solo.at.x)+Math.abs(o.y-solo.at.y)<1)return true;
-  solo.at={id:o.id,t:o.t,w:o.w,h:o.h,x:o.x,y:o.y};
+  solo.at={id:o.id,t:o.t,w:o.w,h:o.h,x:o.x,y:o.y,titan:true};
   resize(o.w,o.h,o.low);
   // borrow the one light rig so both stages share every compiled program
   for(const l of[rig.hemi,...rig.lamps])solo.scene.add(l);
@@ -189,28 +218,51 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   cam.position.set(q[0]*1.5,(wide?4.5:5.1)-q[1]*.7,wide?11.2:15.5);
   cam.rotation.set(pitch(t,s.base?.[0]??s.y,s.base?.[1]??s.r,o.t),0,o.reduced?0:-q[2]*.05,'YXZ');
   if(!o.reduced){cam.rotation.y+=.0045*Math.sin(o.t*.31);cam.rotation.x+=.0035*Math.sin(o.t*.43)}
+  const k=retreat(o,0);if(k>.002){cam.position.y+=k*4.2;cam.position.z+=k*(t.far??24)}
   cam.updateMatrixWorld();
-  const ship=solo.ship.ship;ship.visible=!!o.craft&&!o.orb;
-  if(ship.visible){
-   const d=cam.position.z-2.7,half=Math.tan(cam.fov*Math.PI/360);
-   ship.position.set((o.x/o.w*2-1)*cam.aspect*half*d,(1-o.y/o.h*2)*half*d,-d).applyQuaternion(cam.quaternion).add(cam.position);
-   ship.scale.setScalar(o.craft*d*2*half/(o.h*1.59));ship.rotation.set(.03+cam.rotation.x,0,o.bank||0);solo.ship.animate(o.reduced,.42);
-  }
+  craftAt(o,1);
   place(t,s);t.boss.visible=true;t.world.visible=true;perform(t,s,o,solo.scene);
-  shoot(solo.scene,o,t,1);
+  shoot(solo.scene,o,t,1,hall(t,o));
+  for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
+  return true;
+ }
+
+ // ------------------------------------------------------- the road to a giant
+ // The sectors beyond the campaign run through the giants' own worlds. The view
+ // starts well back and comes in stage by stage; when its owner arrives, the
+ // same camera is already standing where the fight begins.
+ let back=0,backAt=0;
+ function retreat(o,goal){const dt=o.t-backAt;back=dt<0||dt>1?goal:back+(goal-back)*(1-Math.exp(-dt*(goal<back?.9:.6)));backAt=o.t;return back}
+ function vista(o){
+  const t=ready(o.id);if(!t)return false;
+  if(!stand(t))return false;
+  if(slow&&solo.at&&solo.at.id===o.id&&!solo.at.titan&&o.t>solo.at.t&&o.t-solo.at.t<.14&&solo.at.w===o.w&&solo.at.h===o.h&&Math.abs(o.x-solo.at.x)+Math.abs(o.y-solo.at.y)<1)return true;
+  solo.at={id:o.id,t:o.t,w:o.w,h:o.h,x:o.x,y:o.y};resize(o.w,o.h,o.low);
+  for(const l of[rig.hemi,...rig.lamps])solo.scene.add(l);
+  rig.rest();light(t,1);atmosphere(solo.scene.fog,t,1);
+  const k=retreat(o,1-o.near),wide=cam.aspect>1.07,m=o.reduced?0:1;
+  cam.position.set(m*k*3.4*Math.sin(o.t*.061),(wide?4.5:5.1)+k*(4.2+m*1.2*Math.sin(o.t*.083)),(wide?11.2:15.5)+k*(t.far??24));
+  cam.rotation.set(pitch(t,.334,.16,o.t)+k*.02,m*(.0045*Math.sin(o.t*.31)+k*.075*Math.sin(o.t*.052)),m*k*.018*Math.sin(o.t*.09),'YXZ');cam.updateMatrixWorld();
+  craftAt(o,m);t.boss.visible=false;t.world.visible=true;fury?.hide();t.frame(state(t,{arrive:0},{...o,titan:null}));
+  shoot(solo.scene,{...o,titan:null},t,1,hall(t,o));
   for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
   return true;
  }
 
  // ------------------------------------------------------------------ camera
- function shoot(scene,o,t,k){
-  if(o.low||grade<2||k<=.002||api.lens===false){renderer.setRenderTarget(null);renderer.render(scene,cam);return}
-  lens||=createLens(renderer,{samples:grade===3?4:2});
-  const s=o.titan;
-  lens.render(scene,cam,{bloom:(t.bloom??1)*k,vignette:(t.vignette??.26)*k,knee:t.knee,shock:s&&!o.reduced?s.shock||0:0,focus:s?[s.x,s.y]:[.5,.34]});
+ // t: a giant, k: how much of it is here; look: what the world itself asks of the lens
+ let made=0;
+ function shoot(scene,o,t,k,look=null){
+  const fx=api.fx,aa=fx.aa??(grade===3?4:2);
+  if(o.low||grade<2||(!t||k<=.002)&&!look||api.lens===false){renderer.setRenderTarget(null);renderer.render(scene,cam);return}
+  if(lens&&made!==aa){lens.dispose();lens=null}
+  lens||=createLens(renderer,{samples:aa});made=aa;
+  const s=t&&o.titan,q=look||{},g=fx.glow??1,on=t?k:0;
+  lens.render(scene,cam,{...q,bloom:mix(q.bloom??0,t?.bloom??1,on)*g,vignette:mix(q.vignette??0,t?.vignette??.26,on),knee:mix(q.knee??t?.knee??.6,t?.knee??.6,on),
+   shine:(q.shine||0)*(fx.shafts===false?0:1),rush:fx.rush===false||o.reduced?0:(o.rush||0),shock:s&&!o.reduced?s.shock||0:0,focus:s?[s.x,s.y]:[.5,.34]});
  }
- function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}tilt=null}
+ function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}dropLand();tilt=null}
  function lost(){lens?.dispose();lens=null}
- const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return mounted?.titan.boss.visible||solo?.titan?[.6,.6,.74,1][grade]:1},prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,pitch,light,atmosphere,shoot,lens:true,has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
+ const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;
 }

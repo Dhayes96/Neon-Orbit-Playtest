@@ -57,11 +57,12 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
   const essential = ['index.html','assets/project-zero/footage.mp4','assets/project-zero/poster.jpg','assets/project-zero/score.mp4',
     'assets/void-metal-flight.mp3','assets/rift-v2.webp','hyperdrive/index.html','hyperdrive/vendor/three.module.min.js',
     'rift/index.html','rift/game.js','rift/graveyard3d.mjs',
-    'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/stage.mjs','titans/triarch.mjs'];
+    'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/stage.mjs','titans/triarch.mjs',
+    'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock.webp'];
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));
   for(const file of zip.slice(1)){
-    expect(file).toMatch(/^(?:assets\/|hyperdrive\/|rift\/|titans\/)/);
+    expect(file).toMatch(/^(?:assets\/|hyperdrive\/|rift\/|titans\/|worlds\/)/);
     expect(file).not.toMatch(/(?:^|\/)(?:boss-concepts|preview|qa-phone|qa-pad|qa-audio|dev\.html|flight-check|soundtrack)(?:[./-]|$)/i);
     expect(fs.readFileSync(path.join(OUT,file))).toEqual(fs.readFileSync(path.join(GAME,file)));
   }

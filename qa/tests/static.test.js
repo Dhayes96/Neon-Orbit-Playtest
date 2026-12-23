@@ -34,7 +34,7 @@ const path = require('path');
 const ROOT = path.resolve(process.env.GAME_DIR || path.resolve(__dirname, '../..'));
 const walk = (dir) => fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
   .flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name).split(path.sep).join('/')]) : [];
-const shipped = ['index.html', ...['assets', 'hyperdrive', 'rift', 'titans'].flatMap(walk)];
+const shipped = ['index.html', ...['assets', 'hyperdrive', 'rift', 'titans', 'worlds'].flatMap(walk)];
 const text = Object.fromEntries(shipped.filter((f) => /\.(html|m?js|css)$/.test(f) && !/vendor\//.test(f)).map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
 
 test('no private tool ships: no dev page, test drill, practice hook or unreleased song, by file or by name', () => {
@@ -61,7 +61,12 @@ test('every local file the page and its modules name is shipped', () => {
   }
   for (const id of ['hexatron', 'triarch', 'vantaPrism', 'eclipseSovereign']) for (const k of ['', 'gate-', 'arena-', ...(id === 'hexatron' ? [] : ['terrain-'])]) need('assets/space', k + id + '.webp');
   // names put together in code
-  for (const n of ['relief', 'highlands', 'bands']) need('hyperdrive', `luna-${n}.webp`);
+  for (const id of ['home', 'hexatron', 'triarch', 'vantaPrism', 'eclipseSovereign']) for (const k of ['', '-lite']) need('worlds', id + k + '.bin');
+  for (const id of ['cyberDragon', 'archon', 'metronox', 'nullstar', 'mothership', 'rivals']) need('worlds', id + '.bin');
+  const looks = text['hyperdrive/orbits.mjs'], paint = text['hyperdrive/terra.mjs'];
+  for (const m of looks.matchAll(/sky:'(\w+)'/g)) need('worlds', 'sky-' + m[1] + '.webp');
+  for (const m of looks.matchAll(/\['(\w+)',-?\d+,-?\d+,-\d+/g)) need('worlds', 'orb-' + m[1] + '.webp');
+  for (const m of (looks + paint).matchAll(/(?:tex:|stone:|dust:|deckTex:|\|\|)'(rock|dust|stone|slab|panel|ice|snow)'/g)) need('worlds', 'scan-' + m[1] + '.webp');
   assert.deepStrictEqual(missing, []);
 });
 
@@ -117,4 +122,90 @@ test('a claw or a weight that comes down to stay stays down for as long as the r
   const { swing } = await import(require('node:url').pathToFileURL(path.join(ROOT, 'titans/fury.mjs')).href);
   const act = (t) => ({ strikes: [{ i: 0, to: 2 - t, age: t, aim: [0, 1], hold: 1.2, holds: [0], done: t >= 2 }] });
   assert.equal(swing(act(3.1), 0).blow, 1); assert.ok(swing(act(3.1), 1).blow === 0); assert.equal(swing(act(3.9), 0).blow, 0);
+});
+
+// ---- Worlds. A world is a header and planes of numbers; a truncated or mismatched file would draw as noise.
+const zlib = require('node:zlib');
+test('every world unpacks: each part has its vertices, and no triangle points outside them', () => {
+  for (const f of walk('worlds').filter((n) => n.endsWith('.bin'))) {
+    const raw = zlib.inflateSync(fs.readFileSync(path.join(ROOT, f))), size = raw.readUInt32LE(0), head = JSON.parse(raw.subarray(4, 4 + size).toString());
+    let o = 4 + size, tris = 0;
+    for (const p of head.parts) {
+      o += p.n * 6 + p.n * 3 + ([2, 3, 4, 5].includes(p.k) ? p.n * 4 : 0) + p.n * 4 + p.n * 4;
+      let top = 0; for (let i = 0; i < p.t; i++) { const d = raw[o + i] | raw[o + p.t + i] << 8, v = top - d; assert.ok(v >= 0 && v < p.n, `${f}: triangle outside its part`); if (!d) top++; }
+      assert.strictEqual(top, p.n, f + ': unused or missing vertices'); o += p.t * 2; tris += p.t / 3;
+    }
+    assert.strictEqual(o, raw.length, f + ': length'); assert.ok(tris < 1300000, f + ' has ' + tris + ' triangles');
+  }
+});
+
+// ---- The runs last 25 seconds, and the realm is built exactly that long.
+const load = (f) => import(pathToFileURL(path.join(ROOT, f)).href);
+test('a Hyperdrive run lasts 25 seconds and ends where the arena begins', async () => {
+  const { duration, sectors } = await load('hyperdrive/flight.mjs'), cubex = text['hyperdrive/cubex.mjs'];
+  assert.strictEqual(duration, 25);
+  assert.ok(/RUN=850,END=935/.test(cubex.replace(/\s/g, '')) || (/RUN\s*=\s*850/.test(cubex) && /END\s*=\s*935/.test(cubex)), '34 m/s for 25 s is 850 m');
+  assert.ok(sectors[2].route.at(-1)[0] > 21 && sectors[2].route.at(-1)[0] < 24.5, 'wreckage drifts through the whole run');
+});
+
+// Pilots of different skill fly every realm against the new squadrons.
+const fly = async (realm, skill) => {
+  const { combat, stepFight } = await load('hyperdrive/dogfight.mjs'), { newFlight, update, duration } = await load('hyperdrive/flight.mjs');
+  const f = combat(2, [], { enemyCap: 6, realm }), s = newFlight(), q = [], seen = { lance: 1, rams: 1, volleys: 0, crowd: 0 };
+  while (!s.done && s.t < duration) {
+    let x = 0, y = 0;
+    if (skill) {
+      const danger = [];
+      for (const b of f.bolts) { const t = -b.z / b.vz; if (t > 0 && t < .75) danger.push([b.tx, b.ty, 1.15, .75]); }
+      for (const e of f.enemies) { if (e.marked && e.hp > 0) danger.push([e.markX, e.markY, 1.6, 1.05]); if (e.attack === 'lance' && e.lockX !== undefined) danger.push([e.lockX, e.lockY, 1.1, .8]); }
+      for (const b of f.beams) danger.push([b.x, b.y, 1.1, .8]);
+      const prey = f.enemies.filter((e) => e.hp > 0 && e.z < -3 && e.z > -46).sort((a, b) => b.z - a.z)[0]; let best = -1e9;
+      for (let i = 0; i <= 14; i++) for (let j = 0; j <= 8; j++) { const u = -4.6 + i * .66, w = -3.4 + j * .85; let v = -Math.hypot(u - s.x, w - s.y) * .12; for (const d of danger) if (Math.hypot((u - d[0]) / d[2], (w - d[1]) / d[3]) < 1.15) v -= 25; if (prey) v -= Math.hypot(u - prey.x, w - prey.y) * 1.1; if (v > best) { best = v; x = u; y = w; } }
+      q.push([x, y]); [x, y] = q[Math.max(0, q.length - 1 - Math.round(skill * 60))];
+    }
+    const before = f.volleys;
+    for (let i = 0; i < 2; i++) { update(s, 1 / 120, x, y, 0, new Set([0, 1, 2, 3, 4, 5, 6]), f.protect); stepFight(f, s, 1 / 120, true); }
+    if (f.volleys > before) seen.volleys++;
+    seen.crowd = Math.max(seen.crowd, f.enemies.length);
+  }
+  return { f, s, seen };
+};
+const REALMS = ['home', 'hexatron', 'triarch', 'vantaPrism', 'eclipseSovereign'];
+test('the new pilots are a real fight: standing still loses the hull, flying keeps it, in every realm', async () => {
+  for (const realm of REALMS) {
+    const still = await fly(realm, 0), good = await fly(realm, .2);
+    assert.strictEqual(still.s.hull, 0, realm + ': a parked craft is brought down'); assert.ok(still.s.t > 6, realm + ': but not at once');
+    assert.ok(good.s.hull > 0 && good.s.t >= 24.9, realm + ': a pilot who dodges reaches the arena'); assert.ok(good.f.kills >= 12, realm + ': ' + good.f.kills + ' down');
+    assert.ok(good.seen.crowd <= 9 && good.f.ace, realm + ': one ace, never a swarm');
+  }
+});
+test('nothing hits without a warning: every volley charges, a lance shows its line, a ram marks its lane', async () => {
+  const { combat, stepFight, tell } = await load('hyperdrive/dogfight.mjs'), { newFlight } = await load('hyperdrive/flight.mjs');
+  for (const realm of REALMS) {
+    const f = combat(2, [], { enemyCap: 6, realm }), s = newFlight(), charge = new Map(), line = new Map(), mark = new Map();
+    for (; s.t < 25; s.t += 1 / 120) {
+      s.hull = 100; s.done = false; const beams = new Set(f.beams.map((b) => b.id)), bolts = new Set(f.bolts.map((b) => b.id));
+      for (const e of f.enemies) { if (e.charge > 0 && !charge.has(e.id)) charge.set(e.id, s.t); if (e.lockX !== undefined && !line.has(e.id)) line.set(e.id, s.t); if (e.marked && !mark.has(e.id)) mark.set(e.id, s.t); }
+      const was = new Map(f.enemies.map((e) => [e.id, e.charge]));
+      stepFight(f, s, 1 / 120, false);
+      for (const b of f.beams) if (!beams.has(b.id)) assert.ok(s.t - line.get(b.e.id) > .35, realm + ': the lance burned ' + (s.t - line.get(b.e.id)).toFixed(2) + ' s after its line');
+      if (f.bolts.some((b) => !bolts.has(b.id))) assert.ok([...was.values()].some((c) => c > .9), realm + ': a volley without a charge');
+      for (const e of f.enemies) if (e.passed && e.marked && e.z < 0 && !e.checked) { e.checked = 1; assert.ok(s.t - mark.get(e.id) > .35, realm + ': rammed after ' + (s.t - mark.get(e.id)).toFixed(2) + ' s'); }
+      for (const e of f.enemies) if (e.lockX === undefined) line.delete(e.id);
+    }
+    assert.ok(f.lances > 0 && f.dives > 0, realm);
+  }
+  assert.ok(tell('lance') > .8);
+});
+
+// ---- Graphics settings: old saves keep what they had, presets and dials agree, the older switches follow.
+test('graphics settings: old choices carry over, every preset maps to the engine, one dial makes it custom', () => {
+  const vm = require('node:vm'), run = (settings, act = '') => { const ctx = { save: { settings }, navigator: { hardwareConcurrency: 8, deviceMemory: 8 }, document: { getElementById: () => null, querySelectorAll: () => [], activeElement: null }, window: {}, persist() {}, tone() {}, buzz() {}, refreshSettings() {}, SpaceFX: { low: false }, performance, requestAnimationFrame() {} };
+    vm.createContext(ctx); vm.runInContext(text['assets/graphics.js'].replace('return {wire,', 'return {pick,tune,wire,') + `;const G=createGraphics();G.dials();${act};out={g:save.settings,d:G.dials()}`, ctx); return ctx.out; };
+  assert.strictEqual(run({ lowGraphics: true }).g.gfx.preset, 'low'); assert.strictEqual(run({ spaceQuality: 'ultra' }).g.gfx.preset, 'ultra'); assert.strictEqual(run({ spaceQuality: 'lite' }).g.gfx.preset, 'medium'); assert.strictEqual(run({}).g.gfx.preset, 'auto');
+  const low = run({}, "G.pick('low')"), ultra = run({ lowGraphics: true }, "G.pick('ultra')"), own = run({}, "G.pick('high');G.tune('mirror',0);G.tune('glow',60)"), auto = run({ lowGraphics: true }, "G.pick('auto')");
+  assert.deepStrictEqual([low.g.lowGraphics, low.g.spaceQuality, low.d.world], [true, 'lite', 'light']);
+  assert.deepStrictEqual([ultra.g.lowGraphics, ultra.g.spaceQuality, ultra.d.res], [false, 'ultra', 1.5]);
+  assert.deepStrictEqual([own.g.gfx.preset, own.d.mirror, own.d.glow, own.d.aa, own.d.blur], ['custom', 0, 60, 4, true]);
+  assert.deepStrictEqual([auto.g.gfx.preset, 'lowGraphics' in auto.g], ['auto', false]);
 });

@@ -14,7 +14,7 @@ varying vec2 v;
 mat2 spin(float a){ float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 readScene(vec2 p){
  vec3 rgb=texture2D(frame,clamp(p,vec2(.001),vec2(.999))).rgb;
- return sqrt(max(vec3(0.),rgb));
+ return rgb;
 }
 // A lens over the live frame. The back of the accretion disc bends into
 // a second image over the pole. The approaching edge runs hotter.
@@ -75,6 +75,7 @@ function lensPass(){
   const w=Math.max(1,Math.floor(size.x*scale)),h=Math.max(1,Math.floor(size.y*scale));
   if(!target){
    target=new T.WebGLRenderTarget(w,h,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,stencilBuffer:false});
+   target.isXRRenderTarget=true;target.texture.internalFormat='RGBA8';target.texture.colorSpace=T.SRGBColorSpace;  // display colours, as on screen
    uni.frame.value=target.texture;
    quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:uni,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false}));
    quad.frustumCulled=false;post.add(quad);
@@ -169,8 +170,9 @@ export function movies(group,ship){
    phantom(fx,c,s,d);
   }
  }
- function render(renderer,scene,cam){
-  if(!ship||!c||!['starWarrior','eventHorizon'].includes(c.id))return renderer.render(scene,cam);
+ // plain: the lens the rest of the run is seen through
+ function render(renderer,scene,cam,plain=()=>renderer.render(scene,cam)){
+  if(!ship||!c||!['starWarrior','eventHorizon'].includes(c.id))return plain();
   camP.copy(cam.position);camQ.copy(cam.quaternion);
   pos.copy(ship.position);rot.copy(ship.quaternion);scale.copy(ship.scale);
   const u=c.age/c.dur;
@@ -185,7 +187,7 @@ export function movies(group,ship){
     cam.position.z+=1.33*pull;cam.position.x*=1-.88*pull;
     cam.lookAt(look);cam.quaternion.slerp(camQ,1-pull*.88);cam.rotateZ(-.08*pull);
    }else if(c.id==='starWarrior')fleet.pose(cam,ship,c,s,u,reduced);
-   if(c.id==='starWarrior')renderer.render(scene,cam);else lens(renderer,scene,cam,c,reduced);
+   if(c.id==='starWarrior')plain();else lens(renderer,scene,cam,c,reduced);
   }finally{
    cam.position.copy(camP);cam.quaternion.copy(camQ);cam.updateMatrixWorld();
    ship.position.copy(pos);ship.quaternion.copy(rot);ship.scale.copy(scale);ship.updateMatrixWorld();

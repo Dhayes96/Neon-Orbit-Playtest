@@ -2,20 +2,21 @@
 // controller borrows these objects for combat and returns the final pose.
 // Game seconds drive approach distance. Travel never depends on note accuracy.
 import * as T from './vendor/three.module.min.js';
-import {courses,createRealm} from './orbits.mjs';
+import {courses,createRealm,dials,nameOf} from './orbits.mjs';
 import {connect} from './run.mjs';
-import {createLuna} from './luna.mjs';
-import {createTraining} from './training.mjs';
-import {createQuarry} from './quarry.mjs';
 import {slipstream,tapBank} from './slipstream.mjs';
 import {createSaucer} from './saucer.mjs';
+import {preload as armPilots} from './rivals.mjs';
 import {createDirector} from '../titans/stage.mjs';
 import {createTrophies} from '../titans/trophies.mjs';
+import {createGlass,fetchWorld,keepOnly} from './terra.mjs';
 
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
 const ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
 // Canvas-only fights and the 3D ship share a single timed impulse.
 const rhythmBank=window.RVTapBank=tapBank();
+// The run is 25 seconds at 34 m/s; the craft then coasts to its place in the arena.
+const RUN=850,END=935;
 const game=document.getElementById('game');
 const layer=document.createElement('canvas');
 layer.id='rvFoundry';layer.hidden=true;layer.setAttribute('aria-hidden','true');
@@ -38,37 +39,36 @@ function create(){
  const resting=[hemi,...lamps].map(l=>[l.color.clone(),l.groundColor?.clone(),l.intensity,l.position.clone()]);
  const rig={scene,hemi,lamps,rest(){[hemi,...lamps].forEach((l,i)=>{const [c,g,p,at]=resting[i];l.color.copy(c);if(g)l.groundColor.copy(g);l.intensity=p;l.position.copy(at)})}};
  let titans=null,giant=null,held=false,gloom=0;
- const home=new T.Group();scene.add(home);let body=home,realm='home',renderRealm=null;
- const luna=createLuna(body),quarry=createQuarry(body),training=createTraining(body);
+ let body=null,realm='',renderRealm=null;
  const {ship,animate}=createSaucer();scene.add(ship);
  const wake=slipstream(scene,rhythmBank);let response=0;
  let orbitOffset=0,inspected=0;
- let width,height,lite,grain,reduced=false,live=false,actor=null,flight=null,last=null,exit=null;
+ let width,height,lite,grain,cap,reduced=false,live=false,actor=null,flight=null,last=null,exit=null;
  const dir=new T.Vector3(),ndc=new T.Vector3(),focus=new T.Vector3();
  const vantage=new T.PerspectiveCamera();
- const slow=/SwiftShader|llvmpipe/i.test((()=>{
+ const slow=effort>9||/SwiftShader|llvmpipe/i.test((()=>{
   const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
   return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
  })());
  function resize(w,h,low){
-  const fine=titans?.grain??1;
-  if(width===w&&height===h&&lite===low&&grain===fine)return;
-  width=w;height=h;lite=low;grain=fine;
+  const fx=titans?.fx||{},fine=(titans?.grain??1)*(slow?1:(fx.pixels||2200000)),most=fx.dpr||2;
+  if(width===w&&height===h&&lite===low&&grain===fine&&cap===most)return;
+  width=w;height=h;grain=fine;cap=most;if(lite!==low){lite=low;renderRealm?.terra?.set(low||dials.lite)}
   cam.aspect=w/h;cam.fov=w/h>1.07?53:61;cam.updateProjectionMatrix();
-  const dpr=Math.min(devicePixelRatio||1,low?1:1.55,Math.sqrt((slow?170000:low?510000:1060000)*fine/(w*h)));
+  const dpr=Math.min(devicePixelRatio||1,low?1:most,Math.sqrt((slow?170000*fine:low?510000:fine)/(w*h)));
   renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
   layer.style.width=w+'px';layer.style.height=h+'px';
  }
- const fogDay=new T.Color(0x657991),fogRoom=new T.Color(0x1e354d);
- // The Home rig stays warm on retries. Only one additional destination is
- // resident. Dispose its geometry and textures under the opaque jump tunnel.
+ const AFTER={home:'hexatron',hexatron:'triarch',triarch:'vantaPrism',vantaPrism:'eclipseSovereign'};
+ // One destination is resident at a time. What it owns goes when it goes.
  function select(id){
   if(id===realm)return;
   titans?.unmount();giant=null;gloom=0;
-  if(body!==home){
+  if(body){
    scene.remove(body);
    const resources=new Set();
    body.traverse(o=>{
+    if(o.userData.shared)return;
     if(o.isInstancedMesh)resources.add(o);
     if(o.geometry)resources.add(o.geometry);
     if(!o.material)return;
@@ -78,37 +78,40 @@ function create(){
      for(const a of Object.values(m.uniforms||{}))if(a.value?.isTexture)resources.add(a.value);
     }
    });
-   resources.forEach(a=>a.dispose());
+   resources.forEach(a=>a.dispose());renderRealm?.dispose?.();
   }
-  home.visible=id==='home';
-  body=home;renderRealm=null;
-  if(id!=='home'){
-   body=new T.Group();scene.add(body);renderRealm=createRealm(body,id);
-  }
+  body=renderRealm=null;realm=id;
+  if(!id)return;
+  keepOnly(new Set([nameOf(id),nameOf(AFTER[id]||id),'rivals',...(titans?.homes||[])]));
+  body=new T.Group();scene.add(body);renderRealm=createRealm(body,id);if(lite)renderRealm.terra?.set(true);
   realm=id;
   sector=0;exit=null;last=null;dropBoss();
   titans?.prepare(id,!!lite);
  }
  function landscape(travel,t,lift=0){
   body.position.z=travel;
-  if(renderRealm){
-   renderRealm(travel,t+orbitOffset,reduced,lift,scene.fog);rig.rest();
-   gloom=titans.campaign({t:t+orbitOffset,reduced,titan:giant,held,w:width,h:height,x:sight[0],y:sight[1]},travel,1);
-   const set=titans.mounted?.titan;
-   if(set){titans.light(set,gloom);titans.atmosphere(scene.fog,set,gloom)}
-   return;
-  }
-  rig.rest();gloom=0;
-  const room=ease(travel,550,727);
-  const haze=ease(travel,-155,27)*(1-ease(lift,.12,.32));
-  scene.fog.density=mix(.000124,mix(.0092,.005,room),haze);
-  scene.fog.color.copy(fogDay).lerp(fogRoom,room);
-  luna(travel,t+orbitOffset,reduced,lift);quarry(travel,t,reduced);training(travel,t,reduced,lift);
+  renderRealm(travel,t+orbitOffset,reduced,lift,scene.fog);rig.rest();
+  if(renderRealm.rig){const q=renderRealm.rig;hemi.color.set(q[0]);hemi.groundColor.set(q[1]);hemi.intensity=q[2];lamps.forEach((l,i)=>{l.color.set(q[3+i*2]);l.intensity=q[4+i*2]})}
+  gloom=titans.campaign({t:t+orbitOffset,reduced,titan:giant,held,w:width,h:height,x:sight[0],y:sight[1]},travel,1);
+  const set=titans.mounted?.titan;
+  if(set){titans.light(set,gloom);titans.atmosphere(scene.fog,set,gloom)}
+ }
+ const glass=createGlass(renderer),hidden=[],stageScene=scene;
+ function mirror(r=renderRealm,scene=stageScene){
+  if(!r?.terra)return;const y=r.optics.glass;
+  if(y===undefined||lite||titans.grade<3||titans.fx.mirror===false){r.terra.u.glassOn.value=0;return}
+  hidden.length=0;for(const m of r.world.meshes)if(m.userData.kind===7)hidden.push(m);scene.traverse(o=>{if(o.isPoints)hidden.push(o)});
+  if(hidden.some(m=>m.visible))glass.draw(scene,cam,y,r.terra.u,hidden,titans.fx.mirrorScale||.5);
+ }
+ // The craft lights what it flies over.
+ function shine(){
+  const l=renderRealm?.terra?.u.lampP.value[0];if(!l)return;
+  const s=ship.visible?ship.scale.x:0;l.set(ship.position.x,ship.position.y-1.1*s,ship.position.z+.4*s,s*5.5);renderRealm.terra.u.lampC.value[0].set(.20,.62,.95);
  }
  function render(v){
   const set=titans?.mounted?.titan;
-  if(set&&v&&gloom>0)titans.shoot(scene,{low:v.low,reduced:v.reduced,titan:v.titan},set,gloom);
-  else renderer.render(scene,cam);
+  shine();mirror();
+  titans.shoot(scene,{low:lite,reduced,titan:v?.titan,rush:v?.rush},set&&v&&gloom>0?set:null,gloom,renderRealm?.optics||null);
   if(layer.hidden)layer.hidden=false;
  }
  // Project a target ray to the hull's actual depth. This uses the existing
@@ -137,13 +140,13 @@ function create(){
  function orbit(v,travel,fall){
   const course=courses[realm];
   const r=-travel,glide=ease(r,119,690);
-  const altitude=course?(realm==='vantaPrism'?87:47)*glide:r*(.244+.000176*r)*ease(r,0,70);
+  const altitude=course?(realm==='vantaPrism'?87:47)*glide:r*(.150+.000150*r)*ease(r,0,90);
   const arc=ease(r,0,129),wide=cam.aspect>1.07;
   const pitch=Math.atan2((wide?4.5:5.1)-.68,(wide?11.2:15.5)+10);
   // Retain the objective above the rhythm target as we track down to
   // its opening. Both position and tangent join the flight camera.
   const slope=course?mix(pitch,.102+Math.atan2(altitude+4-course.aim*glide,Math.max(115,r-31)),arc):
-    mix(pitch,.284+.086*clamp(r/1250),arc);
+    mix(pitch,.27+Math.atan2(altitude-165,r+985),arc);
   const bank=reduced?0:Math.sin(fall*Math.PI);
   const x=course?glide*(-35+bank*6):arc*(-112*ease(r,140,1180)+bank*11);
   cam.position.set(x,altitude+(wide?4.5:5.1),wide?11.2:15.5);
@@ -159,11 +162,12 @@ function create(){
   if(approach)response=wake.update(cam,ship,v.t,reduced,1-ease(fall,0,.24));
   animate(reduced,approach ? .68+.32*k : .5);
  }
+ const coastOf=v=>clamp(v.u||0);
  function arena(v,travel,u,dock){
   const wide=cam.aspect>1.07;
   // Pull the camera away from the canopy without reversing the ascent.
   const lift=v.kind==='crown'?0:v.kind==='jump'?1:ease(dock,.50,.93);
-  const rise=(realm==='home'?307:100)*ease(lift,.12,.93);
+  const rise=(realm==='home'?190:100)*ease(lift,.12,.93);
   const turn=ease(u),level=ease(u,.02,.87);
   const dolly=reduced?0:ease(dock,.69,.994);
   const z=wide?11.2:15.5;
@@ -171,7 +175,8 @@ function create(){
   const set=titans.mounted?.titan,base=v.titan?.base;
   // Raise the chin until the giant stands clear of the ground it hangs over.
   const chin=!set?0:v.kind==='dock'||v.kind==='jump'?titans.chin*(1-ease(dock,.0,.42)):titans.pitch(set,base?.[0]??.334,base?.[1]??.16,v.t);
-  cam.rotation.set(-.094*ease(lift,.34,.95)+chin,0,0,'YXZ');
+  // out through the citadel's roof the pilot turns to the open plain, not to the wall of the tower
+  cam.rotation.set(-.094*ease(lift,.34,.95)+chin,realm==='home'?1.86*ease(lift,.30,.98):0,0,'YXZ');
   if(exit&&u<1){
    cam.position.lerp(exit.eye,1-turn);
    cam.quaternion.slerp(exit.q,1-level);
@@ -193,7 +198,9 @@ function create(){
   }
   ship.visible=(!v.orb||dock>.5)&&dolly<.84;
   if(v.kind==='boss')response=wake.tilt(ship,v.t,reduced);
-  animate(reduced,.28+.58*carry);
+  // hovering in front of a giant, the craft trails nothing
+  const still=v.kind==='boss'||v.kind==='crown'?1:v.kind==='coast'?ease(coastOf(v),.55,1):v.kind==='dock'?1-ease(dock,.10,.42):0;
+  animate(reduced,.28+.58*carry,0,0,still);
   landscape(travel,v.t,lift);
  }
  function outside(v){
@@ -209,22 +216,23 @@ function create(){
   reduced=v.reduced;
   if(actor)actor.visible=false;
   const u=v.u;
-  if(realm!=='home'&&v.kind!=='drift')titans.mount(body,realm,765);
+  if(realm!=='home'&&v.kind!=='drift')titans.mount(body,realm,END);
   giant=v.titan||null;held=false;sight[0]=v.x;sight[1]=v.y;
   let travel;response=0;
   if(v.kind!=='fall'&&v.kind!=='drift'&&v.kind!=='boss')wake.hide();
   if(v.kind==='drift'){
-   travel=approach(v);
+   if((v.stage-1)%10>=6&&AFTER[realm]&&!slow)fetchWorld(nameOf(AFTER[realm])).catch(()=>{});   // the next world sets out early
+   travel=v.peek===undefined?approach(v):realm==='home'?-1250+850*v.peek:-680+480*v.peek;
    orbit(v,travel,0);landscape(travel,v.t);
   }else if(v.kind==='fall'){
    // Hermite join: arrive with the 34 m/s forward speed of flight.mjs.
    travel=origin*(1-ease(u))+34*v.duration*u*u*(u-1);
    orbit(v,travel,u);landscape(travel,v.t);
   }else{
-   const from=exit?.travel??680;
+   const from=exit?.travel??RUN;
    const coast=v.kind==='coast'?u:1;
-   const j=clamp((v.duration||0)*34/(765-from));
-   travel=mix(from,765,clamp(ease(coast)+j*coast*(1-coast)**2));
+   const j=clamp((v.duration||0)*34/(END-from));
+   travel=mix(from,END,clamp(ease(coast)+j*coast*(1-coast)**2));
    arena(v,travel,coast,v.kind==='dock'?u:0);
   }
   last={...v,travel,bank:response,at:performance.now()/1000};
@@ -264,7 +272,7 @@ function create(){
    travel=-680-(reduced?0:290*(1-ease(u,.41,.995)));
    orbit(v,travel,0);landscape(travel,v.t);
   }else{
-   select(o.source.id);travel=765;
+   select(o.source.id);travel=END;
    arena(v,travel,1,1-(reduced?0:.31*ease(u,0,.29)));
   }
   const d=depth+4,h=2*d*Math.tan(cam.fov*Math.PI/360);
@@ -279,13 +287,17 @@ function create(){
   last={...v,travel,bank:response,at:performance.now()/1000};vantage.copy(cam);render();
  }
  function begin(id){
-  select(id);if(id!=='home')titans.mount(body,id,765);giant=null;
+  select(id);if(id!=='home')titans.mount(body,id,END);giant=null;
   origin=last?.kind==='drift'?last.travel:(realm==='home'?-400:-200);
   exit=null;
-  const effects=new T.Group();effects.visible=false;scene.add(effects);
+  const effects=new T.Group();effects.visible=false;scene.add(effects);armPilots().catch(()=>{});
+  // pilots and wreckage arrive while the craft still falls: build their shaders then, not in the fight
+  setTimeout(()=>{if(flight?.effects===effects)try{renderer.compile(scene,cam)}catch{}},900);
 
   let travel=0;
-  flight={connect,renderer,scene,cam,ship,animate,effects,resize,realm,course:courses[realm],
+  flight={connect,renderer,scene,cam,ship,animate,effects,resize,realm,terra:renderRealm?.terra||null,course:courses[realm],
+   // the run is seen through the same lens as everything else
+   draw(rush=0){shine();mirror();titans.shoot(scene,{low:lite,reduced,rush},null,0,renderRealm?.optics||null)},
    active(){
     wake.hide();live=true;effects.visible=ship.visible=true;ship.scale.setScalar(1);
     return true;
@@ -356,11 +368,17 @@ function create(){
   wake.hide();
   select('home');titans.reset();if(channel)channel.visible=false;orbitOffset=inspected=0;sector=0;last=exit=null;dropBoss();hide();
  }
- titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});
+ titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);
  // A boss outside the campaign route: the same lens, craft and light rig.
  function duel(v){
   if(live)return false;
   wake.hide();if(!titans.duel(v))return false;
+  last=null;if(layer.hidden)layer.hidden=false;return true;
+ }
+ // The road to that boss: its world, seen from further out.
+ function vista(v){
+  if(live)return false;
+  wake.hide();if(!titans.vista(v))return false;if(realm)select('');                       // the campaign's worlds can go
   last=null;if(layer.hidden)layer.hidden=false;return true;
  }
  // The same craft for every sky that is painted on the game canvas: secret
@@ -389,34 +407,49 @@ function create(){
    g.putImageData(img,0,0);return c;
   };
   trace.visible=false;const hull=take();
-  trace.visible=true;skin.material.colorWrite=false;const lights=take();
+  trace.visible=true;skin.material.colorWrite=false;const lights=take();lamp(false,.42,0,0,1);const lamps=take();
   renderer.setRenderTarget(null);renderer.setClearAlpha(was);
   shot.dispose();skin.geometry.dispose();skin.material.uniforms.finish.value.dispose();skin.material.dispose();trace.geometry.dispose();trace.material.dispose();
-  return {hull,lights,w:w/R,h:h/R};
+  return {hull,lights,lamps,w:w/R,h:h/R};
  }
  try{portrait=sit()}catch(e){console.warn('The craft keeps its painted hull.',e)}
  const trophies=createTrophies(renderer,{slow});
  // Preflight the first shaders before the music starts. Use a tiny hidden
  // viewport, so cold shader compilation cannot stall the first note.
- resize(48,84,true);
+ resize(48,84,true);select('home');
  cam.position.set(0,460,15.5);cam.rotation.x=-.32;
  ship.position.set(0,453,2.7);
  landscape(-1060,0);
  wake.update(cam,ship,0,false,1);
  renderer.render(scene,cam);
  wake.hide();
- return {pulse:wake.pulse,slow,titans,portrait,trophies,duel,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ // Graphics settings: a lighter world, a thinner air.
+ function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
+ return {pulse:wake.pulse,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
-  get pose(){return last},get flight(){return flight},get travel(){return exit?.travel||0}};
+  get pose(){return last},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }
 // Ask on a spare canvas first. A browser without WebGL 2 is a supported way to
 // play, on the flat artwork, so it should not start by logging errors.
+// Some browsers hide the name of a software renderer, so it is also asked to do
+// a little work: any real graphics chip answers in a millisecond or two.
+function measure(gl){
+ const make=(type,text)=>{const o=gl.createShader(type);gl.shaderSource(o,'#version 300 es\n'+text);gl.compileShader(o);return o},q=gl.createProgram();
+ gl.attachShader(q,make(gl.VERTEX_SHADER,'void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}'));
+ gl.attachShader(q,make(gl.FRAGMENT_SHADER,'precision highp float;uniform float k;out vec4 o;void main(){vec2 p=gl_FragCoord.xy*.01+k;float s=0.;for(int i=0;i<96;i++){s+=sin(p.x*1.7+s)*cos(p.y*1.3-s);p=p*1.01+.03;}o=vec4(fract(s));}'));
+ gl.linkProgram(q);gl.useProgram(q);const u=gl.getUniformLocation(q,'k'),px=new Uint8Array(4);let best=1e9;
+ for(let i=0;i<6&&best>3;i++){const t=performance.now();gl.uniform1f(u,i);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);best=Math.min(best,performance.now()-t)}
+ return best;
+}
+let effort=0;
 const capable=(()=>{try{
- const gl=document.createElement('canvas').getContext('webgl2');gl?.getExtension('WEBGL_lose_context')?.loseContext();return !!gl;
+ const c=document.createElement('canvas');c.width=c.height=256;const gl=c.getContext('webgl2');if(!gl)return false;
+ effort=measure(gl);gl.getExtension('WEBGL_lose_context')?.loseContext();return true;
 }catch{return false}})();
 if(!capable)layer.remove();
 else try{
- window.RVCubex=create();
+ {const d=window.RVGraphics?.dials?.();if(d){dials.lite=d.world==='light';dials.parts=d.parts}}
+ window.RVCubex=create();window.dispatchEvent(new Event('rv3d'));
 }catch(e){
  console.warn('The 3D lunar flight requires WebGL 2.',e);layer.remove();
 }

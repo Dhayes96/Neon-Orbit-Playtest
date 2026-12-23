@@ -87,10 +87,10 @@ function init(){
   return {scene,cam,ship,animate,world,stars};
  }
  const {scene,cam,ship,animate,world,stars}=training?{
-   ...training,world:trainingFlight(training.effects,sectors[2].route,training.advance)
+   ...training,world:trainingFlight(training.effects,sectors[2].route,training.advance,training.realm,training.terra)
  }:originalScene();
  const effects=training?.effects||scene;
- const renderCombat=combatArt(effects,halo,training?.realm),drawCore=coreArt(effects,cam,ship);
+ const renderCombat=combatArt(effects,halo,training?.realm,training?.terra),drawCore=coreArt(effects,cam,ship);
  const dustN=72,dustG=new T.BufferGeometry(),coords=new Float32Array(dustN*6),dustData=[];
  for(let i=0;i<dustN;i++)dustData.push([(i%2?1:-1)*(3.7+25*rnd(i+180)),(rnd(i*7+4)-.52)*24,rnd(i+315)*125]);
  dustG.setAttribute('position',new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage));
@@ -108,7 +108,7 @@ function init(){
  addEventListener('resize',resize);resize();
  function select(i){
   stopCinema?.();stopCinema=null;lastDodge=null;
-  sector=i;state='ready';s=newFlight();fight=combat(i,sectors[i].route,{enemyCap:compact?5:6});ax=ay=camX=camY=0;pointer=null;keys.clear();time=0;
+  sector=i;state='ready';s=newFlight();fight=combat(i,sectors[i].route,{enemyCap:compact?5:6,realm:training?.realm});ax=ay=camX=camY=0;pointer=null;keys.clear();time=0;
   world.select(i);screen.style.setProperty('--accent',training?.course?.accent||sectors[i].color);
   $('controls').classList.add('hidden');$('warning').classList.add('hidden');cinematicText.classList.add('hidden');hud();
  }
@@ -188,7 +188,7 @@ function init(){
   screen.classList.toggle('port-closed',parked&&!easyMotion);
   select(Math.min(sectors.length-1,Math.max(0,opt.sector|0)));resize();
   equipped=opt.power;
-  s=newFlight();fight=combat(sector,sectors[sector].route,{enemyCap:compactQuality?4:compact?5:6});ax=ay=camX=camY=0;
+  s=newFlight();fight=combat(sector,sectors[sector].route,{enemyCap:compactQuality?4:compact?5:6,realm:training?.realm});ax=ay=camX=camY=0;
   lastHud=lastNote=lastStrike=lastContact=-9;lastKills=hitCount=0;state='playing';
   $('controls').classList.remove('hidden');
   $('flightTip').innerHTML=combatAuto?'Drag to steer · Auto-fire':'Hold + drag to fire<span class="keyCue"><br>Keyboard: arrows + Space</span>';
@@ -204,7 +204,7 @@ function init(){
   $('clock').textContent=Math.max(0,duration-s.t).toFixed(1)+'s';$('hull').textContent='HULL '+s.hull+'%'+' · '+fight.kills+' DOWN'+(fight.rocks?.length?' · '+fight.rockKills+' BROKEN':'');$('bar').style.width=(s.t/duration*100)+'%';$('bar').style.background=training?.course?.accent||sectors[sector].color;
   const near=sectors[sector].route.find(([at,x,y,r],i)=>!fight.destroyed?.has(i)&&at-s.t>.1&&at-s.t<.78&&Math.abs(x-s.x)<r+.42&&Math.abs(y-s.y)<r+.28);
   const e=combatSector(sector)&&fight.enemies.some(o=>o.z<0);
-  $('warning').textContent=e?'Rival on scope':sectors[sector].hazard;$('warning').classList.toggle('hidden',(!near&&!e)||state!=='playing');$('hurt').classList.toggle('on',s.t-s.hitAt<.15);
+  $('warning').textContent=fight.ace?.hp>0&&fight.enemies.includes(fight.ace)?'Ace on scope':e?'Rival on scope':sectors[sector].hazard;$('warning').classList.toggle('hidden',(!near&&!e)||state!=='playing');$('hurt').classList.toggle('on',s.t-s.hitAt<.15);
  }
  const lost=e=>{e.preventDefault();state='done';stopCinema?.();report('unavailable')};
  renderer.domElement.addEventListener('webglcontextlost',lost);
@@ -293,7 +293,8 @@ function init(){
   const ret=$('reticle'),active=combatSector(sector)&&state==='playing'&&!cinematics.freeze&&!cinematics.dodge;
   ret.style.display=active&&entry>.5?'block':'none';
   const portShot=showRoute();
-  if(drawCore.render)drawCore.render(renderer,scene,cam);else renderer.render(scene,cam);
+  const plain=training?.draw?()=>training.draw(state==='playing'&&!easyMotion?Math.min(1,Math.max(0,entry-.5)*1.4):0):null;
+  if(drawCore.render)drawCore.render(renderer,scene,cam,plain);else if(plain)plain();else renderer.render(scene,cam);
   if(portShot){ship.rotation.copy(baseRotation);ship.scale.setScalar(1);}
   if(state==='playing'&&!rendered){rendered=true;report('rendered')}
   if(state==='ready')bridgePaused=true;

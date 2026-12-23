@@ -45,8 +45,13 @@ export function slipstream(scene,bank=tapBank()){
    }`
  }));
  dust.frustumCulled=false;field.add(dust);
- const shards=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),
-  new T.MeshStandardMaterial({color:0x5a5963,roughness:.87,flatShading:true}),32);
+ // Broken stone, knocked flat on some sides: no two faces catch the same light.
+ const lump=new T.IcosahedronGeometry(1,4),lp=lump.attributes.position,q=new T.Vector3(),cuts=[];
+ for(let i=0;i<9;i++)cuts.push([new T.Vector3(hash(i*3+900)-.5,hash(i*3+901)-.5,hash(i*3+902)-.5).normalize(),.60+.30*hash(i+940)]);
+ for(let i=0;i<lp.count;i++){q.fromBufferAttribute(lp,i).normalize();let r=1.04;for(const [n,d]of cuts){const k=q.dot(n);if(k>.05)r=Math.min(r,d/k)}r*=1+.05*Math.sin(q.x*9+q.y*5)*Math.sin(q.z*11-q.x*4)+.025*Math.sin(q.y*27+q.z*19);lp.setXYZ(i,q.x*r,q.y*r,q.z*r)}
+ lump.computeVertexNormals();
+ const shards=new T.InstancedMesh(lump,
+  new T.MeshStandardMaterial({color:0x77767e,roughness:.92}),32);
  shards.frustumCulled=false;field.add(shards);
  const tmp=new T.Object3D();
  function hide(){

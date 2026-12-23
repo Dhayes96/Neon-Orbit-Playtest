@@ -115,10 +115,10 @@ function addRuntime(dir) {
     if (row.name.startsWith('.') || /(?:^|[-_.])(?:qa|test|preview|sandbox)(?:[-_.]|$)/i.test(row.name)) continue;
     const full=join(dir,row.name);
     if(row.isDirectory()) addRuntime(full);
-    else if(row.isFile() && (/\.(?:html|css|m?js|png|jpg|webp|svg|mp[34]|m4a|ogg|txt)$/i.test(row.name)||/^LICENSE(?:[-.].*)?$/i.test(row.name))) addFile(full);
+    else if(row.isFile() && (/\.(?:html|css|m?js|png|jpg|webp|svg|mp[34]|m4a|ogg|txt|bin)$/i.test(row.name)||/^LICENSE(?:[-.].*)?$/i.test(row.name))) addFile(full);
   }
 }
-for (const dir of ['assets', 'hyperdrive', 'rift', 'titans']) addRuntime(join(ROOT,dir));
+for (const dir of ['assets', 'hyperdrive', 'rift', 'titans', 'worlds']) addRuntime(join(ROOT,dir));
 writeFileSync(join(OUT_DIR, 'rhythm-void-crazygames.zip'), zipMany(entries));
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -146,7 +146,7 @@ function zipMany(files) {
   let offset = 0;
   for (const [name, data] of files) {
     const nameBuf = Buffer.from(name, 'utf8');
-    const stored = /\.(mp4|mp3|m4a|jpg|png|webp|ogg)$/.test(name);                 // media is already compressed: store it
+    const stored = /\.(mp4|mp3|m4a|jpg|png|webp|ogg|bin)$/.test(name);                 // media is already compressed: store it
     const comp = stored ? data : deflateRawSync(data, { level: 9 });
     const method = stored ? 0 : 8, crc = crc32(data);
     const local = Buffer.alloc(30);

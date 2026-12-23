@@ -1,3 +1,4 @@
+import {lanePiece} from './rivals.mjs';
 import * as T from './vendor/three.module.min.js';
 import {createStation} from './station.mjs';
 import {createScenery} from './scenery.mjs';
@@ -101,8 +102,8 @@ function placeHazards(row,i,t,destroyed,warp,physics,well){
    if(i===2){a.m.rotation.set(.115*Math.sin(1.41*t+a.k),.16*Math.cos(1.62*t+a.k),.096*Math.sin(t*2.08+a.k));}
    if(i===0||i===3){const q=(.16+r(a.k*11)*.34)*(a.k%2?1:-1);a.m.rotation.set(q*t+.7*a.k,.56*a.k+q*t*.7,q*t*.29)}}
 }
-export function trainingFlight(root,route,advance){
- const {wreck}=createStation(root,true);
+export function trainingFlight(root,route,advance,realm,terra){
+ const wreck=terra?r=>{const g=lanePiece(realm,terra);g.scale.setScalar(r);root.add(g);return g}:createStation(root,true).wreck;
  const row=route.map(([at,x,y,r,k])=>{
   const m=wreck(r,k);m.visible=false;
   return {at,x,y,k,m,base:m.scale.clone()};
