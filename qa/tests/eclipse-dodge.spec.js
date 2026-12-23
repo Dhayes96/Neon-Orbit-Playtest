@@ -145,22 +145,30 @@ test('controls: A/D and the arrows step; a swipe steps and is never a stray tap;
   await page.keyboard.press('KeyA'); expect(await st()).toBe(1);
   await page.waitForTimeout(250);
   const follow = await page.evaluate(() => { spawnNote(clockNow() - startTime + 5, 1); return null; });
-  // a swipe
+  // a swipe, sent to the browser in one go: a finger takes ~60 ms, and a busy test machine that spends 250 ms between
+  // press and move has, by the game's own rule below, made a stray tap
+  const hand = await page.context().newCDPSession(page);
+  const swipe = (x0, y0, x1, y1) => Promise.all([['mouseMoved', 0], ['mousePressed', 0], ['mouseMoved', 1 / 3], ['mouseMoved', 2 / 3], ['mouseMoved', 1], ['mouseReleased', 1]].map(([type, k], i) =>
+    hand.send('Input.dispatchMouseEvent', { type, x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, button: i ? 'left' : 'none', buttons: i && i < 5 ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 })));
   const before = await page.evaluate(() => ({ misses: runStats.misses, breaks: window.__breaks }));
-  await page.mouse.move(300, 400); await page.mouse.down(); await page.mouse.move(360, 404, { steps: 3 }); await page.mouse.up();
+  await swipe(300, 400, 360, 404);
   await page.waitForTimeout(350);
   const sw = await page.evaluate(() => ({ st: dodge.st, misses: runStats.misses, breaks: window.__breaks, ringAtUfo: notes.every((n) => Math.hypot(n.tx - tgt.x, n.ty - tgt.y) < 1), atSpot: Math.abs(tgt.x - dodge.sts[2].x) < 1 }));
   expect(sw).toEqual({ st: 2, misses: before.misses, breaks: before.breaks, ringAtUfo: true, atSpot: true });
-  await page.mouse.move(360, 400); await page.mouse.down(); await page.mouse.move(300, 396, { steps: 3 }); await page.mouse.up();
+  await swipe(360, 400, 300, 396);
   expect(await st()).toBe(1);
   // mostly vertical: not a dodge, and (no ring near) a stray tap
-  await page.mouse.move(300, 400); await page.mouse.down(); await page.mouse.move(310, 470, { steps: 3 }); await page.mouse.up();
+  await swipe(300, 400, 310, 470);
   await page.waitForTimeout(120);
   expect(await page.evaluate(() => ({ st: dodge.st, misses: runStats.misses }))).toEqual({ st: 1, misses: before.misses + 1 });
   // a finger that stays down without moving is judged after a moment
-  await page.mouse.down(); await page.waitForTimeout(60);
-  expect(await page.evaluate(() => runStats.misses), 'not yet').toBe(before.misses + 1);
-  await page.waitForTimeout(260);
+  await page.mouse.move(310, 470);
+  await page.evaluate(() => {   // timed in the page: from the press to the miss
+    const m = runStats.misses; window.__held = null;
+    addEventListener('pointerdown', () => { const t = performance.now(); (function look() { if (runStats.misses > m) window.__held = performance.now() - t; else setTimeout(look, 2); })(); }, { once: true, capture: true });
+  });
+  await page.mouse.down(); await page.waitForTimeout(320);
+  expect(await page.evaluate(() => window.__held), 'a moment, not at once').toBeGreaterThan(55);
   expect(await page.evaluate(() => runStats.misses)).toBe(before.misses + 2);
   await page.mouse.up();
   // inside the song's own gap round an attack, a tap on nothing is free

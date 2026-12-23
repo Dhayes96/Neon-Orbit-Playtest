@@ -177,8 +177,9 @@ test('STAR-FLEET COMMAND in a boss fight: the fleet fights for you for 12 s and 
   expect(dmg, 'the fleet hurts the boss').toBeGreaterThan(30);
   expect(dmg, 'within the power\'s cap').toBeLessThanOrEqual(after.cap + 0.01);
   expect(after.perfects - before.perfects, 'the fleet shoots the rings down').toBeGreaterThan(6);
-  const during = samples.filter((s) => s.on).length;
-  expect(during).toBeGreaterThan(18);
+  // how long it was seen running, not how many times: a slow test machine takes fewer samples
+  const on = samples.filter((s) => s.on);
+  expect(on[on.length - 1].t - on[0].t, 'seconds on station').toBeGreaterThan(10);
 });
 
 test('STAR-FLEET COMMAND: hits call volleys; the fleet leaves when the boss falls', async ({ page }) => {
