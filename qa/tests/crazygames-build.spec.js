@@ -58,14 +58,36 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
     'assets/void-metal-flight.mp3','assets/rift-v2.webp','hyperdrive/index.html','hyperdrive/vendor/three.module.min.js',
     'rift/index.html','rift/game.js','rift/graveyard3d.mjs',
     'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/stage.mjs','titans/triarch.mjs',
-    'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
+    'assets/graphics.js','hyperdrive/terra.mjs','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));
+  // Under CrazyGames' 50 MB limit for games without their SDK: lite worlds only, and
+  // The Signal without its film clips (it shows each chapter's still instead).
+  const fullWithLite = fs.readdirSync(path.join(GAME, 'worlds')).filter((f) => /\.bin$/.test(f) && !/-lite\.bin$/.test(f) && fs.existsSync(path.join(GAME, 'worlds', f.replace(/\.bin$/, '-lite.bin'))));
+  expect(fullWithLite.length, 'full-detail worlds with a lite twin exist in the source').toBeGreaterThan(0);
+  expect(zip.filter((f) => fullWithLite.includes(f.replace(/^worlds\//, '')) && f.startsWith('worlds/')), 'no full-detail world that has a lite twin').toEqual([]);
+  expect(zip.filter((f) => /^assets\/signal\/[^/]+\.mp4$/.test(f)), "no Signal film clips").toEqual([]);
+  expect(zip).toEqual(expect.arrayContaining(['assets/signal/signal.mjs']));
+  const total = zip.reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0);
+  expect(total, 'package size in bytes (CrazyGames: 50 MB without the SDK)').toBeLessThanOrEqual(50 * 1000 * 1000);
+  expect(zip.length, 'file count (CrazyGames: 1,500 at most)').toBeLessThanOrEqual(1500);
+  // Two shipped files carry the lite-worlds switch; everything else is byte for byte the source.
+  const edited = {
+    'hyperdrive/orbits.mjs': ['export const dials={lite:false,parts:1};', 'export const dials={lite:true,parts:1};'],
+    'assets/graphics.js': ["Object.assign(d,PRESETS.low);\n    return d;", "Object.assign(d,PRESETS.low);\n    d.world='light';"],
+  };
   for(const file of zip.slice(1)){
     expect(file).toMatch(/^(?:assets\/|hyperdrive\/|rift\/|titans\/|worlds\/)/);
     expect(file).not.toMatch(/(?:^|\/)(?:boss-concepts|preview|qa-phone|qa-pad|qa-audio|dev\.html|flight-check|soundtrack)(?:[./-]|$)/i);
+    if (edited[file]) {
+      const [was, now] = edited[file];
+      expect(fs.readFileSync(path.join(GAME, file), 'utf8'), file + ' source').toContain(was);
+      expect(fs.readFileSync(path.join(OUT, file), 'utf8'), file + ' in the build').toContain(now);
+      continue;
+    }
     expect(fs.readFileSync(path.join(OUT,file))).toEqual(fs.readFileSync(path.join(GAME,file)));
   }
+  expect(html, 'World detail offers Light only').not.toContain('data-v="full"');
   expect(build.liveAfter, 'live index.html unchanged by the build').toBe(build.liveBefore);
   expect(html).toContain('id="renameBtn" hidden');
   expect(html).not.toContain('id="feedbackLink"');
