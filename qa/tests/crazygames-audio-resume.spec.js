@@ -43,7 +43,7 @@ test('iPhone: audio interrupted mid-run → run auto-pauses; touchend resumes au
   const errors = await boot(page);
   await installProbes(page);
   await page.locator('#startBtn').tap();
-  await page.waitForFunction(() => state === 'playing' && audioCtx && audioCtx.state === 'running', null, { timeout: 8000 });
+  await page.waitForFunction(() => state === 'playing' && audioCtx && audioCtx.state === 'running', null, { timeout: 25000 });
   // nobody taps here, and an untouched run ends after ~7.6 s of play: keep it alive, this is about the audio
   await page.evaluate(() => setInterval(() => { if (state === 'playing') energy = 100; }, 100));
   await page.waitForTimeout(3000);

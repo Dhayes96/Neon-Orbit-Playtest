@@ -1003,48 +1003,74 @@
     .lore-secret { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .lore-secret.warm { color: var(--c3); text-shadow: 0 0 6px var(--c3); transition: color 200ms ease, text-shadow 200ms ease; }
     .lore-secret.hot { color: #ff5a3c; text-shadow: 0 0 12px #ff2e00, 0 0 22px #ff2e00; }
-    /* ---- The Signal, as a comic ---- */
+    /* ---- The Signal: a film you move through on the beat (assets/signal) ---- */
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    #loreScreen .card { width: min(560px, 96vw); padding: 16px 14px 18px; }
-    .comic { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; text-align: left; margin: 2px 0 6px;
-      max-height: calc(100vh - 120px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 6px 8px 4px; }
-    .cp { grid-column: span 2; position: relative; background: #141032; border: 3px solid #f4f0ff; border-radius: 5px;
-      box-shadow: 4px 4px 0 rgba(0,0,0,0.6); overflow: hidden; transform: rotate(-0.5deg); }
-    .cp:nth-of-type(even) { transform: rotate(0.45deg); }
-    .cp.half { grid-column: span 1; }
-    .cp .art { position: relative; }
-    .cp .art.dark { background: #05040c; }
-    .cp svg { display: block; width: 100%; height: auto; }
-    .cap { margin: 0; background: #ffe14d; color: #15112a; font-weight: 850; font-size: 12.5px; line-height: 1.38;
-      padding: 7px 10px; border-bottom: 3px solid #15112a; }
-    .cap b { color: #b0127a; text-shadow: none; font-weight: 950; }
-    .cap.dark { background: #0a0814; color: #e8e4ff; border-bottom-color: #f4f0ff; font-style: italic; }
-    .bub { position: absolute; background: #fff; color: #15112a; font-weight: 950; font-size: 12px; line-height: 1.2;
-      padding: 5px 9px; border: 2.5px solid #15112a; border-radius: 14px; box-shadow: 2px 2px 0 rgba(0,0,0,0.45); white-space: nowrap; }
-    .bub-s { font-size: 10px; padding: 4px 7px; white-space: normal; max-width: 62%; }
-    .bub-l::after { content: ''; position: absolute; left: 10px; bottom: -9px; border: 7px solid transparent; border-top-color: #15112a; border-bottom: 0; }
-    .sfx { position: absolute; font-weight: 1000; font-style: italic; font-size: 21px; letter-spacing: 1px; color: #ffd23d;
-      -webkit-text-stroke: 1.4px #15112a; text-shadow: 2px 2px 0 #15112a; transform: rotate(-8deg); pointer-events: none; }
-    .sfx-s { font-size: 14px; color: #ff8fd8; transform: rotate(6deg); }
-    .sfx-g { color: #7dff68; }
-    .cover { padding: 16px 14px 14px; text-align: center; background:
-      radial-gradient(circle at 50% 120%, rgba(255,43,214,0.45), transparent 60%),
-      radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1.4px) 0 0 / 6px 6px, #1a0f3e; }
-    .cover-issue { font-size: 10px; font-weight: 900; letter-spacing: 0.24em; color: #ffe14d; }
-    .cover-title { font-size: 38px; font-weight: 1000; font-style: italic; letter-spacing: 2px; line-height: 1.05; margin: 4px 0 6px;
-      color: #fff; -webkit-text-stroke: 2px #15112a; text-shadow: 3px 3px 0 #ff2bd6, 6px 6px 0 #15112a; }
-    .cover-sub { font-size: 12.5px; font-weight: 800; color: #d9d2ff; }
-    .files-h { grid-column: span 2; margin: 4px 0 -4px; text-align: center; font-size: 13px; font-weight: 1000; letter-spacing: 0.2em;
-      color: #ffe14d; text-shadow: 2px 2px 0 #15112a; }
-    .wanted .wn { margin: 6px 8px 0; font-size: 13.5px; font-weight: 1000; letter-spacing: 0.06em; color: #fff; }
-    .wanted .ws { margin: 1px 8px 0; font-size: 9.5px; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c3); }
-    .wanted .wd { margin: 4px 8px 9px; font-size: 11.5px; line-height: 1.35; color: rgba(255,255,255,0.86); }
-    .rumors { margin: 0; padding: 9px 12px 11px 26px; display: grid; gap: 6px; background: #05040c; }
-    .rumors li { font-size: 12.5px; line-height: 1.42; color: rgba(232,228,255,0.86); font-style: italic; }
-    .finale-line { margin: 8px 0 0; text-align: center; font-size: 17px; }
-    .finale-line b { color: var(--c1); text-shadow: 0 0 10px var(--glow1); font-weight: 1000; }
-    .tbc { margin: 4px 0 10px; text-align: center; font-size: 10px; font-weight: 1000; letter-spacing: 0.3em; color: #ffe14d; }
-    .zzz { font: italic 900 13px sans-serif; fill: #e8f6ff; opacity: 0.85; }
+    #loreScreen { padding: 0; background: #020207; display: block; overflow: hidden; }
+    .sg { position: absolute; inset: 0; overflow: hidden; color: #fff; text-align: left; user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: pointer; --hue: #5ef2ff; }
+    .sg-film, .sg-reel, .sg-reel > *, .sg-air { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .sg-reel > img, .sg-reel > video { object-fit: cover; }
+    .sg-reel > video { opacity: 0; transition: opacity 260ms linear; }
+    .sg-reel > video.on { opacity: 1; }
+    .sg-reel.cold > img, .sg-reel.cold > video { filter: grayscale(1) brightness(0.42) contrast(1.12); }
+    .sg-air { pointer-events: none; }
+    .sg::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(to top, rgba(2,2,9,0.94) 0%, rgba(2,2,9,0.78) 26%, rgba(2,2,9,0.16) 52%, rgba(2,2,9,0) 66%, rgba(2,2,9,0.5) 100%); }
+    .sg-ch { position: absolute; z-index: 3; left: max(22px, env(safe-area-inset-left, 0px)); right: 22px; bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+      max-width: 620px; opacity: 0; visibility: hidden; }
+    .sg-ch.on { opacity: 1; visibility: visible; }
+    .sg-k { margin: 0 0 10px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hue); }
+    .sg-ch h3 { margin: 0; font-size: clamp(33px, 9.6vw, 62px); line-height: 0.98; font-weight: 950; letter-spacing: -0.015em; text-wrap: balance; }
+    .sg-ch h3 i { display: inline-block; font-style: normal; opacity: 0; transform: translateY(0.35em); }
+    .sg-ch h3 i.in { opacity: 1; transform: none; transition: opacity 170ms ease-out, transform 380ms cubic-bezier(.2,1.3,.4,1); }
+    .sg-ch h3 i.hot { color: var(--hue); }
+    .sg-t { margin: 14px 0 0; font-size: clamp(16px, 4.3vw, 20px); line-height: 1.45; font-weight: 550; color: #dfe6f6; max-width: 34em; text-wrap: pretty; opacity: 0; transition: opacity 700ms ease; }
+    .sg-ch.read .sg-t, .sg-ch.read .sg-mem, .sg-ch.read .sg-end { opacity: 1; }
+    .sg-stop { display: block; margin-top: 10px; font-size: clamp(56px, 19vw, 132px); line-height: 0.9; font-weight: 950; letter-spacing: -0.03em; opacity: 0; }
+    .sg-stop.in { opacity: 1; }
+    .sg-mem { margin: 16px 0 0; padding: 11px 0 0; border-top: 1px solid rgba(255,255,255,0.24); font-size: 14.5px; line-height: 1.42; color: #b9c4da; opacity: 0; transition: opacity 700ms ease 350ms; }
+    .sg-mem b { color: #fff; font-weight: 800; }
+    .sg-mem.free { color: #fff; font-size: 17px; font-weight: 650; }
+    .sg-mem.free span { display: block; margin-bottom: 4px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hue); }
+    .sg-five { position: absolute; inset: 0; display: none; }
+    .sg-five.on { display: block; }
+    .sg-five div { position: absolute; left: -4%; width: 108%; height: 15.5%; background-size: cover; background-position: 50% 32%; opacity: 0; transform: translateX(-9%) skewY(-4deg); }
+    .sg-five div:nth-child(even) { transform: translateX(9%) skewY(-4deg); }
+    .sg-five div.in { opacity: 1; transform: skewY(-4deg); transition: opacity 120ms linear, transform 460ms cubic-bezier(.15,1.2,.3,1); }
+    .sg-tap { position: absolute; z-index: 3; left: 0; right: 0; top: 9%; text-align: center; font-size: 14px; font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase; color: #fff; opacity: 0; pointer-events: none; }
+    .sg-tap.on { opacity: 1; transition: opacity 500ms ease; }
+    .sg-radio { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 11px; }
+    .sg-radio li { font-size: 15.5px; line-height: 1.42; color: #cfd8ea; opacity: 0; }
+    .sg-radio li.in { opacity: 1; transition: opacity 420ms steps(5); }
+    .sg-end { display: flex; gap: 10px; margin-top: 20px; opacity: 0; transition: opacity 600ms ease 300ms; }
+    .sg-end .btn { width: auto; flex: 0 1 210px; }
+    .sg-top { position: absolute; z-index: 4; top: calc(12px + env(safe-area-inset-top, 0px)); left: 22px; right: 12px; display: flex; align-items: center; justify-content: space-between; }
+    .sg-top p { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: 0.24em; text-transform: uppercase; }
+    .sg-x, .sg-go { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(8,8,24,0.5); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .sg-x svg, .sg-go svg { width: 20px; height: 20px; }
+    .sg-go[disabled] { opacity: 0.28; }
+    .sg :focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
+    .sg-bar { position: absolute; z-index: 4; left: 12px; right: 12px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; cursor: default; }
+    .sg-line { position: relative; height: 56px; }
+    .sg-line canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .sg-line div { position: absolute; inset: 0; display: flex; }
+    .sg-line button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    @media (min-aspect-ratio: 1/1) {
+      .sg::after { background: linear-gradient(to right, rgba(2,2,9,0.90) 0%, rgba(2,2,9,0.62) 34%, rgba(2,2,9,0) 62%), linear-gradient(to top, rgba(2,2,9,0.72) 0%, rgba(2,2,9,0) 24%); }
+      .sg-ch { left: max(5vw, env(safe-area-inset-left, 0px)); right: auto; width: min(44vw, 620px); bottom: auto; top: 47%; transform: translateY(-50%); }
+      .sg-ch h3 { font-size: clamp(27px, min(4.3vw, 8.6vh), 64px); }
+      .sg-t { font-size: clamp(14.5px, min(1.5vw, 3.2vh), 20px); margin-top: min(14px, 2vh); }
+      .sg-stop { font-size: clamp(48px, min(10vw, 20vh), 140px); }
+      .sg-top { left: 5vw; right: 2vw; }
+      .sg-bar { left: 4vw; right: 4vw; }
+      .sg-five div { top: -6% !important; height: 112%; width: 17%; left: auto; background-position: 62% 50%; transform: translateY(-9%) skewX(-6deg); }
+      .sg-five div:nth-child(even) { transform: translateY(9%) skewX(-6deg); }
+      .sg-five div.in { transform: skewX(-6deg); }
+      .sg-tap { left: 40%; top: 13%; }
+    }
+    @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+      .sg-ch { top: 43%; } .sg-k { margin-bottom: 5px; font-size: 10.5px; } .sg-mem { margin-top: 8px; padding-top: 7px; font-size: 13px; } .sg-mem.free { font-size: 14.5px; }
+      .sg-radio { gap: 5px; margin-top: 8px; } .sg-radio li { font-size: 13px; line-height: 1.3; } .sg-line { height: 40px; } .sg-bar { bottom: 8px; } .sg-end { margin-top: 10px; }
+    }
     .hidden { display: none !important; }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2219,7 +2245,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
     </div>
   </div>
 
-  <!-- ================= THE SIGNAL (lore, as a comic) ================= -->
+  <!-- ================= THE SIGNAL (the story, as a film you play through) ================= -->
   <!-- In-game rename sheet: window.prompt is blocked inside sandboxed frames
        (previews, embeds), so names (and codes) are typed here instead. -->
   <div class="overlay hidden" id="renameSheet" role="dialog" aria-modal="true" aria-labelledby="renameH">
@@ -2231,246 +2257,40 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
     </div>
   </div>
 
+  <!-- The words live here, so they are there with or without the film. Pictures, sound and movement: assets/signal/signal.mjs -->
   <div class="overlay hidden" id="loreScreen">
-    <div class="card">
+    <div class="sg" id="sg">
       <h2 class="sr-only">The Signal</h2>
-      <!-- shared art: the hero saucer, the five wardens, a sleepy planet -->
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="cxGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ddff" stop-opacity="0.32"/><stop offset="1" stop-color="#7a4bd6" stop-opacity="0.18"/></linearGradient>
-          <radialGradient id="cxCore" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff"/><stop offset="0.4" stop-color="#ff7ef0"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
-          <pattern id="cxDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#fff" fill-opacity="0.09"/></pattern>
-          <symbol id="cxSaucer" viewBox="-62 -44 124 88">
-            <ellipse cx="0" cy="2" rx="58" ry="10" fill="none" stroke="#b45cff" stroke-width="3" opacity="0.55"/>
-            <ellipse cx="0" cy="2" rx="50" ry="7.5" fill="none" stroke="#46eeff" stroke-width="1.6" opacity="0.6"/>
-            <path d="M-9 12 L9 12 L22 40 L-22 40 Z" fill="#46eeff" opacity="0.16"/>
-            <ellipse cx="0" cy="27" rx="13" ry="3" fill="none" stroke="#46eeff" stroke-width="1.5" opacity="0.7"/>
-            <ellipse cx="0" cy="36" rx="18" ry="3.6" fill="none" stroke="#46eeff" stroke-width="1.5" opacity="0.5"/>
-            <path d="M-44 1 Q0 22 44 1 Z" fill="#241d38" stroke="#b45cff" stroke-width="2"/>
-            <ellipse cx="0" cy="12" rx="10" ry="3.4" fill="url(#cxCore)"/>
-            <ellipse cx="0" cy="0" rx="46" ry="9" fill="#3b3456" stroke="#c78bff" stroke-width="2.4"/>
-            <ellipse cx="0" cy="-2.5" rx="30" ry="5.5" fill="#5a5274"/>
-            <g fill="#5ef2ff"><circle cx="-36" cy="4.5" r="1.9"/><circle cx="-24" cy="6.5" r="1.9"/><circle cx="-12" cy="7.6" r="1.9"/><circle cx="0" cy="8" r="1.9"/><circle cx="12" cy="7.6" r="1.9"/><circle cx="24" cy="6.5" r="1.9"/><circle cx="36" cy="4.5" r="1.9"/></g>
-            <!-- the pilot: you -->
-            <circle cx="0" cy="-13" r="9.5" fill="#86f5d4"/>
-            <path d="M-9.5 -16 A9.5 9.5 0 0 1 9.5 -16" fill="none" stroke="#1a1430" stroke-width="2.4"/>
-            <rect x="-12.5" y="-17" width="4.6" height="7" rx="2" fill="#ff2bd6"/><rect x="7.9" y="-17" width="4.6" height="7" rx="2" fill="#ff2bd6"/>
-            <ellipse cx="-3.4" cy="-13.5" rx="2.6" ry="3.2" fill="#fff"/><ellipse cx="3.4" cy="-13.5" rx="2.6" ry="3.2" fill="#fff"/>
-            <circle cx="-3" cy="-13" r="1.5" fill="#111"/><circle cx="3.8" cy="-13" r="1.5" fill="#111"/>
-            <circle cx="-6.4" cy="-9.6" r="1.3" fill="#ff8fc8" opacity="0.8"/><circle cx="6.4" cy="-9.6" r="1.3" fill="#ff8fc8" opacity="0.8"/>
-            <path d="M-2.6 -8.6 Q0 -6.4 2.6 -8.6" fill="none" stroke="#111" stroke-width="1.2" stroke-linecap="round"/>
-            <path d="M-21 -3 A21 19 0 0 1 21 -3 Z" fill="url(#cxGlass)" stroke="#efe6ff" stroke-width="1.6"/>
-            <path d="M-13 -13 Q-9 -19 -3 -20" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
-          </symbol>
-          <symbol id="cxCube" viewBox="-52 -50 104 100">
-            <polygon points="-30,-14 -16,-30 34,-30 20,-14" fill="#1a2c0c" stroke="#a6ff3d" stroke-width="3" stroke-linejoin="round"/>
-            <polygon points="20,-14 34,-30 34,22 20,38" fill="#10200a" stroke="#a6ff3d" stroke-width="3" stroke-linejoin="round"/>
-            <rect x="-30" y="-14" width="50" height="52" fill="#0d1a08" stroke="#a6ff3d" stroke-width="3.4" stroke-linejoin="round"/>
-            <rect x="-23" y="-5" width="36" height="38" fill="none" stroke="#a6ff3d" stroke-width="1.2" stroke-opacity="0.4"/>
-            <rect x="-21" y="2" width="11" height="11" fill="#ffb21e"/><rect x="0" y="2" width="11" height="11" fill="#ffb21e"/>
-            <rect x="-17" y="7" width="4" height="4" fill="#fff"/><rect x="4" y="7" width="4" height="4" fill="#fff"/>
-            <path d="M-23 -4 L-11 1 M14 -4 L2 1" stroke="#eafff0" stroke-width="3" stroke-linecap="round"/>
-            <path d="M-15 25 L6 25" stroke="#ffb21e" stroke-width="3" stroke-linecap="round"/>
-            <rect x="26" y="0" width="4" height="4" fill="#ffb21e"/>
-          </symbol>
-          <symbol id="cxHex" viewBox="-52 -50 104 100">
-            <polygon points="-48,-8 -32,-22 -32,14" fill="#062430" stroke="#00f5ff" stroke-width="3" stroke-linejoin="round"/>
-            <polygon points="48,-8 32,-22 32,14" fill="#062430" stroke="#00f5ff" stroke-width="3" stroke-linejoin="round"/>
-            <polygon points="0,-31 27,-15.5 27,15.5 0,31 -27,15.5 -27,-15.5" fill="#0a1d2e" stroke="#00f5ff" stroke-width="3.4" stroke-linejoin="round"/>
-            <polygon points="0,-20 17.3,-10 17.3,10 0,20 -17.3,10 -17.3,-10" fill="none" stroke="#ff2bd6" stroke-width="2.4"/>
-            <circle cx="0" cy="2" r="9.5" fill="#7dff68"/><circle cx="1" cy="3" r="4.2" fill="#0b2a10"/><circle cx="-2.5" cy="-1.5" r="2" fill="#fff"/>
-            <path d="M-13 -13 L-3 -8.5 M13 -13 L3 -8.5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-          </symbol>
-          <symbol id="cxTri" viewBox="-52 -54 104 100">
-            <g stroke="#ff4fa3" stroke-width="2" fill="#3a0a1c" opacity="0.9">
-              <path d="M0 0 L46 -10 L0 -4 Z"/><path d="M0 0 L-24 40 L-3 2 Z"/><path d="M0 0 L-22 -42 L-4 -2 Z"/>
-            </g>
-            <polygon points="0,-30 30,22 -30,22" fill="#2a0710" stroke="#ff2e4d" stroke-width="3.4" stroke-linejoin="round"/>
-            <path d="M-11 -32 L-11 -44 L-5 -38 L0 -47 L5 -38 L11 -44 L11 -32 Z" fill="#ffd23d" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/>
-            <ellipse cx="-7" cy="4" rx="4.4" ry="3.6" fill="#fff"/><ellipse cx="7" cy="4" rx="4.4" ry="3.6" fill="#fff"/>
-            <circle cx="-6.4" cy="2.6" r="1.8" fill="#111"/><circle cx="7.6" cy="2.6" r="1.8" fill="#111"/>
-            <path d="M-12 1.8 L-2.6 2.6 M12 1.8 L2.6 2.6" stroke="#ffd23d" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M-6 12 Q-3 9 0 11.5 Q3 9 6 12" fill="none" stroke="#ffd23d" stroke-width="1.8" stroke-linecap="round"/>
-          </symbol>
-          <symbol id="cxPrism" viewBox="-50 -50 100 100">
-            <g stroke-width="2.2" stroke-linecap="round"><path d="M-48 -9 L-12 -5" stroke="#ff2e4d"/><path d="M-48 -6.6 L-12 -3.6" stroke="#ff9a3d"/><path d="M-48 -4.2 L-12 -2.2" stroke="#ffd23d"/><path d="M-48 -1.8 L-12 -0.8" stroke="#7dff68"/><path d="M-48 0.6 L-12 0.6" stroke="#5ef2ff"/><path d="M-48 3 L-12 2" stroke="#b06bff"/></g>
-            <path d="M-22 -1 A22 5 0 0 1 22 -1" fill="none" stroke="#eafff0" stroke-width="1.3" stroke-linecap="round" opacity="0.5"/>
-            <g stroke="#c39bff" stroke-width="2" stroke-linejoin="round">
-            <polygon points="0,-46 -17,-3 -3,3" fill="#4a2386"/><polygon points="0,-46 -3,3 17,-3" fill="#32176a"/>
-            <polygon points="-17,-3 -3,3 0,46" fill="#241050"/><polygon points="-3,3 17,-3 0,46" fill="#1a0b3c"/>
-            </g>
-            <path d="M-22 -1 A22 5 0 0 0 22 -1" fill="none" stroke="#eafff0" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>
-            <circle cx="-4.5" cy="-8" r="2.5" fill="#fff"/><circle cx="6.5" cy="-8" r="2.5" fill="#fff"/>
-            <g fill="#32176a" stroke="#c39bff" stroke-width="1.5" stroke-linejoin="round"><polygon points="-33,-22 -29,-13 -33,-6 -37,-14"/><polygon points="30,-28 34,-19 30,-12 26,-20"/><polygon points="35,10 39,19 35,27 31,18"/><polygon points="-27,16 -23,24 -27,31 -31,23"/></g>
-          </symbol>
-          <radialGradient id="cxCorona" cx="0.5" cy="0.5" r="0.5"><stop offset="0.5" stop-color="#ffe9a8" stop-opacity="0.75"/><stop offset="0.72" stop-color="#b026ff" stop-opacity="0.28"/><stop offset="1" stop-color="#b026ff" stop-opacity="0"/></radialGradient>
-          <symbol id="cxEclipse" viewBox="-52 -52 104 104">
-            <circle cx="0" cy="0" r="50" fill="url(#cxCorona)"/>
-            <g fill="none" stroke-linecap="round" stroke-width="3.2">
-            <path d="M-46 0 A46 21 0 0 1 46 0" transform="rotate(-20)" stroke="#ffd23d" stroke-dasharray="22 9 36 9 14 9"/>
-            <path d="M-43 0 A43 24 0 0 1 43 0" transform="rotate(24)" stroke="#b026ff" stroke-dasharray="30 10 16 8 28 10"/>
-            </g>
-            <circle cx="0" cy="0" r="26" fill="#060009" stroke="#ffd23d" stroke-width="2.6"/>
-            <path d="M-18 0 Q0 -15 18 0 Q0 14 -18 0 Z" fill="#ffd23d" stroke="#fff3b0" stroke-width="1.4" stroke-linejoin="round"/>
-            <ellipse cx="0" cy="0" rx="3.2" ry="9.4" fill="#060009"/>
-            <g fill="none" stroke-linecap="round" stroke-width="3.2">
-            <path d="M-46 0 A46 21 0 0 0 46 0" transform="rotate(-20)" stroke="#ffd23d" stroke-dasharray="14 10 30 9 24 10 18 9"/>
-            <path d="M-43 0 A43 24 0 0 0 43 0" transform="rotate(24)" stroke="#b026ff" stroke-dasharray="26 9 12 9 34 10"/>
-            </g>
-          </symbol>
-          <symbol id="cxPlanet" viewBox="-30 -30 60 60">
-            <circle r="24" fill="#3b7fb0" stroke="#bff3ff" stroke-width="1.6"/>
-            <path d="M-20 -6 Q0 -12 20 -6" fill="none" stroke="#9ff4ff" stroke-width="3" opacity="0.4"/>
-            <path d="M-11 2 Q-7 5 -3 2 M3 2 Q7 5 11 2" fill="none" stroke="#08213a" stroke-width="2" stroke-linecap="round"/>
-            <path d="M-3 10 Q0 12 3 10" fill="none" stroke="#08213a" stroke-width="1.6" stroke-linecap="round"/>
-          </symbol>
-        </defs>
-      </svg>
-
-      <div class="comic">
-        <div class="cp cover">
-          <div class="cover-issue">RHYTHM VOID COMICS · No. 1</div>
-          <div class="cover-title">THE SIGNAL</div>
-          <div class="cover-sub">A tiny saucer. A giant song. Five very grumpy robots.</div>
-        </div>
-
-        <div class="cp">
-          <p class="cap">Out past the last star, a thousand sleepy little worlds float through the dark, snug and snoozing.</p>
-          <div class="art"><svg viewBox="0 0 320 120" role="img" aria-label="Sleepy planets drifting through space, with orbits and twinkling stars">
-            <rect width="320" height="120" fill="url(#cxDots)"/>
-            <g fill="none" stroke="#b45cff" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="4 6">
-              <ellipse cx="62" cy="84" rx="44" ry="10"/><ellipse cx="160" cy="86" rx="34" ry="8"/><ellipse cx="258" cy="84" rx="52" ry="12"/>
-            </g>
-            <g fill="#e8f6ff"><circle cx="18" cy="14" r="1.4"/><circle cx="70" cy="24" r="1"/><circle cx="122" cy="10" r="1.6"/><circle cx="198" cy="20" r="1.1"/><circle cx="246" cy="8" r="1.5"/><circle cx="304" cy="26" r="1.2"/><circle cx="150" cy="40" r="0.9"/><circle cx="36" cy="44" r="0.9"/></g>
-            <path d="M122 4 L123.5 9 L128 10 L123.5 11 L122 16 L120.5 11 L116 10 L120.5 9 Z" fill="#ffe14d"/>
-            <use href="#cxPlanet" x="34" y="56" width="56" height="56"/>
-            <use href="#cxPlanet" x="138" y="64" width="44" height="44"/>
-            <use href="#cxPlanet" x="226" y="52" width="64" height="64"/>
-            <text x="86" y="62" class="zzz">z</text><text x="94" y="52" class="zzz">z</text><text x="182" y="68" class="zzz">z</text><text x="288" y="54" class="zzz">z</text><text x="296" y="44" class="zzz">z</text>
-          </svg></div>
-        </div>
-
-        <div class="cp">
-          <p class="cap">Their lights don't run on batteries. They run on a song: <b>the Signal</b>. Every beat keeps them glowing.</p>
-          <div class="art"><svg viewBox="0 0 320 110" role="img" aria-label="A heartbeat waveform pulsing through space">
-            <rect width="320" height="110" fill="url(#cxDots)"/>
-            <path d="M0 64 L70 64 L84 30 L98 92 L112 18 L126 64 L196 64 L210 30 L224 92 L238 18 L252 64 L320 64" fill="none" stroke="#ff2bd6" stroke-width="7" stroke-opacity="0.25" stroke-linejoin="round"/>
-            <path d="M0 64 L70 64 L84 30 L98 92 L112 18 L126 64 L196 64 L210 30 L224 92 L238 18 L252 64 L320 64" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
-            <g fill="#ffd23d"><circle cx="40" cy="34" r="4"/><rect x="43" y="14" width="2" height="20"/><circle cx="160" cy="40" r="4"/><rect x="163" y="20" width="2" height="20"/><rect x="163" y="20" width="10" height="3"/><circle cx="286" cy="34" r="4"/><rect x="289" y="14" width="2" height="20"/></g>
-          </svg><span class="sfx" style="left:6%;bottom:6%">BOOM</span><span class="sfx sfx-s" style="left:44%;bottom:10%">tsk</span><span class="sfx" style="right:6%;bottom:6%">BOOM</span></div>
-        </div>
-
-        <div class="cp">
-          <p class="cap">But out in the dark live some very big, very grumpy machines. They <b>hate</b> music.</p>
-          <div class="art dark"><svg viewBox="0 0 320 120" role="img" aria-label="Four warden machines glaring out of the dark">
-            <use href="#cxHex" x="6" y="22" width="80" height="78" opacity="0.92"/>
-            <use href="#cxTri" x="84" y="16" width="76" height="76" opacity="0.92"/>
-            <use href="#cxPrism" x="162" y="24" width="72" height="72" opacity="0.92"/>
-            <use href="#cxEclipse" x="236" y="16" width="80" height="80" opacity="0.92"/>
-          </svg><span class="bub" style="right:5%;top:4%">TOO. MUCH. GROOVE.</span></div>
-        </div>
-
-        <div class="cp">
-          <p class="cap">Enter <b>you</b>: one tiny saucer with a gravity engine that runs on rhythm.</p>
-          <div class="art"><svg viewBox="0 0 320 140" role="img" aria-label="The hero: a little saucer with a pilot wearing headphones">
-            <rect width="320" height="140" fill="url(#cxDots)"/>
-            <use href="#cxSaucer" x="62" y="2" width="196" height="139"/>
-          </svg><span class="bub bub-l" style="left:58%;top:6%">Let's jam!</span><span class="sfx" style="left:5%;bottom:10%">VWOOM</span></div>
-        </div>
-
-        <div class="cp">
-          <p class="cap">Hit a ring right on the beat and your saucer slurps up its energy. Miss, and the Signal flickers.</p>
-          <div class="art"><svg viewBox="0 0 320 120" role="img" aria-label="A glowing ring breaking into strands that pour into the saucer">
-            <rect width="320" height="120" fill="url(#cxDots)"/>
-            <circle cx="160" cy="62" r="54" fill="none" stroke="#7dff68" stroke-width="4" stroke-dasharray="40 18" opacity="0.85"/>
-            <g fill="none" stroke="#7dff68" stroke-width="2.6" stroke-linecap="round" opacity="0.9">
-              <path d="M112 34 Q100 66 150 74"/><path d="M208 34 Q220 66 170 74"/><path d="M120 108 Q120 80 154 76"/><path d="M200 108 Q200 80 166 76"/>
-            </g>
-            <use href="#cxSaucer" x="118" y="38" width="84" height="60"/>
-          </svg><span class="sfx sfx-g" style="right:6%;top:8%">SHLURP!</span></div>
-        </div>
-
-        <p class="files-h">THE WARDEN FILES</p>
-        <div class="cp wanted">
-          <div class="art"><svg viewBox="0 0 320 112" role="img" aria-label="Cubex, a grumpy green cube with square eyes and a flat little mouth"><rect width="320" height="112" fill="url(#cxDots)"/><use href="#cxCube" x="106" y="6" width="108" height="100"/></svg><span class="bub bub-s" style="left:4%;top:6%">NO. DANCING.</span></div>
-          <p class="wn">CUBEX</p><p class="ws">The Gatekeeper · Stage 10</p>
-          <p class="wd">Square as they come. Wants every beat in a neat little box, and guards the first door out of the dark.</p>
-        </div>
-        <div class="cp half wanted">
-          <div class="art"><svg viewBox="0 0 160 112" role="img" aria-label="Hexatron, an angry hexagon with one green eye"><rect width="160" height="112" fill="url(#cxDots)"/><use href="#cxHex" x="26" y="6" width="108" height="100"/></svg><span class="bub bub-s" style="left:4%;top:4%">OFF-BEAT! OFF-BEAT!</span></div>
-          <p class="wn">HEXATRON</p><p class="ws">The Signal Warden · Stage 20</p>
-          <p class="wd">Six sides, zero rhythm. Spins hex saws to chop the beat into bits.</p>
-        </div>
-        <div class="cp half wanted">
-          <div class="art"><svg viewBox="0 0 160 112" role="img" aria-label="Triarch, a snooty triangle wearing a tiny gold crown"><rect width="160" height="112" fill="url(#cxDots)"/><use href="#cxTri" x="26" y="8" width="108" height="100"/></svg><span class="bub bub-s" style="right:4%;top:4%">KNEEL TO THE TRIANGLE.</span></div>
-          <p class="wn">TRIARCH</p><p class="ws">The Razor Emperor · Stage 30</p>
-          <p class="wd">Three blades, one tiny crown, one enormous ego.</p>
-        </div>
-        <div class="cp half wanted">
-          <div class="art"><svg viewBox="0 0 160 112" role="img" aria-label="Vanta Prism, a quiet crystal that swallows a rainbow"><rect width="160" height="112" fill="url(#cxDots)"/><use href="#cxPrism" x="26" y="6" width="108" height="100"/></svg><span class="bub bub-s" style="right:6%;top:4%">…</span></div>
-          <p class="wn">VANTA PRISM</p><p class="ws">The Null Shard · Stage 40</p>
-          <p class="wd">Bends light until it isn't there. Doesn't say much.</p>
-        </div>
-        <div class="cp half wanted">
-          <div class="art"><svg viewBox="0 0 160 112" role="img" aria-label="Eclipse Sovereign, a black sun with one golden eye inside its broken rings"><rect width="160" height="112" fill="url(#cxDots)"/><use href="#cxEclipse" x="28" y="4" width="104" height="104"/></svg><span class="bub bub-s" style="left:4%;bottom:4%">I AM THE END OF THE SONG.</span></div>
-          <p class="wn">ECLIPSE SOVEREIGN</p><p class="ws">The Last Orbit · Stage 50</p>
-          <p class="wd">Wants to swallow the last light in the sky. Rude.</p>
-        </div>
-
-        <div class="cp">
-          <p class="cap">Beat a warden and keep its power: <b>Quantize</b>, <b>Hex Saw</b>, <b>Basalt Spikes</b>, <b>Black Prism</b> and <b>Rift Break</b>.</p>
-          <div class="art"><svg viewBox="0 0 396 96" role="img" aria-label="Five power badges: a cube, a saw, three obsidian spikes, a shield and a black hole">
-            <rect width="396" height="96" fill="url(#cxDots)"/>
-            <g transform="translate(46 48)"><circle r="30" fill="#13240a" stroke="#a6ff3d" stroke-width="3"/><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><rect x="-14" y="-6" width="18" height="18"/><rect x="-6" y="-14" width="18" height="18"/><path d="M-14 -6 L-6 -14 M4 -6 L12 -14 M4 12 L12 4 M-14 12 L-6 4"/></g></g>
-            <g transform="translate(122 48)"><circle r="30" fill="#062430" stroke="#00f5ff" stroke-width="3"/><polygon points="0,-18 15.6,-9 15.6,9 0,18 -15.6,9 -15.6,-9" fill="none" stroke="#fff" stroke-width="2.4"/><g fill="#00f5ff"><polygon points="0,-24 4,-17 -4,-17"/><polygon points="0,24 4,17 -4,17"/><polygon points="20.8,-12 13,-12.4 17,-5.6"/><polygon points="-20.8,12 -13,12.4 -17,5.6"/><polygon points="20.8,12 17,5.6 13,12.4"/><polygon points="-20.8,-12 -17,-5.6 -13,-12.4"/></g></g>
-            <g transform="translate(198 48)"><circle r="30" fill="#190f1a" stroke="#ff7839" stroke-width="3"/><g transform="rotate(0)"><path d="M-8 -5L0 -24L8 -5Z" fill="#382b36" stroke="#eca178" stroke-width="1.4"/><path d="M-7 -5L0 -11L7 -5Z" fill="#09070d"/><path d="M0 -21V-11" stroke="#ff7931" stroke-width="2"/></g><g transform="rotate(120)"><path d="M-8 -5L0 -24L8 -5Z" fill="#382b36" stroke="#eca178" stroke-width="1.4"/><path d="M-7 -5L0 -11L7 -5Z" fill="#09070d"/><path d="M0 -21V-11" stroke="#ff7931" stroke-width="2"/></g><g transform="rotate(240)"><path d="M-8 -5L0 -24L8 -5Z" fill="#382b36" stroke="#eca178" stroke-width="1.4"/><path d="M-7 -5L0 -11L7 -5Z" fill="#09070d"/><path d="M0 -21V-11" stroke="#ff7931" stroke-width="2"/></g></g>
-            <g transform="translate(274 48)"><circle r="30" fill="#1c0b33" stroke="#b06bff" stroke-width="3"/><path d="M0 -20 L16 -13 L14 8 Q8 18 0 22 Q-8 18 -14 8 L-16 -13 Z" fill="#3a1866" stroke="#7dff68" stroke-width="2.2" stroke-linejoin="round"/></g>
-            <g transform="translate(350 48)"><circle r="30" fill="#0b0012" stroke="#ffd23d" stroke-width="3"/><ellipse rx="22" ry="7" fill="none" stroke="#ff9e3d" stroke-width="2.4"/><circle r="10" fill="#000" stroke="#fff" stroke-width="1.4"/></g>
-          </svg></div>
-        </div>
-
-        <div class="cp">
-          <p class="cap">Chain your hits to power up: <b>Fever</b> ×1.5 at 25, <b>Supernova</b> ×2 at 100, and <b>Singularity</b> ×3 at 250. That last one is PERFECT hits only!</p>
-          <div class="art"><svg viewBox="0 0 320 120" role="img" aria-label="The saucer doing a barrel roll in a burst of light">
-            <rect width="320" height="120" fill="url(#cxDots)"/>
-            <g fill="#ffd23d" opacity="0.9"><polygon points="160,4 170,40 206,22 182,52 220,62 182,70 204,104 170,84 160,118 150,84 116,104 138,70 100,62 138,52 114,22 150,40"/></g>
-            <g transform="translate(160 62) rotate(-24)"><use href="#cxSaucer" x="-50" y="-36" width="100" height="72"/></g>
-            <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.8"><path d="M78 40 Q64 62 78 84"/><path d="M66 46 Q56 62 66 78"/><path d="M242 40 Q256 62 242 84"/></g>
-          </svg><span class="sfx" style="left:4%;top:8%">WHOOSH!</span><span class="sfx sfx-g" style="right:5%;bottom:8%">×3!</span></div>
-        </div>
-
-        <div class="cp rumor">
-          <p class="cap dark">And then there are the things the Wardens never talk about&hellip;</p>
-          <div class="art dark"><svg viewBox="0 0 320 112" role="img" aria-label="Shadows: a winged shape with ember eyes, a strange craft, and a watching eye">
-            <g opacity="0.85">
-              <path d="M40 74 Q62 30 96 52 Q102 34 116 30 Q112 46 120 58 Q150 40 168 70 Q140 66 126 78 Q112 92 90 86 Q70 96 40 74 Z" fill="#1d0403" stroke="#ff2b12" stroke-width="1.4" stroke-opacity="0.6"/>
-              <circle cx="112" cy="46" r="2.4" fill="#ff7a1a"/><circle cx="118" cy="47" r="2" fill="#ff7a1a"/>
-            </g>
-            <g transform="translate(212 46)" opacity="0.75"><ellipse rx="24" ry="5" fill="#0b2230" stroke="#5ef2ff" stroke-width="1.4"/><path d="M-11 -2 A11 10 0 0 1 11 -2" fill="#0f3a48" stroke="#5ef2ff" stroke-width="1.2"/><path d="M-6 6 L6 6 L14 26 L-14 26 Z" fill="#5ef2ff" opacity="0.12"/></g>
-            <g transform="translate(282 70)" opacity="0.8"><path d="M-22 0 Q0 -16 22 0 Q0 16 -22 0 Z" fill="#0d1430" stroke="#ffd23d" stroke-width="1.4"/><circle r="6" fill="#ffd23d"/><circle r="2.6" fill="#0d1430"/></g>
-          </svg></div>
-          <ul class="rumors">
-            <li>Something old and hungry is said to sleep between the stars, dreaming of a broken <span class="lore-secret" id="loreSecret" role="button" tabindex="0">rhythm</span>.</li>
-            <li>A strange craft hides where not even light can escape.</li>
-            <li>And whoever wrote the Signal still keeps score.</li>
-            <li>Long after the last Warden, something is still keeping time.</li>
-            <li>And the song has an end. Something is waiting there.</li>
-          </ul>
-        </div>
-
-        <div class="cp finale">
-          <p class="cap">No fleet. No backup. No second Signal.</p>
-          <div class="art"><svg viewBox="0 0 320 118" role="img" aria-label="The saucer glowing in the dark, holding the beat">
-            <rect width="320" height="118" fill="url(#cxDots)"/>
-            <circle cx="160" cy="62" r="52" fill="none" stroke="#5ef2ff" stroke-width="2" opacity="0.5"/>
-            <circle cx="160" cy="62" r="40" fill="none" stroke="#b45cff" stroke-width="3" opacity="0.7"/>
-            <use href="#cxSaucer" x="104" y="22" width="112" height="80"/>
-          </svg><span class="bub bub-l" style="left:58%;top:4%">Hold the beat!</span></div>
-          <p class="finale-line"><b>You are the Signal.</b></p>
-          <p class="tbc">TO BE CONTINUED&hellip;</p>
-        </div>
+      <div class="sg-film" aria-hidden="true"></div>
+      <div class="sg-five" aria-hidden="true"><div></div><div></div><div></div><div></div><div></div></div>
+      <canvas class="sg-air" aria-hidden="true"></canvas>
+      <p class="sg-tap" aria-hidden="true">Tap on the beat</p>
+      <article class="sg-ch" data-id="beat" data-clip="" data-hue="#5ef2ff"><h3>First, there was a <b>beat.</b></h3><p class="sg-t">No stars. No worlds. One beat in the dark, and then another.</p></article>
+      <article class="sg-ch" data-id="worlds" data-clip="world" data-hue="#5ef2ff"><h3>The stars lit up to <b>dance</b> to it.</h3><p class="sg-t">Suns, moons, whole worlds, all turning to the same song. They called it the Signal.</p></article>
+      <article class="sg-ch" data-id="five" data-clip="" data-hue="#ffd23d"><h3>Five giants were built to <b>play</b> it.</h3><p class="sg-t">One kept the time. One carried the voice. One struck the thunder. One sang the color. The greatest held the last note.</p></article>
+      <article class="sg-ch" data-id="stop" data-clip="eye" data-hue="#c58bff"><h3>Then the greatest one heard how the song <b>ends.</b></h3><p class="sg-t">He never told the others what he heard. He turned his eye on them and said one word.</p><span class="sg-stop">Stop.</span></article>
+      <article class="sg-ch" data-id="time" data-clip="cubex" data-hue="#a6ff3d"><p class="sg-k">Cubex · Stage 10</p><h3>Cubex took the <b>time.</b></h3><p class="sg-t">He boxed up every second there was and sat down on the lid. Nothing on his moon has moved since.</p><p class="sg-mem" data-boss="cubex" data-stage="10" data-memory="I kept counting. As long as I counted, it wasn’t over."></p></article>
+      <article class="sg-ch" data-id="voice" data-clip="hexatron" data-hue="#3df6ff"><p class="sg-k">Hexatron · Stage 20</p><h3>Hexatron cut the <b>voice.</b></h3><p class="sg-t">He was built to carry the song from star to star. Now his saws shred every word of it.</p><p class="sg-mem" data-boss="hexatron" data-stage="20" data-memory="The last word was goodbye. I couldn’t be the one to carry it."></p></article>
+      <article class="sg-ch" data-id="thunder" data-clip="triarch" data-hue="#ff5468"><p class="sg-k">Triarch · Stage 30</p><h3>Triarch stole the <b>thunder.</b></h3><p class="sg-t">The drums of a thousand worlds, beaten into three red blades and one crown.</p><p class="sg-mem" data-boss="triarch" data-stage="30" data-memory="A drum only goes quiet once. I wanted it to be my choice."></p></article>
+      <article class="sg-ch" data-id="color" data-clip="prism" data-hue="#b98aff"><p class="sg-k">Vanta Prism · Stage 40</p><h3>Vanta Prism swallowed the <b>color.</b></h3><p class="sg-t">It used to sing in every shade there is. Now light goes in, and nothing comes out.</p><p class="sg-mem" data-boss="vantaPrism" data-stage="40" data-memory="I went dark first. That way I wouldn’t have to watch it fade."></p></article>
+      <article class="sg-ch" data-id="last" data-clip="eclipse" data-hue="#ffd23d"><p class="sg-k">Eclipse Sovereign · Stage 50</p><h3>The Sovereign kept the last <b>note.</b></h3><p class="sg-t">He hides it behind a black sun, where nobody can hear it. Not even him.</p><p class="sg-mem" data-boss="eclipseSovereign" data-stage="50" data-memory="It ends. All songs do. I loved it too much to let it."></p></article>
+      <article class="sg-ch" data-id="quiet" data-clip="world" data-hue="#9fb0cc"><h3>And the worlds went <b>quiet.</b></h3><p class="sg-t">No beat, no light. Only the cold, and something very small, drifting.</p></article>
+      <article class="sg-ch" data-id="answer" data-clip="craft" data-hue="#5ef2ff"><h3>Then, out of the silence: one <b>tap.</b></h3><p class="sg-t">A little saucer, on nobody’s map, with an engine that runs on rhythm. Nobody chose it. It heard the last beat in the dark, and it answered. That was you.</p></article>
+      <article class="sg-ch" data-id="radio" data-clip="" data-hue="#7dff68"><h3>Transmissions nobody <b>signed.</b></h3>
+        <ul class="sg-radio">
+          <li>Something old and hungry sleeps between the stars, dreaming of a broken <span class="lore-secret" id="loreSecret" role="button" tabindex="0">rhythm</span>.</li>
+          <li>A strange craft hides where not even light can escape.</li>
+          <li>Whoever wrote the Signal still keeps score.</li>
+          <li>Long after the last Warden, something is still keeping time.</li>
+          <li>The song has an end. Something is waiting there.</li>
+        </ul></article>
+      <article class="sg-ch" data-id="you" data-clip="gate" data-hue="#ffd23d"><h3>You can’t save a song by keeping it. You have to <b>play</b> it.</h3><p class="sg-t">Five Wardens. One song. Every beat you hit, a light comes back on. You are the Signal.</p><div class="sg-end"><button class="btn" id="sgPlay" type="button">Play</button></div></article>
+      <div class="sg-top"><p aria-hidden="true">The Signal</p><button class="sg-x" type="button" data-back aria-label="Back to the menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 4 L16 16 M16 4 L4 16"/></svg></button></div>
+      <div class="sg-bar">
+        <button class="sg-go" id="sgPrev" type="button" aria-label="Previous chapter"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 L6.5 10 L12.5 16"/></svg></button>
+        <div class="sg-line"><canvas aria-hidden="true"></canvas><div></div></div>
+        <button class="sg-go" id="sgNext" type="button" aria-label="Next chapter"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4 L13.5 10 L7.5 16"/></svg></button>
       </div>
-      <div class="back-row"><button class="btn ghost" data-back>Back</button></div>
     </div>
   </div>
 
@@ -8288,7 +8108,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
   const MENU_ARP  = [0, 7, 12, 7, 10, 7, 12, 7];
 
   function startMenuMusic() {
-    if (document.documentElement.hasAttribute('data-rift-running')) return;
+    if (document.documentElement.hasAttribute('data-rift-running') || window.__signalOn) return;
     if (!audioCtx || !menuGain) return;
     if (!save.settings.music) return;
     if (menuMusic.on) return;                 // never stack duplicate loops
@@ -9073,7 +8893,22 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
       : '';
   }
 
-  $('loreBtn').addEventListener('click', () => { sfxClick(); loreSecretClicks = 0; setLoreSecretHeat(0); showScreen('lore'); });
+  // The Signal: loaded on first use. It takes the menu music's place while it is open and hands it back.
+  const signalEnv = {
+    get ctx() { return audioCtx; }, get bus() { return musicLimiter || masterGain; },
+    get level() { return save.settings.music ? menuMusicGain() * 1.35 : 0; },
+    get still() { return !!(prefersReducedSignal.matches || save.settings.lowGraphics); }, get calm() { return prefersReducedSignal.matches; },
+    beaten: (id) => !!save.bossUnlocks[id], click: () => sfxClick(), buzz: (n) => buzz(n),
+    tap: () => { if (save.settings.sfx) { tone(880, 0.1, 'triangle', 0.05); tone(1760, 0.16, 'sine', 0.03, 0.02); } },
+    begin: () => { window.__signalOn = true; ensureAudio(); stopMenuMusic(0.5); },
+    end: () => { window.__signalOn = false; },
+    play: () => $('startBtn').click()
+  };
+  const prefersReducedSignal = matchMedia('(prefers-reduced-motion: reduce)');
+  $('loreBtn').addEventListener('click', () => {
+    sfxClick(); loreSecretClicks = 0; setLoreSecretHeat(0); showScreen('lore');
+    import('./assets/signal/signal.mjs').then((m) => m.open($('sg'), signalEnv)).catch((e) => { console.warn('The Signal shows its words only.', e); $('sg').querySelector('.sg-ch').classList.add('on', 'read'); });
+  });
 
   // ---- Secret-word Easter egg: click the highlighted word a few times to
   // drop into the hidden DOOM gauntlet. Each click warms it up; the 4th launches.
