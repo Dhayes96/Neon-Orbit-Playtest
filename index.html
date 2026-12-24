@@ -4025,7 +4025,7 @@ function createContinuity(){
       window.RVIris.draw(ctx,W,H,{mode:view.mode,yaw,pitch,time:performance.now()/1000,t:view.t,
         ringSnapshot:field,rings:field.rings,notes:field.rings,ability:id,core:{id},
         trophies:abilityOrder().filter(entitledCore),
-        skin:preview||skin,route,low:lite(),reduce:reduced(),reducedMotion:reduced()});
+        hall:view.mode==='pause'?TitanStage.moor(view.t):false,skin:preview||skin,route,low:lite(),reduce:reduced(),reducedMotion:reduced()});
       return true;
     }
     function depart(){
@@ -4742,7 +4742,9 @@ function draw(c,W,H,v){
  if(!w||!h)return false;
  prepare();
  const requested=v.route?.id||'shard-belt',route=skyId(requested);
- const lunar=window.RVCubex?.ready&&!!window.RVCubex.pose&&
+ // past Stage 50 the ship hangs in a boss's own hall, not on the campaign's route
+ const hall=window.RVCubex?.ready&&v.mode==='pause'&&v.hall!==false;
+ const lunar=!!hall||window.RVCubex?.ready&&!!window.RVCubex.pose&&
    (requested===window.RVCubex.realm||v.mode==='launch');
  const rt=v.reducedMotion?0:num(v.time);
  const key=[w,h,v.yaw,v.pitch,v.mode,requested,v.skin,v.core?.id,v.reducedMotion,version].join(':');
@@ -4771,7 +4773,7 @@ function draw(c,W,H,v){
  if(!baked && (change || rt-lastGPU>((v.low||slow>=4)?.128:.046))){
    lastGPU=rt;
    try {
-     if(lunar&&v.mode!=='dock'&&v.mode!=='launch')window.RVCubex.seat(w,h,v.yaw,v.pitch,rt,v.mode);
+     if(lunar&&v.mode!=='dock'&&v.mode!=='launch'){if(hall&&v.hall===null)window.RVCubex.hide();else window.RVCubex.seat(w,h,v.yaw,v.pitch,rt,v.mode);}   // still on its way: dark
      renderer.draw(w,h,Math.min(dpr,Math.sqrt((v.low?610000:1110000)/(w*h))),route,rt,v.yaw,v.pitch,v.skin,lunar?'inside':'all',planet,deck,v.mode);}
    catch(e){console.warn('Iris Bridge is using its layered view.',e);degraded();baked=true;}
  }
@@ -4781,7 +4783,7 @@ function draw(c,W,H,v){
    // Keep the existing world on screen even while the cabin module
    // loads on the first manual pause. Do not flash the legacy sky.
    const liveSky=!!lunar&&!failed;
-   if(liveSky&&baked)window.RVCubex.seat(w,h,0,0,rt,v.mode);
+   if(liveSky&&baked&&!(hall&&v.hall===null))window.RVCubex.seat(w,h,0,0,rt,v.mode);
    stage.parentElement.classList.toggle('rv-live-world',liveSky);
    layer.hidden=baked;shell.hidden=!baked;
    stage.dataset.paint=v.skin;
@@ -25935,7 +25937,7 @@ void main(){
     FlightBridge.sync();
     if(!(paused&&IrisBridge.busy)&&(!FlightBridge.riding || !paused))update(dt, t);
     if(!FlightBridge.covered || paused){
-      if(!FirstJump.spatial&&!TitanStage.covers)window.RVCubex?.hide();
+      if(!FirstJump.spatial&&!TitanStage.covers&&!(state==='paused'&&IrisBridge.visible&&window.RVCubex?.hall))window.RVCubex?.hide();   // the cockpit window keeps the hall
       if (inRun) draw(t); else drawIdle(t);
     }
     requestAnimationFrame(loop);

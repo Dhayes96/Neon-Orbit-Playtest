@@ -214,7 +214,7 @@ function create(){
   if(!slow&&v.stage<50&&(v.stage%10>=8||v.stage%10===0))lookAhead(AFTER[realm]);
 
   if(live)return;
-  select(v.realm||'home');
+  select(v.realm||'home');renderRealm?.around?.(false);
   if(channel)channel.visible=false;
   // Clock time stays frozen during inspection. Keep just the slow,
   // cosmetic orbital movement when the pilot returns to the song.
@@ -352,7 +352,7 @@ function create(){
   actor=null;
  }
  function seat(w,h,yaw,pitch,t,mode){
-  if(!last||live)return;
+  if(live)return;if(!last){if(titans.seat(w,h,yaw,pitch,mode==='pause')){opacity(1);if(layer.hidden)layer.hidden=false}return}
   resize(w,h,last.low);
   cam.position.copy(vantage.position);
   cam.quaternion.copy(vantage.quaternion);
@@ -365,7 +365,7 @@ function create(){
   ship.visible=false;
   if(actor)actor.visible=mode==='pause'&&last.kind==='boss';
   const age=Math.max(0,performance.now()/1000-last.at);
-  inspected=reduced?0:age;held=true;giant=last.titan||null;
+  inspected=reduced?0:age;held=true;renderRealm?.around?.(true);giant=last.titan||null;
   landscape(last.travel,last.t+age,last.kind==='dock'?1:0);
   render();
  }
@@ -436,7 +436,7 @@ function create(){
  function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(ahead){strike(ahead.body,ahead.frame);ahead=null}if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
  return {pulse:wake.pulse,stir,tempo,fit:(w,h,low)=>{if(!live)resize(w,h,low)},whole:()=>renderRealm?.world.done,lookAhead,get up(){return !!renderRealm?.world.ready||!!renderRealm?.world.failed},effort,detail,slow,titans,portrait,trophies,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
-  get pose(){return last},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
+  get pose(){return last},get hall(){return !live&&!last&&titans.seated},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }
 // Ask on a spare canvas first. A browser without WebGL 2 is a supported way to
 // play, on the flat artwork, so it should not start by logging errors.

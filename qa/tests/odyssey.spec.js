@@ -413,3 +413,48 @@ test('a world that never arrives does not keep the player waiting for ever, and 
   await page.waitForFunction(() => state === 'playing', null, { timeout: 30000 });
   await page.waitForFunction(() => notes.length > 0); expect(real(errors)).toEqual([]);
 });
+
+// From the cockpit you can turn all the way round, and what is outside is the place you are in.
+const sit = async (page) => {
+  await page.waitForFunction(() => { if (state === 'paused') { if (pauseInfo.reason !== 'manual') { requestResume(); return false; } return true; } pauseGame('manual'); return state === 'paused'; }, null, { timeout: 60000 });
+  await page.locator('#pauseOverlay button', { hasText: /enter cockpit/i }).click();
+  await page.waitForFunction(() => document.getElementById('rvBridge').classList.contains('show'));
+};
+test('Stage 1 from the cockpit: there is ground in every direction', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = await run(page);
+  test.skip(!(await webgl(page)), 'needs WebGL 2');
+  await page.waitForFunction(() => window.RVCubex?.up && RVCubex.realm === 'home' && FirstJump.spatial, null, { timeout: 60000 });
+  await page.waitForTimeout(1500); await sit(page);
+  const light = await page.evaluate(() => {
+    const cv = document.getElementById('rvFoundry'), t = document.createElement('canvas'); t.width = 24; t.height = 50;
+    const x = t.getContext('2d', { willReadFrequently: true }), out = [];
+    for (let yaw = -2; yaw < 2; yaw += 0.5) {
+      RVCubex.seat(innerWidth, innerHeight, yaw, 0, 0, 'pause'); x.drawImage(cv, 0, 0, 24, 50);
+      const d = x.getImageData(0, 26, 24, 2).data; let low = 1e9;                 // just above the dashboard
+      for (let c = 0; c < 24; c += 4) { let s = 0; for (let i = 0; i < 4; i++) s += d[(c + i) * 4] + d[(c + i) * 4 + 1] + d[(c + i) * 4 + 2]; low = Math.min(low, s / 12); }
+      out.push(Math.round(low));
+    }
+    return out;
+  });
+  console.log('ground by direction', light.join(' '));
+  expect(light.filter((v) => v < 20).length, `dark directions in ${light}`).toBeLessThanOrEqual(1);   // the canyon behind is allowed to be dark
+  expect(real(errors)).toEqual([]);
+});
+test('Metronox from the cockpit: his own hall, dark until it has come, never another place', async ({ page }) => {
+  test.setTimeout(200000);
+  let open; const gate = new Promise((k) => { open = k; });
+  await page.route(/worlds\/metronox\.bin/, async (r) => { await gate; await r.continue().catch(() => {}); });
+  const errors = await run(page, { level: 60 });
+  test.skip(!(await webgl(page)), 'needs WebGL 2');
+  await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
+  await enter(page, 'metronox'); await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 60000 });
+  await sit(page); await page.waitForTimeout(1500);
+  const view = () => page.evaluate(() => ({ world: document.getElementById('rvBridge').classList.contains('rv-live-world'), hall: RVCubex.hall, hidden: document.getElementById('rvFoundry').hidden }));
+  expect(await view()).toEqual({ world: true, hall: false, hidden: true });
+  open();
+  await expect.poll(view, { timeout: 90000 }).toEqual({ world: true, hall: true, hidden: false });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.evaluate(() => requestResume()); await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 60000 });
+  expect(real(errors)).toEqual([]);
+});

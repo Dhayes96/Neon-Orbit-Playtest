@@ -189,6 +189,16 @@ const EXTRAS={
   return (travel,t,lift,far)=>{const run=ease(travel,-160,40)*(1-ease(travel,640,900)),end=ease(travel,640,900),o=far[0];o.position.y=1560+run*900+end*260;o.position.x=-60*(1-run);o.scale.setScalar(2*(2050-run*750+end*60))};
  }
 };
+// From the pilot's seat you can look back over your shoulder. Where a world's ground ends
+// near the start of its road, the same ground goes on from that line, reflected: heights and
+// pictures meet along it. [piece, the line, how much further, only this kind]. Only drawn from the seat.
+const BEHIND={home:[[0,1127,0],[2,1127,0],[2,1127,826,0]]};
+function around(world,id){
+ const q=BEHIND[id];let g=null;
+ return on=>{if(!q||!world.ready||!on&&!g)return;
+  if(!g){g=new T.Group();for(const [c,line,on,kind]of q)for(const m of world.chunks.get(c)||[]){if(kind!==undefined&&m.userData.kind!==kind)continue;const o=new T.Mesh(m.geometry,m.material);o.position.set(m.position.x,m.position.y,2*line+on-m.position.z);o.scale.set(m.scale.x,m.scale.y,-m.scale.z);o.updateMatrix();o.matrixAutoUpdate=false;o.userData.shared=true;o.userData.kind=m.userData.kind;g.add(o)}world.group.add(g)}
+  g.visible=on};
+}
 // Which lengths of a world can be seen from where.
 const SPAN={hexatron:{gate:[0],land:[],from:-22,bays:[1,12],arena:[13,14],open:true},home:{gate:[3],until:868,deep:900,land:[0,1,2],back:[0,1,3],from:62,bays:[4,12],hall:[16],arena:[17,18]},
  triarch:{gate:[0],land:[1],bays:[2,13],arena:[15,16,17,18]},
@@ -221,7 +231,7 @@ function risen(group,id){
   seen(travel,lift);extra?.(travel,time,lift,far);for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
  }
  const star=look.optics.star&&new T.Vector3(...look.optics.star).normalize();
- frame.optics={...look.optics,sun:star||null};frame.terra=terra;frame.rig=look.rig;frame.world=world;
+ frame.optics={...look.optics,sun:star||null};frame.terra=terra;frame.rig=look.rig;frame.world=world;frame.around=around(world,id);
  // the owner's second body changes the light it stands in
  if(look.dark){const u=terra.u,q=look.dark,was={fill:1,sunCol:u.sunCol.value.clone(),airLow:u.airLow.value.clone(),airHigh:u.airHigh.value.clone(),tone:u.skyTone.value.clone()},to=k=>new T.Color(...(q[k]||was[k].toArray())),end={sunCol:to('sunCol'),airLow:to('airLow'),airHigh:to('airHigh'),tone:to('tone')};let now=-1;
   frame.mood=h=>{if(h===now)return;now=h;u.fill.value=1+(q.fill-1)*h;for(const k of['sunCol','airLow','airHigh'])u[k].value.copy(was[k]).lerp(end[k],h);u.skyTone.value.copy(was.tone).lerp(end.tone,h);sky.dome.material.uniforms.tone.value.copy(u.skyTone.value)}}

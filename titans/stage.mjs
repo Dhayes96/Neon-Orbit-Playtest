@@ -255,7 +255,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   const k=retreat(o,0);if(k>.002){cam.position.y+=k*4.2;cam.position.z+=k*(t.far??24)}
   cam.updateMatrixWorld();
   craftAt(o,1);
-  place(t,s);t.boss.visible=true;t.world.visible=true;perform(t,s,o,solo.scene);
+  place(t,s);t.boss.visible=true;t.world.visible=true;perform(t,s,o,solo.scene);sight(o);
   shoot(solo.scene,o,t,1,hall(t,o));
   for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
   return true;
@@ -277,8 +277,26 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   const k=retreat(o,1-o.near),wide=cam.aspect>1.07,m=o.reduced?0:1;
   cam.position.set(m*k*3.4*Math.sin(o.t*.061),(wide?4.5:5.1)+k*(4.2+m*1.2*Math.sin(o.t*.083)),(wide?11.2:15.5)+k*(t.far??24));
   cam.rotation.set(pitch(t,.334,.16,o.t)+k*.02,m*(.0045*Math.sin(o.t*.31)+k*.075*Math.sin(o.t*.052)),m*k*.018*Math.sin(o.t*.09),'YXZ');cam.updateMatrixWorld();
-  craftAt(o,m);t.boss.visible=false;t.world.visible=true;fury?.hide();t.frame(state(t,{arrive:0},{...o,titan:null}));
+  craftAt(o,m);t.boss.visible=false;t.world.visible=true;fury?.hide();t.frame(state(t,{arrive:0},{...o,titan:null}));sight(o);
   shoot(solo.scene,{...o,titan:null},t,1,hall(t,o));
+  for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
+  return true;
+ }
+
+ // The pilot's own window, while the game is held: the same hall and the same
+ // moment, seen from inside the ship. `age` is how long it has been held.
+ const eye={p:new T.Vector3(),r:new T.Euler(0,0,0,'YXZ'),o:null};
+ const sight=o=>{eye.p.copy(cam.position);eye.r.copy(cam.rotation);eye.o=o;eye.at=performance.now()/1000};
+ function seat(w,h,yaw,pitch,inside){
+  const o=eye.o,t=solo?.titan;if(!o||!t)return false;
+  resize(w,h,o.low);const now={...o,titan:null,w,h,t:o.t+(o.reduced?0:Math.max(0,performance.now()/1000-eye.at))},lift=clamp(-pitch);
+  for(const l of[rig.hemi,...rig.lamps])solo.scene.add(l);
+  rig.rest();light(t,1);atmosphere(solo.scene.fog,t,1);
+  cam.position.copy(eye.p);cam.rotation.copy(eye.r);
+  if(inside)cam.position.addScaledVector(cam.getWorldDirection(v),.7);
+  cam.rotation.set(eye.r.x*(1-lift)-pitch*Math.PI/2,eye.r.y-yaw*Math.PI/2,eye.r.z*(1-lift),'YXZ');cam.updateMatrixWorld();
+  solo.ship.ship.visible=false;fury?.hide();solo.at=null;
+  shoot(solo.scene,now,t,1,hall(t,now));
   for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
   return true;
  }
@@ -295,10 +313,10 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   lens.render(scene,cam,{...q,bloom:mix(q.bloom??0,t?.bloom??1,on)*g,vignette:mix(q.vignette??0,t?.vignette??.26,on),knee:mix(q.knee??t?.knee??.6,t?.knee??.6,on),
    shine:(q.shine||0)*(fx.shafts===false?0:1),rush:fx.rush===false||o.reduced?0:(o.rush||0),shock:s&&!o.reduced?s.shock||0:0,focus:s?[s.x,s.y]:[.5,.34]});
  }
- function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}dropLand();tilt=null}
+ function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}dropLand();tilt=null;eye.o=null}
  function lost(){lens?.dispose();lens=null}
  if(grade>=2){lens=createLens(renderer,{samples:made=4});lens.warm(turn).catch(()=>{})}
- const api={pace,insist,again,
+ const api={pace,insist,again,seat,get seated(){return !!(eye.o&&solo?.titan)},
   // is there still a point in waiting for it?
   coming:id=>!!(cast[id]&&grade)&&!(slots.get(id)?.failed&&slots.get(id).tries>=3),get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]*(grade===1?trim:1)},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,rehearse,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;

@@ -214,6 +214,15 @@ function createTitanStage(){
     const id=doomMode&&doomCfg?owner():null,c=window.RVCubex;dim=!!(id&&c?.ready&&(state==='playing'||state==='levelup'||state==='bossIntro')&&director()?.coming(id));
     if(dim)night();return dim;
   }
+  // The cockpit window past Stage 50: the hall outside. True when it can be seen, null while it is still
+  // on its way (then the window is dark, never some other place), false when this machine draws it flat.
+  function moor(t){
+    const c=window.RVCubex,d=director(),id=runWasDaily||stage<=50?null:owner();
+    if(!c?.ready||!d||!id)return false;
+    if(c.hall)return true;
+    if(d.ready(id)&&c.vista({id,t,w:W,h:H,x:tgt.x,y:tgt.y,craft:0,orb:true,bank:0,low:lite(),reduced:reduced(),near:bossActive?1:along()}))return true;
+    return d.coming(id)?null:false;
+  }
   const night=()=>{ctx.fillStyle='#04030a';ctx.fillRect(-40,-40,W+80,H+80);};
   function there(){
     const c=window.RVCubex;if(!c?.ready||c.slow)return true;
@@ -303,5 +312,5 @@ function createTitanStage(){
   // Where the weapon is on screen, for the line of fire. Null: the body's centre.
   function muzzle(){const m=on()&&(shown||FirstJump.spatial)?director()?.muzzle:null;return m?[m[0]*W,m[1]*H]:null;}
     const foresee=id=>{const c=window.RVCubex;if(c?.ready&&!c.slow){c.titans.again?.();c.stir();c.titans.prepare(id,lite());}};
-  return {begin,campaign,linger,foresee,shade,warm,muzzle,pose,arrive,waiting,streaks,get arriving(){return !!hold;},get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road&&veil>=1||shown&&solo()&&leaveAt===null&&(revealAt===null||lastT-revealAt>=(reduced()?.2:.7));}};
+  return {begin,moor,campaign,linger,foresee,shade,warm,muzzle,pose,arrive,waiting,streaks,get arriving(){return !!hold;},get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road&&veil>=1||shown&&solo()&&leaveAt===null&&(revealAt===null||lastT-revealAt>=(reduced()?.2:.7));}};
 }
