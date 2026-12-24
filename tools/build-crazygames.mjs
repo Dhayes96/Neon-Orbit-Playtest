@@ -117,6 +117,11 @@ const FILE_EDITS = {
 };
 const fileEdited = new Set();
 // Full-detail worlds that have a -lite twin are left out (see above).
+// The Signal's film clips (~20 MB of mp4) stay out too: signal.mjs shows each
+// chapter's still picture when its clip can't be fetched, and the words are
+// in index.html either way.
+const isSignalClip = (name) => /^assets\/signal\/[^/]+\.mp4$/.test(name);
+const skippedClips = [];
 function isFullWorld(name){
   const m = /^worlds\/([^/]+)\.bin$/.exec(name);
   return !!m && !m[1].endsWith('-lite') && existsSync(join(ROOT, 'worlds', m[1] + '-lite.bin'));
@@ -125,6 +130,7 @@ const skippedWorlds = [];
 function addFile(full){
   const name = relative(ROOT, full).split(sep).join('/');
   if (isFullWorld(name)) { skippedWorlds.push(name); return; }
+  if (isSignalClip(name)) { skippedClips.push(name); return; }
   const to = join(OUT_DIR, name);
   mkdirSync(dirname(to), { recursive: true });
   let data = readFileSync(full);
@@ -153,6 +159,7 @@ function addRuntime(dir) {
 }
 for (const dir of ['assets', 'hyperdrive', 'rift', 'titans', 'worlds']) addRuntime(join(ROOT,dir));
 for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
+if (!skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
 if (!skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
 // CrazyGames: without their SDK the total size is the initial download, 50 MB at most.
 const TOTAL_LIMIT = 50 * 1000 * 1000;
