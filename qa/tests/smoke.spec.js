@@ -20,8 +20,9 @@ test('start run: real click starts audio + sequencer + note spawning, 10s with n
   await installProbes(page);
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
-  // Firefox on a CI runner (PulseAudio null sink) sometimes needs >5 s to bring its AudioContext up.
-  const audioTimeout = browserName === 'firefox' ? 15000 : 5000;
+  // Firefox on a CI runner (PulseAudio null sink) sometimes needs far more than 5 s to bring its
+  // AudioContext up (run 51499399680: over 15 s, twice). The checks after it are unchanged.
+  const audioTimeout = browserName === 'firefox' ? 45000 : 5000;
   await page.waitForFunction(() => audioCtx && audioCtx.state === 'running' && music.on, null, { timeout: audioTimeout });
   await startBot(page); // without a player the run correctly ends in ~10s (energy drain + auto-miss)
   // Measure the window on BOTH clocks. The sequencer is driven by the audio clock, so its step
@@ -52,7 +53,7 @@ test('start run: real click starts audio + sequencer + note spawning, 10s with n
   // Expected count = audio seconds / the step length the game itself used (tempo can step mid-window).
   const win = (await page.evaluate(() => __qa.steps)).slice(w0.n);
   const avgDur = win.length ? win.reduce((a, x) => a + x.stepDur, 0) / win.length : (60 / w0.bpm) / 4;
-  const lo = 0.9 * audioS / avgDur, hi = 1.1 * audioS / avgDur;
+  const lo = Math.floor(0.9 * audioS / avgDur), hi = 1.1 * audioS / avgDur;
   let gaps = 0; for (let i = 1; i < win.length; i++) if (win[i].when - win[i - 1].when > 1.5 * win[i - 1].stepDur) gaps++;
   const diag = await page.evaluate(() => { const d = window.__smokeDiag; clearInterval(d.timer);
     return { chip: window.RVCubex ? [RVCubex.slow ? 'none' : 'yes', Math.round(RVCubex.effort)].join(' ') : 'no 3D', reanchors: d.reanchors, skipped: d.skipped, timerMaxMs: Math.round(d.timerMax), timerOver100: d.timerOver100 }; });

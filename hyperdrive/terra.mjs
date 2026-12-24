@@ -32,8 +32,9 @@ let open=null;const settled=typeof document==='undefined'?Promise.resolve():new 
 export const wake=()=>open?.();
 async function unpack(name){
  await settled;
- const res=await fetch(at(name));if(!res.ok)throw Error(name+' '+res.status);
- const raw=await inflate(await res.arrayBuffer()),size=new DataView(raw.buffer,raw.byteOffset).getUint32(0,true);await turn();
+ // phones lose downloads: a world is asked for again, twice, before anything older stands in for it
+ let data=null;for(let i=0;!data;i++)try{const res=await fetch(at(name));if(!res.ok)throw Error(name+' '+res.status);data=await res.arrayBuffer()}catch(e){if(i>=2)throw e;await new Promise(go=>setTimeout(go,600+1600*i))}
+ const raw=await inflate(data),size=new DataView(raw.buffer,raw.byteOffset).getUint32(0,true);await turn();
  const head=JSON.parse(new TextDecoder().decode(raw.subarray(4,4+size)));let o=4+size;
  const plane16=(n,k)=>{const lo=raw.subarray(o,o+n*k*0+n),r=[];for(let i=0;i<k*2;i++)r.push(raw.subarray(o+i*n,o+(i+1)*n));o+=n*k*2;return r};
  const weave=(n,k,T_)=>{const a=new T_(n*4);for(let j=0;j<k;j++){const p=raw.subarray(o+j*n,o+(j+1)*n);for(let i=0;i<n;i++)a[i*4+j]=p[i]}o+=n*k;return a};

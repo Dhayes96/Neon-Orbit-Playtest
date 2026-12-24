@@ -99,7 +99,12 @@ test('picture grades: a fight slower than its song steps down one grade at a tim
   feed(d, 40, true, 2); assert.strictEqual(d.grade, 2);
   feed(d, 40, true, 3.2); assert.strictEqual(d.grade, 1);
   feed(d, 17, true, 60); assert.strictEqual(d.grade, 1, 'smooth again: it stays');
-  feed(d, 60, true, 4); assert.strictEqual(d.grade, 0, 'still too slow: the flat portrait');
+  const full = d.grain; feed(d, 60, true, 3); assert.strictEqual(d.grade, 1); assert.ok(d.grain < full, 'fewer pixels first');
+  feed(d, 60, true, 12); assert.strictEqual(d.grade, 0, 'under 20 a second even so: the flat portrait');
+  d.again(); assert.strictEqual(d.grade, 1, 'a new run is a new chance');
+});
+test('picture grades: a phone that holds 30 frames a second never loses its worlds', async () => {
+  for (const ms of [33.3, 40]) { const d = await director(); feed(d, 16.7, false, 20); feed(d, ms, true, 300); assert.strictEqual(d.grade, 1, ms + ' ms'); assert.ok(d.coming('cyberDragon')); }
 });
 test('picture grades: one hitch or a tab switch changes nothing; Ultra holds the lens; software rendering starts flat', async () => {
   const d = await director(); feed(d, 16.7, false, 20); feed(d, 16.7, true, 5); for (const ms of [180, 900, 5000, 120]) d.pace(ms, true); feed(d, 16.7, true, 5); assert.strictEqual(d.grade, 3);

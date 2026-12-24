@@ -29,7 +29,7 @@ catch(e){console.error('Hyperdrive startup',e);report('unavailable')}
 function init(){
  if(training){
   document.documentElement.dataset.training='';
-  screen.querySelector('.mini').textContent=training.course?.title||'Cubex • Foundry';
+  screen.querySelector('.mini').textContent=training.course?.title||'Cubex • Academy';
  }else{
  renderer.setClearColor(0x04070c,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.34;
  renderer.domElement.setAttribute('aria-hidden','true');screen.prepend(renderer.domElement);

@@ -26,11 +26,13 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  // The rhythm comes first. The picture has four grades: 3 the full lens, 2 a
  // lighter lens, 1 the plain path, 0 the flat portrait. It starts at the top on
  // any real GPU and steps down by itself if a fight runs slower than the song
- // did before it. Software rendering starts flat unless Ultra asks otherwise.
- let grade=slow?0:3,least=0,pinned=false,usual=16.7,pulse=0,strain=0,keen;
+ // did before it. On the plain path it first draws fewer pixels (`trim`); the flat
+ // portrait, and with it the old flat realms, is for machines that cannot hold
+ // 20 frames a second even then. Software rendering starts flat unless Ultra asks otherwise.
+ let grade=slow?0:3,least=0,pinned=false,usual=16.7,pulse=0,strain=0,keen,trim=1;
  function regrade(n){
   n=Math.max(0,Math.min(3,n));if(n===grade)return;
-  const was=grade;grade=n;pulse=strain=0;
+  grade=n;pulse=strain=0;if(n!==1)trim=1;
   if(lens&&n<2){lens.dispose();lens=null}
   if(n<2)for(const s of slots.values())if(s.titan)thrift(s.titan);
  }
@@ -39,10 +41,14 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   if(pinned||!(ms>0)||ms>400)return;
   if(!giant){pulse=strain=0;usual+=(Math.min(ms,60)-usual)*.02;return}
   pulse=pulse?pulse+(ms-pulse)*.08:ms;
-  const limit=Math.max(23,usual*1.35)*(grade===1?1.3:1);
+  const last=grade===1&&trim<.5,limit=last?Math.max(50,usual*1.6):Math.max(23,usual*1.35)*(grade===1?1.3:1);
   strain=pulse>limit?strain+ms:Math.max(0,strain-ms*2);
-  if(strain>(grade===3?1400:2400)&&grade>least)regrade(grade-1);
+  if(strain<=(grade===3?1400:last?5000:2400))return;
+  if(grade===1&&!slow&&!last){trim=trim>.8?.7:.46;pulse=strain=0}
+  else if(grade>least)regrade(grade-1);
  }
+ // A new run is a new chance: what was too slow once (a hot phone, a busy one) may not be now.
+ function again(){if(!pinned&&!slow&&!grade){regrade(1);trim=.46}}
  function insist(ultra){
   if(pinned||keen===ultra)return;keen=ultra;
   least=ultra?(slow?1:2):0;if(slow)regrade(ultra?1:0);
@@ -63,9 +69,12 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  function prepare(id,low=false){
   if(!cast[id]||!grade)return null;
   low=low||grade<2;
-  let s=slots.get(id);if(s)return s.promise;
+  let s=slots.get(id);
+  // a world that did not come through is asked for again, a few times
+  const tries=s?.failed?s.tries+1:1;if(s&&!(s.failed&&tries<4&&performance.now()-s.lost>2500))return s.promise;
+  if(s)retire(id);
   if(OWN.has(id)){wake();fetchWorld(id).catch(()=>{})}
-  s={id,titan:null,failed:false,used:0};slots.set(id,s);
+  s={id,titan:null,failed:false,used:0,tries};slots.set(id,s);
   s.promise=queue=queue.catch(()=>{}).then(async()=>{
    if(slots.get(id)!==s)return null;
    for(const [k,o]of slots)if(k!==id&&o.titan&&o!==mounted&&o.titan!==solo?.titan)retire(k);
@@ -87,7 +96,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
     if(slots.get(id)!==s){release(t);return null}
     s.titan=t;
     return t;
-   }catch(e){s.failed=true;quiet(e);return null}
+   }catch(e){s.failed=true;s.lost=performance.now();quiet(e);return null}
   });
   return s.promise;
  }
@@ -215,6 +224,8 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
    solo.titan=t;solo.scene.add(t.boss,t.world);t.world.position.set(0,0,0);skies(t,1);tilt=null;
   }
   const id=t.id;if(solo.land&&solo.land.id!==id){solo.scene.remove(solo.land.group);dropLand()}
+  // it never came: ask again now and then, with the older ground standing in meanwhile
+  if(solo.land?.frame.world.failed&&!mounted){solo.land.lost??=performance.now();if((solo.again||0)<6&&performance.now()-solo.land.lost>6000){solo.again=(solo.again||0)+1;solo.scene.remove(solo.land.group);dropLand();for(const c of t.world.children)c.visible=true}}
   if(OWN.has(id)&&!solo.land){const s=slots.get(id);solo.land=s?.land||lay(id);if(s)s.land=null;solo.scene.add(solo.land.group)}
   return true;
  }
@@ -287,6 +298,8 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}dropLand();tilt=null}
  function lost(){lens?.dispose();lens=null}
  if(grade>=2){lens=createLens(renderer,{samples:made=4});lens.warm(turn).catch(()=>{})}
- const api={pace,insist,get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,rehearse,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
+ const api={pace,insist,again,
+  // is there still a point in waiting for it?
+  coming:id=>!!(cast[id]&&grade)&&!(slots.get(id)?.failed&&slots.get(id).tries>=3),get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]*(grade===1?trim:1)},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,rehearse,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;
 }

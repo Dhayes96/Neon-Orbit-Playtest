@@ -133,12 +133,26 @@ function createTitanStage(){
     gazeX+=(look-gazeX)*(motion?1-Math.exp(-dt*7):1);
     const lay=dodge&&!arena?dodge.lay:null,max=Math.max(1,bossMaxHealth);
     // The picture swells a little as a strike gathers. The aim point never moves.
-    const zoom=(arena?1.42:1)*(1+(BossArrival.portrait(t)-1)*.42);
-    return {x:bossX()/W,y:bossY()/H,r:bossR()/H,base:lay?[lay.by/H,lay.r/H]:arena?null:undefined,zoom,
+    const zoom=(arena?1.42:1)*(1+(BossArrival.portrait(t)-1)*.42)*(speech(t)?.zoom||1);
+    const say=speech(t);if(say){h=Math.max(h,say.heat);if(say.look!==null)gazeX=say.look;if(x.open!==undefined)x.open*=say.open;}
+    return {x:(bossX()+(say?say.x*bossR():0))/W,y:(bossY()+(say?say.y*bossR():0))/H,r:bossR()/H,base:lay?[lay.by/H,lay.r/H]:arena?null:undefined,zoom,
       arrive,phase:bossPhase,flash:.30*Math.min(1,bossHitFlash), // a glint on the beat, never a strobe
       hp:bossHealth/max,rage:1-clamp(bossHealth/max),beat:musicBeatFloat(),
       thump:motion?Math.pow(1-musicBeatPhase(),3):0,heat:clamp(h),look:[gazeX,-.4],motion,dead:deadAt===null?null:Math.max(0,t-deadAt),act:asc?null:deed(t),form,asc,
       shock:clamp((t-shockAt)/.75),finale:arena,extra:x};
+  }
+
+  // A guardian says its one line with its whole body: how far along it is, and what that looks like.
+  function speech(t){
+    const s=typeof guardianSpeech==='undefined'?null:guardianSpeech;if(!s||!activeBoss||activeBoss.id!==s.id||reduced())return null;
+    const k=(t-s.at)/s.dur;if(k<0||k>=1)return null;
+    const env=smooth(k/.12)*(1-smooth((k-.78)/.22)),hit=u=>k<u?0:Math.exp(-(k-u)*s.dur*6.5),o={x:0,y:0,turn:0,zoom:1,heat:0,look:null,open:1};
+    if(s.id==='cubex'){o.y=.05*env*Math.max(0,Math.sin(k*Math.PI*5));o.turn=.055*env*Math.sin(k*Math.PI*1.6+.4);}                       // looks you over, and nods the count
+    else if(s.id==='hexatron'){const a=hit(.05),b=hit(.33);o.y=.11*(a+b);o.zoom=1+.07*(a+b);o.turn=.05*(b-a);}                          // stamps, twice
+    else if(s.id==='triarch'){o.zoom=1+.075*env*smooth(k/.7);o.heat=.42*env*smooth((k-.28)/.4);o.look=-.8*(1-smooth(k/.45));}          // turns to you, leans in, and its blades warm
+    else if(s.id==='vantaPrism'){const n=Math.floor(k*s.dur*15),j=Math.sin(n*127.1)*43758.5,q=j-Math.floor(j),bad=k<.2||k>.60&&k<.74;o.x=bad?(q-.5)*.13:0;o.heat=bad?.35*q:.08*env;o.look=(q-.5)*(bad?1.2:.1);} // skips
+    else if(s.id==='eclipseSovereign'){o.open=1-.22*env*smooth(k/.5);o.zoom=1+.03*env;o.look=0;}                                      // narrows its eye
+    return o;
   }
 
   // Draws the stage under the game canvas. Returns true when it covers the view.
@@ -158,7 +172,7 @@ function createTitanStage(){
         }
       }
       if(shown)window.RVCubex?.opacity(1);
-      shown=false;revealAt=leaveAt=past=null;return ride(t)||hold?.dark(t)||false;
+      shown=false;revealAt=leaveAt=past=null;return ride(t)||hold?.dark(t)||late();
     }
     leaveAt=null;if(road){if(road===name()){shown=true;revealAt=t-9;}road=null;}
     const p=portrait(t),po=phantomOffset(t),arena=!!Flight.arena;
@@ -193,7 +207,13 @@ function createTitanStage(){
   // ---------------------------------------------------------------- arrival
   // A run opens on its world, not on an empty sky that fills up later. If the world is not up yet the craft is
   // already under way in the dark, the song is already playing, and the first ring waits for the land to appear.
-  let hold=null,out=null,veil=1,roadDark=false;
+  let hold=null,out=null,veil=1,roadDark=false,dim=false;
+  // A secret realm that is still on its way is dark, not the flat place it used to be. The old
+  // picture is left for machines without 3D, and for a world that will not load.
+  function late(){
+    const id=doomMode&&doomCfg?owner():null,c=window.RVCubex;dim=!!(id&&c?.ready&&(state==='playing'||state==='levelup'||state==='bossIntro')&&director()?.coming(id));
+    if(dim)night();return dim;
+  }
   const night=()=>{ctx.fillStyle='#04030a';ctx.fillRect(-40,-40,W+80,H+80);};
   function there(){
     const c=window.RVCubex;if(!c?.ready||c.slow)return true;
@@ -201,7 +221,7 @@ function createTitanStage(){
     return FirstJump.spatial?c.up:true;
   }
   function arrive(){
-    hold=out=null;const c=window.RVCubex;if(!c?.ready||c.slow||there())return;
+    hold=out=null;dim=false;const c=window.RVCubex;c?.titans?.again?.();if(!c?.ready||c.slow||there())return;
     c.stir();c.fit(W,H,lite());const at=clockNow()-startTime;state='levelup';levelPauseUntil=Infinity;notes=[];lastScheduledHitT=-Infinity;
     const lines=[];let n=9173;const rnd=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);for(let i=0;i<90;i++)lines.push([rnd()*6.2832,rnd(),.5+rnd(),rnd()]);
     hold={at,lines,dark(){if(!owner())return false;night();return true;}};c.tempo.curtain=true;
@@ -231,7 +251,7 @@ function createTitanStage(){
     const run=state==='playing'||state==='levelup'||state==='bossIntro',d=director();
     let id=owner();if(id&&road&&road!==id&&d&&!d.ready(id)&&d.ready(road))id=road;      // the old road runs on until the new one is there
     if(!id||!run||!d||!d.ready(id)){if(road)window.RVCubex?.opacity(1);road=null;return false;}
-    const po=phantomOffset(t),goal=along();if(road!==id){roadDark=!!(hold||out);road=id;roadAt=t;nearBy=goal;}nearBy=goal;
+    const po=phantomOffset(t),goal=along();if(road!==id){roadDark=!!(hold||out||dim);dim=false;road=id;roadAt=t;nearBy=goal;}nearBy=goal;
     if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal})){road=null;return false;}
     veil=smooth((t-roadAt)/(reduced()?.3:roadDark?.9:1.6));const k=veil;window.RVCubex.opacity(k);
     if(k<1){if(roadDark)night();else drawBackground(t);ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();}
@@ -265,7 +285,9 @@ function createTitanStage(){
   // Cubex, Hexatron and every flat portrait: the same body language, in two
   // dimensions. It draws back as a strike gathers and is all the way in on it.
   function pose(t){
-    const a=deed(t);if(!a||reduced())return null;
+    const a=deed(t);if(reduced())return null;
+    const say=a?null:speech(t);if(say)return {x:say.x,y:say.y,turn:say.turn,sx:say.zoom,sy:say.zoom,wind:0,blow:0};
+    if(!a)return null;
     let wind=0,blow=0,x=0,sum=1e-4;
     for(const k of a.strikes){
       if(!k.aim)continue;
@@ -280,5 +302,6 @@ function createTitanStage(){
   }
   // Where the weapon is on screen, for the line of fire. Null: the body's centre.
   function muzzle(){const m=on()&&(shown||FirstJump.spatial)?director()?.muzzle:null;return m?[m[0]*W,m[1]*H]:null;}
-  return {begin,campaign,linger,shade,warm,muzzle,pose,arrive,waiting,streaks,get arriving(){return !!hold;},get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road&&veil>=1||shown&&solo()&&leaveAt===null&&(revealAt===null||lastT-revealAt>=(reduced()?.2:.7));}};
+    const foresee=id=>{const c=window.RVCubex;if(c?.ready&&!c.slow){c.titans.again?.();c.stir();c.titans.prepare(id,lite());}};
+  return {begin,campaign,linger,foresee,shade,warm,muzzle,pose,arrive,waiting,streaks,get arriving(){return !!hold;},get strikes(){return on()&&(shown||FirstJump.spatial)&&!!director()?.strikes;},get on(){return on();},get covers(){return !!road||shown&&(solo()||leaveAt!==null);},get hull(){return !!road&&veil>=1||shown&&solo()&&leaveAt===null&&(revealAt===null||lastT-revealAt>=(reduced()?.2:.7));}};
 }

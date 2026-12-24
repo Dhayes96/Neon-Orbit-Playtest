@@ -5,8 +5,8 @@ import * as T from './vendor/three.module.min.js';
 import {createTerra,createSky,orb,eclipse,raise,motes,mist} from './terra.mjs';
 
 export const courses={
- hexatron:{title:'Hexatron • Warforge',accent:'#68e9ff',haze:0x466c87,room:0x244566,depth:.0063,aim:9},
- triarch:{title:'Triarch • Blade Rift',accent:'#ff8055',haze:0x72525a,room:0x4d424c,depth:.0044,aim:88},
+ hexatron:{title:'Hexatron • Foundry',accent:'#68e9ff',haze:0x466c87,room:0x244566,depth:.0063,aim:9},
+ triarch:{title:'Triarch • Shattered Moon',accent:'#ff8055',haze:0x72525a,room:0x4d424c,depth:.0044,aim:88},
  vantaPrism:{title:'Vanta Prism • Vault',accent:'#bbabff',haze:0x5583aa,room:0x495b8a,depth:.006,aim:15},
  eclipseSovereign:{title:'Eclipse • Cathedral',accent:'#ffd076',haze:0x966340,room:0x4e4156,depth:.0039,aim:24}
 };
