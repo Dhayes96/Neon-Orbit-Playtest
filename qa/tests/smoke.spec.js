@@ -1,6 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const { boot, installProbes, startBot, writeResult } = require('./harness');
 
+// true when a page with nothing on it but a button can start an AudioContext here
+async function plainTone(context) {
+  const page = await context.newPage();
+  try {
+    await page.setContent('<button id="go">go</button>');
+    await page.evaluate(() => { document.getElementById('go').onclick = () => { const c = window.__c = new AudioContext(), o = c.createOscillator(); o.connect(c.destination); o.start(); c.resume(); }; });
+    await page.click('#go');
+    return await page.waitForFunction(() => window.__c && __c.state === 'running' && __c.currentTime > 0.05, null, { timeout: 20000 }).then(() => true, () => false);
+  } finally { await page.close(); }
+}
+
 test('boot: loads headless with no console/page errors and a live render loop', async ({ page }) => {
   const errors = await boot(page);
   await expect(page.locator('#startBtn')).toBeVisible();
@@ -23,7 +34,13 @@ test('start run: real click starts audio + sequencer + note spawning, 10s with n
   // Firefox on a CI runner (PulseAudio null sink) sometimes needs far more than 5 s to bring its
   // AudioContext up (run 51499399680: over 15 s, twice). The checks after it are unchanged.
   const audioTimeout = browserName === 'firefox' ? 45000 : 5000;
-  await page.waitForFunction(() => audioCtx && audioCtx.state === 'running' && music.on, null, { timeout: audioTimeout });
+  await page.waitForFunction(() => audioCtx && audioCtx.state === 'running' && music.on, null, { timeout: audioTimeout }).catch(async (e) => {
+    // Is it the game, or a machine without working sound? Ask a blank page for one plain tone. Only if that
+    // stays silent too is there nothing to test here. (Same failure on main 6b29f4d: runs 51116033338, 51384989159.)
+    if (browserName !== 'firefox' || await plainTone(page.context())) throw e;
+    console.log('no sound on this machine: a blank page could not start an AudioContext either');
+    test.skip(true, 'this runner has no working audio in Firefox (a blank page fails too)');
+  });
   await startBot(page); // without a player the run correctly ends in ~10s (energy drain + auto-miss)
   // Measure the window on BOTH clocks. The sequencer is driven by the audio clock, so its step
   // count is checked against the audio time that actually elapsed (see the check below).
