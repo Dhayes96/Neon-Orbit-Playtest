@@ -24,20 +24,23 @@ async function toBoss(page, { stage = 50, seen = true, bot = 'tap', keepEnergy =
     setInterval(() => {
       if (state !== 'bossBattle' && state !== 'playing') return;
       const t = clockNow() - startTime;
-      if (bot !== 'none') for (const n of notes) if (!n.hit && !n.missed && Math.abs(t - (n.hitTime + audioOffset())) < 0.03) { handleTap(null, true); break; }
+      if (bot !== 'none') for (const n of notes) { const d = t - (n.hitTime + audioOffset()); if (!n.hit && !n.missed && d > -0.03 && d < 0.07) { handleTap(null, true); break; } }   // (a late-ish tap still lands if a timer stalls)
       const a = dodge && dodge.atk;
       if (a && a.locked && !a.__seen) {
         a.__seen = true;
         window.__locks.push({ kind: a.kind, danger: a.danger.slice(), st: dodge.st, lockBeats: Math.round((a.T - a.lockAt) / a.b), callBeats: Math.round((a.T - a.callAt) / a.b),
           inGap: notes.filter((n) => !n.hit && !n.missed && n !== a.note && n.hitTime > a.q0 && n.hitTime < a.q1).length,
-          counterAt: a.note ? (a.note.hitTime - a.T) / a.b : null, gap: [(a.T - a.q0) / a.b, (a.q1 - a.T) / a.b] });
+          counterAt: a.note ? (a.note.hitTime - a.last) / a.b : null, gap: [(a.T - a.q0) / a.b, (a.q1 - a.last) / a.b] });
       }
-      if (bot === 'dodge' && a && a.locked && !a.done && a.danger.includes(dodge.st) && Math.abs(t - (a.T - a.b)) < 0.03) {
-        const ns = [0, 1, 2].find((i) => !a.danger.includes(i) && Math.abs(i - dodge.st) === 1);
+      // (v0.5.0: a gaze is a phrase; each beam is read and stepped on its own beat)
+      const s = bot === 'dodge' && a && a.locked && !a.done && a.strikes.find((x) => !x.done && x.danger);
+      if (s && !s.__stepped && s.danger.includes(dodge.st) && t > s.at - a.b - 0.03 && t < s.at - 0.05) {
+        s.__stepped = true;
+        const ns = [0, 1, 2].find((i) => !s.danger.includes(i) && Math.abs(i - dodge.st) === 1);
         dodgeStep(ns - dodge.st);
       }
     }, 8);
-    hitsTotal = stageHitsNeeded(stage, diff); stageUp(stage);
+    qaGate(stage);
   }, { stage, bot, keepEnergy });
   await page.waitForFunction(() => state === 'bossIntro', null, { timeout: 15000 });
   return errors;
@@ -79,18 +82,19 @@ test('a dodge is a beat: the song leaves a gap round every attack, a counter rin
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 15000 });
   await page.waitForFunction(() => dodge && dodge.clean + dodge.hits >= 3, null, { timeout: 70000 });
   const r = await page.evaluate(() => ({ locks: window.__locks, hits: dodge.hits, perfects: dodge.perfects, clean: dodge.clean, breaks: window.__breaks, combo, misses: runStats.misses }));
-  expect(r.locks.length).toBeGreaterThanOrEqual(3);
+  // (v0.5.0: a gaze is a phrase of two beams in this phase, so two attacks can be three clean dodges)
+  expect(r.locks.length).toBeGreaterThanOrEqual(2);
   expect(r.locks[0], 'the first attack of a fight is telegraphed for longer').toMatchObject({ kind: 'gaze', lockBeats: 5, callBeats: 6, danger: [1], st: 1 });
   for (const l of r.locks) {
     expect(l.inGap, 'no ring inside the gap').toBe(0);
-    expect(l.counterAt, 'the counter ring is one beat after impact').toBeCloseTo(1, 2);
+    expect(l.counterAt, 'the counter ring is one beat after the last impact').toBeCloseTo(1, 2);
     expect(l.gap[0]).toBeCloseTo(1.4, 2); expect(l.gap[1]).toBeCloseTo(1.4, 2);
     expect(l.danger, 'the attack takes the spot you are standing on').toContain(l.st);
     expect(l.danger.length, 'and always leaves a way out one step away').toBe(l.kind === 'gaze' ? 1 : 2);
     expect([0, 1, 2].some((i) => !l.danger.includes(i) && Math.abs(i - l.st) === 1)).toBe(true);
   }
   expect(r.locks.slice(1).every((l) => l.lockBeats === 3 && l.callBeats === 4)).toBe(true);
-  expect(r.locks.slice(0, 3).map((l) => l.kind), 'a fixed, learnable order').toEqual(['gaze', 'gaze', 'sweep']);
+  expect(r.locks.map((l) => l.kind), 'a fixed, learnable order').toEqual(['gaze', 'gaze', 'sweep', 'gaze'].slice(0, r.locks.length));
   expect(r).toMatchObject({ hits: 0, perfects: r.clean, breaks: 0, misses: 0 });
   expect(r.combo).toBeGreaterThan(10);
   expect(real(errors)).toEqual([]);
@@ -100,7 +104,7 @@ test('a perfect dodge charges the counter ring: it hits the boss twice as hard',
   test.setTimeout(90000);
   const errors = await toBoss(page, { bot: 'dodge' });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 15000 });
-  await page.waitForFunction(() => dodge && dodge.perfects >= 1 && dodge.clean >= 1, null, { timeout: 40000 });
+  await page.waitForFunction(() => dodge && dodge.perfects >= 1 && notes.some((n) => n.counter && n.charged), null, { timeout: 40000 });
   const armed = await page.evaluate(() => { const n = notes.find((x) => x.counter); return n ? { charged: !!n.charged, at: n.hitTime } : null; });
   expect(armed && armed.charged).toBe(true);
   await page.waitForFunction((at) => window.__shots.some((s) => s.t > at - 0.1 && s.t < at + 0.2), armed.at, { timeout: 10000 });
@@ -141,22 +145,30 @@ test('controls: A/D and the arrows step; a swipe steps and is never a stray tap;
   await page.keyboard.press('KeyA'); expect(await st()).toBe(1);
   await page.waitForTimeout(250);
   const follow = await page.evaluate(() => { spawnNote(clockNow() - startTime + 5, 1); return null; });
-  // a swipe
+  // a swipe, sent to the browser in one go: a finger takes ~60 ms, and a busy test machine that spends 250 ms between
+  // press and move has, by the game's own rule below, made a stray tap
+  const hand = await page.context().newCDPSession(page);
+  const swipe = (x0, y0, x1, y1) => Promise.all([['mouseMoved', 0], ['mousePressed', 0], ['mouseMoved', 1 / 3], ['mouseMoved', 2 / 3], ['mouseMoved', 1], ['mouseReleased', 1]].map(([type, k], i) =>
+    hand.send('Input.dispatchMouseEvent', { type, x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, button: i ? 'left' : 'none', buttons: i && i < 5 ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 })));
   const before = await page.evaluate(() => ({ misses: runStats.misses, breaks: window.__breaks }));
-  await page.mouse.move(300, 400); await page.mouse.down(); await page.mouse.move(360, 404, { steps: 3 }); await page.mouse.up();
+  await swipe(300, 400, 360, 404);
   await page.waitForTimeout(350);
   const sw = await page.evaluate(() => ({ st: dodge.st, misses: runStats.misses, breaks: window.__breaks, ringAtUfo: notes.every((n) => Math.hypot(n.tx - tgt.x, n.ty - tgt.y) < 1), atSpot: Math.abs(tgt.x - dodge.sts[2].x) < 1 }));
   expect(sw).toEqual({ st: 2, misses: before.misses, breaks: before.breaks, ringAtUfo: true, atSpot: true });
-  await page.mouse.move(360, 400); await page.mouse.down(); await page.mouse.move(300, 396, { steps: 3 }); await page.mouse.up();
+  await swipe(360, 400, 300, 396);
   expect(await st()).toBe(1);
   // mostly vertical: not a dodge, and (no ring near) a stray tap
-  await page.mouse.move(300, 400); await page.mouse.down(); await page.mouse.move(310, 470, { steps: 3 }); await page.mouse.up();
+  await swipe(300, 400, 310, 470);
   await page.waitForTimeout(120);
   expect(await page.evaluate(() => ({ st: dodge.st, misses: runStats.misses }))).toEqual({ st: 1, misses: before.misses + 1 });
   // a finger that stays down without moving is judged after a moment
-  await page.mouse.down(); await page.waitForTimeout(60);
-  expect(await page.evaluate(() => runStats.misses), 'not yet').toBe(before.misses + 1);
-  await page.waitForTimeout(260);
+  await page.mouse.move(310, 470);
+  await page.evaluate(() => {   // timed in the page: from the press to the miss
+    const m = runStats.misses; window.__held = null;
+    addEventListener('pointerdown', () => { const t = performance.now(); (function look() { if (runStats.misses > m) window.__held = performance.now() - t; else setTimeout(look, 2); })(); }, { once: true, capture: true });
+  });
+  await page.mouse.down(); await page.waitForTimeout(320);
+  expect(await page.evaluate(() => window.__held), 'a moment, not at once').toBeGreaterThan(55);
   expect(await page.evaluate(() => runStats.misses)).toBe(before.misses + 2);
   await page.mouse.up();
   // inside the song's own gap round an attack, a tap on nothing is free
@@ -193,7 +205,10 @@ test('leaving the fight ends the dodge: defeat, and a fresh run', async ({ page 
   test.setTimeout(60000);
   const errors = await toBoss(page, { bot: 'tap' });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 15000 });
-  await page.evaluate(() => damageBoss(bossHealth + 1, true, true));
+  // (v0.5.0: no single hit skips the finale. It opens the arena with an eighth of its health left...)
+  expect(await page.evaluate(() => { damageBoss(bossHealth + 1, true, true); return { arena: Flight.arena, dodge: !!dodge, left: bossHealth > 0, state }; })).toEqual({ arena: true, dodge: false, left: true, state: 'bossBattle' });
+  await page.evaluate(() => damageBoss(bossHealth + 1, false, true, true));
+  await page.click('#rvWinContinue', { timeout: 30000 });       // (...and winning Stage 50 asks whether to go on)
   await page.waitForFunction(() => !bossActive, null, { timeout: 20000 });
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => ({ dodge: !!dodge, ecl: !!ecl, ducked: music._ducking }))).toEqual({ dodge: false, ecl: false, ducked: false });

@@ -79,16 +79,24 @@ test('the actual Stage 50 win persists, opens the 3D Rift, and pause exit return
   expect(errors).toEqual([]);
 });
 
-test('Arcade flight uses the integrated renderer or its real no-WebGL fallback', async ({ page }) => {
+// The 150 streak used to launch a stand-alone flight. It keeps its score bonus and does nothing else;
+// flights now open at each realm's gate (odyssey.spec.js flies them).
+test('a 150 streak keeps its bonus and never opens the retired route', async ({ page }) => {
   const errors = await boot(page);
-  const capable = await page.evaluate(webgl);
   await page.click('#startBtn');
   await page.waitForFunction(() => state === 'playing');
-  await page.evaluate(() => { combo = 150; checkComboMilestones(); });
-  await page.waitForFunction(() => Hyper.active && (FlightBridge.riding || Flight.on), null, { timeout: 16000 });
-  expect(await page.evaluate(() => FlightBridge.riding)).toBe(capable);
-  if (capable) {
-    await expect(page.frameLocator('.rv-flight-scene iframe').locator('#screen canvas')).toBeVisible();
+  const gained = await page.evaluate(() => {
+    combo = 150; comboTier = COMBO_MILESTONES.findIndex(m => m.combo === 150);
+    const before = score; checkComboMilestones(); return score - before;
+  });
+  expect(gained).toBe(4000);
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => ({ hyper: Hyper.active, bridge: FlightBridge.open, flight: Flight.on })))
+      .toEqual({ hyper: false, bridge: false, flight: false });
   }
-  expect(errors.filter(e => !(!capable && /WebGL/.test(e)))).toEqual([]);
+  // Nothing else in the page can open it either.
+  expect(await page.evaluate(() => { Hyper.start(clockNow() - startTime); return Hyper.active; })).toBe(false);
+  await expect(page.locator('.rv-flight-scene')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

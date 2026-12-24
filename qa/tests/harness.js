@@ -32,6 +32,12 @@ async function boot(page, { seed = 1234, save = {}, collect } = {}) {
   }, { seed, save: SEED_SAVE(save) });
   await page.goto('index.html');
   await page.waitForFunction(() => typeof clockNow === 'function' && typeof state === 'string');
+  // Since v0.5.0 a boss gate opens the realm flight before the fight (odyssey.spec.js flies all five). Suites that
+  // are about the fight itself clear the gate for real, then land at once, exactly as FirstJump.land() does.
+  await page.evaluate(() => { window.qaGate = (st) => {
+    hitsTotal = stageHitsNeeded(st, diff); stageUp(st);
+    if (typeof FirstJump !== 'undefined' && FirstJump.phase === 'descent') { FirstJump.reset(); Flight.abort(); startBossEncounter(st); }
+  }; });
   return errors;
 }
 

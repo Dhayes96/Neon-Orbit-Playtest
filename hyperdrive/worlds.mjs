@@ -1,3 +1,4 @@
+import {lanePiece} from './rivals.mjs';
 import * as T from './vendor/three.module.min.js';
 import {createStation} from './station.mjs';
 import {createScenery} from './scenery.mjs';
@@ -22,16 +23,7 @@ export function createWorlds(scene,rock,route,halo,stars,clouds,planet,globe,lig
   const sceneGroup=groups[i];
   sceneGroup.rotation.z=i===0?0:warp*.045;
   sceneGroup.position.z=i===0?0:-warp*3;
-  for(let index=0;index<moving[i].length;index++){
-   const a=moving[i][index],dz=(a.at-t)*34;
-   a.m.visible=dz>(i===0?-20:-10)&&dz<146&&!destroyed?.has(index);
-   const body=physics[index];
-   if(warp&&body?.hp>0&&well){a.m.position.set(body.x,.65+body.y,2.7+body.z);
-    a.m.scale.copy(a.base).multiplyScalar(1-.7*warp);}
-   else if(warp&&well){a.m.position.set(a.x+(well.x-a.x)*warp,.65+a.y+(well.y-a.y)*warp,2.7-dz+(well.z+dz)*warp);a.m.scale.copy(a.base).multiplyScalar(1-.86*warp);}
-   else {a.m.position.set(a.x,a.y+.65,2.7-dz);a.m.scale.copy(a.base);}
-   if(i===2){a.m.rotation.set(.115*Math.sin(1.41*t+a.k),.16*Math.cos(1.62*t+a.k),.096*Math.sin(t*2.08+a.k));}
-   if(i===0||i===3){const q=(.16+r(a.k*11)*.34)*(a.k%2?1:-1);a.m.rotation.set(q*t+.7*a.k,.56*a.k+q*t*.7,q*t*.29)}}
+  placeHazards(moving[i],i,t,destroyed,warp,physics,well);
  }
  return {select,animate}
 }
@@ -93,4 +85,34 @@ export function combatArt(scene,halo){
   sync(pools.hostile,show?f.bolts:[],()=>bullet(true),(o,b)=>{place(o,b);o.rotation.z+=.12});
   sync(pools.burst,show?f.bursts:[],exploding,(o,e)=>{place(o,e);const p=(s.t-e.t)/.55;o.scale.setScalar(.5+p*5);o.children[0].material.opacity=1-p;o.children[1].material.opacity=(1-p)*.65;});
  }
+}
+
+// The training flight reuses Orbital Break's actual service batteries.
+// A single placement path keeps mesh, collision plane and core displacement
+// synchronized even during a slow-motion power.
+function placeHazards(row,i,t,destroyed,warp,physics,well){
+  for(let index=0;index<row.length;index++){
+   const a=row[index],dz=(a.at-t)*34;
+   a.m.visible=dz>(i===0?-20:-10)&&dz<146&&!destroyed?.has(index);
+   const body=physics[index];
+   if(warp&&body?.hp>0&&well){a.m.position.set(body.x,.65+body.y,2.7+body.z);
+    a.m.scale.copy(a.base).multiplyScalar(1-.7*warp);}
+   else if(warp&&well){a.m.position.set(a.x+(well.x-a.x)*warp,.65+a.y+(well.y-a.y)*warp,2.7-dz+(well.z+dz)*warp);a.m.scale.copy(a.base).multiplyScalar(1-.86*warp);}
+   else {a.m.position.set(a.x,a.y+.65,2.7-dz);a.m.scale.copy(a.base);}
+   if(i===2){a.m.rotation.set(.115*Math.sin(1.41*t+a.k),.16*Math.cos(1.62*t+a.k),.096*Math.sin(t*2.08+a.k));}
+   if(i===0||i===3){const q=(.16+r(a.k*11)*.34)*(a.k%2?1:-1);a.m.rotation.set(q*t+.7*a.k,.56*a.k+q*t*.7,q*t*.29)}}
+}
+export function trainingFlight(root,route,advance,realm,terra){
+ const wreck=terra?r=>{const g=lanePiece(realm,terra);g.scale.setScalar(r);root.add(g);return g}:createStation(root,true).wreck;
+ const row=route.map(([at,x,y,r,k])=>{
+  const m=wreck(r,k);m.visible=false;
+  return {at,x,y,k,m,base:m.scale.clone()};
+ });
+ return {
+  select(){},
+  animate(i,t,x,destroyed,warp,physics,well){
+   advance(t);
+   placeHazards(row,i,t,destroyed,warp,physics,well);
+  }
+ };
 }

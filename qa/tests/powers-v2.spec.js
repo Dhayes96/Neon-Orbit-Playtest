@@ -71,8 +71,8 @@ test('Black Prism: swallows every ring on its beat, refracts it, invincible, sha
   const errors = await startWith(page, 'prismGuard');
   const meta = await page.evaluate(() => ({ name: ABILITIES.prismGuard.name, short: ABILITIES.prismGuard.short }));
   expect(meta).toEqual({ name: 'Black Prism', short: 'PRISM' });
-  const missesBefore = await page.evaluate(() => runStats.misses);
-  await page.evaluate(() => { abReady = true; activateAbility(); });
+  // read and raise in one step: a ring can run out between two round trips
+  const missesBefore = await page.evaluate(() => { abReady = true; activateAbility(); return runStats.misses; });
   let fans = 0;
   for (let i = 0; i < 20; i++) { await page.waitForTimeout(250); fans = Math.max(fans, await page.evaluate(() => prismFans.length)); }
   const mid = await page.evaluate(() => ({ misses: runStats.misses, absorbs: window.__pw.absorbs }));
@@ -91,7 +91,7 @@ test('Black Prism: swallows every ring on its beat, refracts it, invincible, sha
 for (const [ability, stage] of [['hexSaw', 20], ['prismGuard', 40]]) {
   test(`${ability} in a boss fight (stage ${stage}): runs clean and hits the boss`, async ({ page }) => {
     const errors = await startWith(page, ability);
-    await page.evaluate((st) => { hitsTotal = stageHitsNeeded(st, diff); stageUp(st); }, stage);
+    await page.evaluate((st) => { qaGate(st); }, stage);
     await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 30000 });
     const hp0 = await page.evaluate(() => bossHealth);
     await page.evaluate(() => { abReady = true; activateAbility(); });

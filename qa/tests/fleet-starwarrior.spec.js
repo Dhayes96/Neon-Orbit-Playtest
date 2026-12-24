@@ -149,7 +149,7 @@ test('STAR-FLEET COMMAND in a boss fight: the fleet fights for you for 12 s and 
     window.__dmg = [];
     const orig = window.damageBoss;
     window.damageBoss = function (amount, isPerfect, fromAbility) { window.__dmg.push({ amount, t: clockNow() - startTime, ability: abActive && abilityId === 'starWarrior' }); return orig.apply(this, arguments); };
-    hitsTotal = stageHitsNeeded(30, diff); stageUp(30);
+    qaGate(30);
   });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
   await page.waitForTimeout(800);
@@ -177,14 +177,15 @@ test('STAR-FLEET COMMAND in a boss fight: the fleet fights for you for 12 s and 
   expect(dmg, 'the fleet hurts the boss').toBeGreaterThan(30);
   expect(dmg, 'within the power\'s cap').toBeLessThanOrEqual(after.cap + 0.01);
   expect(after.perfects - before.perfects, 'the fleet shoots the rings down').toBeGreaterThan(6);
-  const during = samples.filter((s) => s.on).length;
-  expect(during).toBeGreaterThan(18);
+  // how long it was seen running, not how many times: a slow test machine takes fewer samples
+  const on = samples.filter((s) => s.on);
+  expect(on[on.length - 1].t - on[0].t, 'seconds on station').toBeGreaterThan(10);
 });
 
 test('STAR-FLEET COMMAND: hits call volleys; the fleet leaves when the boss falls', async ({ page }) => {
   test.setTimeout(60000);
   const errors = await start(page, 'starWarrior', { ...BOSSES, fleet: true });
-  await page.evaluate(() => { setInterval(() => { energy = 100; }, 100); hitsTotal = stageHitsNeeded(20, diff); stageUp(20); });
+  await page.evaluate(() => { setInterval(() => { energy = 100; }, 100); qaGate(20); });
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
   await page.waitForTimeout(800);
   // a perfect player (the autoplayer is on): count the squadron's shots with and without hits
@@ -216,6 +217,7 @@ test('STAR-FLEET COMMAND: three squadrons and four classes, spread out, strafers
   await page.evaluate(() => {
     window.__las = []; window.__pos = [];
     abReady = true; activateAbility();
+    setTimeout(() => { window.__m0 = runStats.misses; }, 300);      // (a ring already past its time when the call goes out is not the fleet's)
     setInterval(() => {
       const A = Fleet._allies(); if (!A) return;
       for (const l of A.lasers) if (!l.__seen) { l.__seen = 1; window.__las.push({ col: l.col, land: l.land, x1: l.x1, y1: l.y1 }); }
@@ -225,7 +227,7 @@ test('STAR-FLEET COMMAND: three squadrons and four classes, spread out, strafers
   await page.waitForTimeout(11000);
   const r = await page.evaluate(() => {
     const ships = [].concat(...window.__pos);
-    return { las: window.__las, ships, perfects, misses: runStats.misses, w: W, h: H, tx: tgt.x, ty: tgt.y, tr: targetR };
+    return { las: window.__las, ships, perfects, misses: runStats.misses - window.__m0, w: W, h: H, tx: tgt.x, ty: tgt.y, tr: targetR };
   });
   const sq = new Set(r.ships.map((s) => s.sq)), cls = new Set(r.ships.map((s) => s.cls)), cols = new Set(r.las.map((l) => l.col));
   expect([...sq].sort(), 'three squadrons').toEqual([0, 1, 2]);
