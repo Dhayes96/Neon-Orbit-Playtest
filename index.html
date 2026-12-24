@@ -2030,7 +2030,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
     <p>The forty-first gate stays sealed. You leave it that way.</p>
     <p id="rvSovereignHint">The call that woke you is still broadcasting. None of the forty sent it.</p>
     <div class="rv-win-actions">
-      <button type="button" class="btn" id="rvWinContinue" autofocus>Continue the run</button>
+      <button type="button" class="btn" id="rvWinContinue">Continue the run</button>
       <button type="button" class="btn ghost" id="rvWinFinish">Finish run</button>
     </div>
   </dialog>
@@ -10623,7 +10623,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
   function showSovereignWin() {
     // Use the existing pause clock: no drain or hidden notes while choosing.
     if (!pauseGame('victory')) return;
-    sovereignWinDialog.showModal();
+    sovereignWinDialog.showModal(); $('rvWinContinue').focus();
   }
   sovereignWinDialog.addEventListener('cancel',e=>e.preventDefault());
   $('rvWinContinue').addEventListener('click',()=>{
