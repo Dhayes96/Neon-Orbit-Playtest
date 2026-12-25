@@ -65,6 +65,7 @@ function hull(){
   for(let i=0;i<uv.count;i++)uv.setY(i,(rows[i%PROFILE.length]??5)/4);
   return geometry;
 }
+// Three finishes for one hull: 0 Pulse, everybody's; 1 Midnight and 2 Relic, each won from a boss.
 const HULLV=`
   varying vec3 p,n,v,o;
   varying vec2 plates;
@@ -76,7 +77,7 @@ const HULLV=`
   }`;
 const HULLF=`
   uniform sampler2D finish;
-  uniform float beat;
+  uniform float beat,look,t;
   uniform mat3 normalMatrix;
   varying vec3 p,n,v,o;
   varying vec2 plates;
@@ -94,6 +95,11 @@ const HULLF=`
     c+=vec3(.42,.50,.72)*exp(-pow((r.y-.56)*9.,2.))*(.15+.85*smoothstep(-.1,.9,-r.x*.7-r.z*.4));
     c+=vec3(.26,.15,.08)*exp(-pow((r.y+.12)*7.,2.))*smoothstep(0.,.9,r.x);
     return c;
+  }
+  // One letter of the script that is cut into the cabin floor.
+  float letter(vec2 q,float id){
+    float d=9.;for(int i=0;i<4;i++){float j=float(i);vec2 a=floor(vec2(hash(vec2(id,j)),hash(vec2(id,j+9.)))*3.)-1.,b=floor(vec2(hash(vec2(id+4.,j)),hash(vec2(id+7.,j+3.)))*3.)-1.;a*=vec2(.24,.33);b*=vec2(.24,.33);vec2 e=b-a,w=q-a;float k=clamp(dot(w,e)/max(dot(e,e),1e-4),0.,1.);d=min(d,length(w-e*k));}
+    return min(d,abs(length(q-vec2(0.,(hash(vec2(id,21.))-.5)*.3))-.10));
   }
   void main(){
         vec3 N=normalize(n),V=normalize(v),R=reflect(-V,N);
@@ -176,19 +182,20 @@ const HULLF=`
       vec3 M=normalize(N+tang*sign(f)*bevel*.38+tang*(hash(vec2(cell,7.))-.5)*.045),Q=reflect(-V,M);
       float sheen=pow(edge>0.?1.-clamp(dot(M,V),0.,1.):0.,4.);
       float tone=.82+.30*hash(vec2(cell,floor(plates.y*4.+.2)));
+      bool dark=look>.5&&look<1.5;vec3 night=dark?vec3(.20,.215,.26):vec3(1.);
       if(top||apron){
         // turned steel: darker where it faces you, with the light drawn out in fans
         // from the hub, the way a brushed disc takes it
-        c*=vec3(.60,.61,.64);
+        c*=dark?vec3(.11,.112,.125):vec3(.60,.61,.64);
         vec3 k=vec3(0.);for(int i=-1;i<=1;i++)k+=around(normalize(Q+tang*float(i)*.22));k/=3.;
         vec3 H1=normalize(normalize(vec3(.62,.55,.25))+V),H2=normalize(normalize(vec3(-.70,.50,.10))+V);
         float a1=dot(tang,H1),a2=dot(tang,H2),fan=pow(max(0.,1.-a1*a1),60.)*max(0.,dot(M,H1))+.85*pow(max(0.,1.-a2*a2),60.)*max(0.,dot(M,H2));
-        c+=k*(.20+.75*grain)*tone*(top?.55:.16)+vec3(.26,.34,.52)*sheen*.26;
-        c+=vec3(.80,.86,1.)*fan*(.16+.42*grain)*tone*(top?.62:.20);
+        c+=k*(.20+.75*grain)*tone*(top?.55:.16)*night+vec3(.26,.34,.52)*sheen*.26;
+        c+=vec3(.80,.86,1.)*fan*(.16+.42*grain)*tone*(top?.62:.20)*(dark?.55:1.);
         c*=.86+.22*smoothstep(1.02,1.55,r);
         c*=1.-.70*line(edge-.0035,.0035,px);
         // the two turned steps: a hairline of shadow with a lit lip outside it
-        if(top){float w=max(fwidth(r),.001);c*=1.-.55*(line(r-1.296,.0030,w)+line(r-1.006,.0030,w));c+=vec3(.26,.30,.40)*(line(r-1.3045,.0022,w)+line(r-1.0145,.0022,w))*(.25+fan);}
+        if(top){float w=max(fwidth(r),.001);c*=1.-.55*(line(r-1.296,.0030,w)+line(r-1.006,.0030,w));c+=vec3(.26,.30,.40)*night*(line(r-1.3045,.0022,w)+line(r-1.0145,.0022,w))*(.25+fan);}
       }
       if(rim){
         // copper: warm all round, bright where the horizon runs along it
@@ -198,18 +205,35 @@ const HULLF=`
         // the three lamps: a cut-glass lens over the diode, light spilling on the apron
         float side=step(.31,abs(p.x));vec2 axis=vec2(sign(p.x)*.424*side,mix(1.,.906,side)),q=vec2(dot(p.xz,vec2(axis.y,-axis.x)),(p.y+.205)*1.25);float d=length(q),aa=min(.024,fwidth(d)*.6),a=atan(q.y,q.x);
         c*=.55;c+=vec3(.0,.075,.105)*exp(-max(0.,d-.15)*20.);
-        c=mix(c,vec3(.55,.60,.72)*(.10+.55*smoothstep(-.12,.14,q.y)),(1.-smoothstep(.170-aa,.171+aa,d)));
+        c=mix(c,vec3(.55,.60,.72)*(.10+.55*smoothstep(-.12,.14,q.y))*night,(1.-smoothstep(.170-aa,.171+aa,d)));
         c=mix(c,vec3(.004,.007,.012),1.-smoothstep(.146-aa,.147+aa,d));
         vec3 lamp=vec3(.0,.40,.56)*(.72+.28*cos(a*12.))+vec3(.10,1.25,1.42)*exp(-d*d*150.)+vec3(.9,1.05,1.05)*exp(-d*d*700.)+vec3(.05,.55,.86)*exp(-abs(d-.112)*150.);
         c=mix(c,lamp*(1.+.16*beat),1.-smoothstep(.126-aa,.127+aa,d));
         c+=vec3(.8,.95,1.)*.35*(1.-smoothstep(.012,.05,length(q-vec2(-.045,.055))));
       }
-      // the beat: one thin line of light in the groove under the copper, one at the glass
-      float g=max(fwidth(p.y),.001),l=r>1.40?line(p.y+.060,.0075,g):0.,h=r>1.40?exp(-abs(p.y+.060)*34.):0.,on=.62+.95*beat;
-      c+=(vec3(.10,.86,1.05)*l*1.25+vec3(.6)*l*beat)*on+vec3(.02,.30,.40)*h*on*.62*step(p.y,-.028);
-      c+=vec3(.62,.10,.95)*line(r-.748,.010,max(fwidth(r),.001))*(p.y>.36?1.:0.)*on*.9;
-      // and a quiet one along the step of the upper plates
-      c+=vec3(.06,.62,.80)*line(r-1.300,.0040,max(fwidth(r),.001))*(top?1.:0.)*(.50+.60*beat);
+      if(look<.5){
+        // PULSE, on the beat: one thin line of light in the groove under the copper, one at the glass
+        float g=max(fwidth(p.y),.001),l=r>1.40?line(p.y+.060,.0075,g):0.,h=r>1.40?exp(-abs(p.y+.060)*34.):0.,on=.62+.95*beat;
+        c+=(vec3(.10,.86,1.05)*l*1.25+vec3(.6)*l*beat)*on+vec3(.02,.30,.40)*h*on*.62*step(p.y,-.028);
+        c+=vec3(.62,.10,.95)*line(r-.748,.010,max(fwidth(r),.001))*(p.y>.36?1.:0.)*on*.9;
+        // and a quiet one along the step of the upper plates
+        c+=vec3(.06,.62,.80)*line(r-1.300,.0040,max(fwidth(r),.001))*(top?1.:0.)*(.50+.60*beat);
+      }
+      if(dark&&top){
+        // MIDNIGHT: copper let into the black steel
+        float w=max(fwidth(r),.001),b=line(r-1.300,.0085,w)+line(r-1.010,.0085,w)+line(r-.835,.0075,w);
+        vec3 cu=vec3(.95,.47,.20)*(around(Q)*1.5+.05)+vec3(1.4,.8,.42)*(lobe(Q,vec3(-.54,.62,-.42),22.)+lobe(Q,vec3(.62,.45,.40),18.))*.5;
+        c=mix(c,cu,clamp(b,0.,1.));
+      }
+      if(look>1.5&&top){
+        // RELIC: a band of script cut into the plates, violet deep in the cut
+        float w=max(fwidth(r),.001),band=smoothstep(1.052,1.056,r)*(1.-smoothstep(1.254,1.258,r)),deep=smoothstep(1.040,1.050,r)*(1.-smoothstep(1.260,1.270,r));
+        c*=1.-.50*deep;c+=vec3(.26,.30,.40)*(line(r-1.0405,.0022,w)+line(r-1.2695,.0022,w))*.5;
+        vec2 q=vec2((fract(az*1.5+.23)-.5)*arc/1.5,r-1.155)/.150;float id=floor(az*1.5+.23)+3.,d=letter(q,id)*.150,cut=(1.-smoothstep(.0042,.0042+w*1.3,d))*band*step(abs(q.x),.42);
+        float breath=.5+.5*sin(t*.7-az*.392);breath=.35+.65*breath*breath+.85*beat;
+        c=mix(c,vec3(.006,.002,.012),cut);c+=vec3(.42,.08,1.05)*cut*breath*1.05+vec3(.20,.03,.52)*exp(-d*34.)*band*breath*.15;
+        c+=vec3(.50,.08,.95)*line(r-.748,.008,w)*(p.y>.36?1.:0.)*.8;
+      }
     }
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
@@ -291,12 +315,15 @@ function rearLights(){
 // Everything above, made once.
 let kit=null;
 function build(){
-  const U={finish:{value:machining()},beat:{value:0}};
+  const U={finish:{value:machining()},beat:{value:0},look:{value:0},t:{value:0}};
   return kit={U,hull:hull(),steel:new T.ShaderMaterial({uniforms:U,vertexShader:HULLV,fragmentShader:HULLF}),light:rearLights()};
 }
-// Hyperdrive runs in a frame of the game's own page, and the song is on that page.
+// Hyperdrive runs in a frame of the game's own page: the chosen finish and the song are both on that page.
 const near=k=>{try{return window[k]??window.parent[k]}catch{}};
+export const finishNow=()=>near('craftFinish')?.()||0;
 const onBeat=()=>{try{const b=near('musicBeatFloat')();return Number.isFinite(b)?(1-((b%1)+1)%1)**2:0}catch{return 0}};
+// For a still of a finish that is not being flown: set it just before the picture is taken.
+export const dress=look=>{(kit||build()).U.look.value=look};
 export function createSaucer(){
   const K=kit||build(),ship=new T.Group(),body=new T.Group(),glow=new T.Group();
   body.add(new T.Mesh(K.hull,K.steel));glow.add(new T.Mesh(K.light.geometry,K.light.material));ship.add(body,glow);ship.userData={body,glow};
@@ -307,7 +334,7 @@ export function createSaucer(){
     u.aft.value.set(-vx,-vy,34).normalize();
     u.power.value=Math.min(1,Math.max(0,power));
     u.quiet.value=+!!reduced;u.still.value=still;
-    K.U.beat.value=reduced?0:onBeat();
+    K.U.beat.value=reduced?0:onBeat();K.U.t.value=reduced?0:performance.now()/1000%600;K.U.look.value=finishNow();
   }
   return {ship,animate};
 }

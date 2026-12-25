@@ -828,6 +828,17 @@
     .ability-swatch.has-core { padding-right: 62px; min-height: 74px; }
     .ability-swatch.locked .ab-core { filter: grayscale(1) brightness(0.35); }
     .ability-swatch .ab-lock { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--c3); margin-top: 2px; }
+    /* the UFOs: one to a row, so each has room for its picture */
+    #craftGrid { grid-template-columns: 1fr; }
+    #craftGrid .ability-swatch { min-height: 78px; justify-content: center; padding-left: 132px; }
+    .ab-ufo { position: absolute; left: 8px; top: 50%; width: 116px; height: 69px; transform: translateY(-50%); pointer-events: none; }
+    .ufo-prize { display: flex; align-items: center; gap: 10px; margin: 14px auto 0; padding: 8px 12px 8px 8px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.05); text-align: left; max-width: 380px; }
+    .ufo-prize[hidden] { display: none; }
+    .ufo-prize canvas { width: 92px; height: 55px; flex: none; }
+    .ufo-prize div { flex: 1; min-width: 0; font-size: 12px; line-height: 1.3; opacity: 0.95; }
+    .ufo-prize b { display: block; font-size: 16px; letter-spacing: 0.02em; }
+    .ufo-prize button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid currentColor; background: none; color: inherit; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .ufo-prize button:disabled { opacity: 0.75; cursor: default; border-color: transparent; padding: 0 4px; }
     .ability-swatch.ab-none { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; min-height: 0; }
     .theme-swatch {
       appearance: none; border: 2px solid rgba(255,255,255,0.14); border-radius: 18px;
@@ -2045,6 +2056,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
     <p>The Sovereign gives up the key. Gate after gate opens, and worlds that have been alone for two hundred years start answering each other.</p>
     <p>The forty-first gate stays sealed. You leave it that way.</p>
     <p id="rvSovereignHint">The call that woke you is still broadcasting. None of the forty sent it.</p>
+    <div class="ufo-prize" id="rvWinUfo" hidden></div>
     <div class="rv-win-actions">
       <button type="button" class="btn" id="rvWinContinue">Continue the run</button>
       <button type="button" class="btn ghost" id="rvWinFinish">Finish run</button>
@@ -2403,8 +2415,8 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
         <div class="seg-desc" id="abilityDesc"></div>
       </div>
 
-      <div class="setting-block hidden" id="craftBlock">
-        <div class="setting-title">Craft</div>
+      <div class="setting-block" id="craftBlock">
+        <div class="setting-title">Your UFO</div>
         <div class="ability-grid" id="craftGrid"></div>
         <div class="seg-desc" id="craftDesc"></div>
       </div>
@@ -2508,6 +2520,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
       </div>
 
       <p class="subtitle" id="overSub">You burned out the orbit.</p>
+      <div class="ufo-prize" id="overUfo" hidden></div>
 
       <!-- Headline stat trio -->
       <div class="stats-row">
@@ -5692,7 +5705,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
     equippedAbility: 'none',
     bestStage: 0,              // Project Zero: the highest stage ever reached in a normal run
     zero: { opened: false },   // Project Zero: the files have been opened
-    craft: 'saucer',           // 'saucer' | 'zero' (Zero Form, once both clearances are met)
+    craft: 'saucer',           // which UFO is flown: an id from UFOS, or 'zero' (Zero Form, once both clearances are met)
     overclock: false,          // Stage 70 reward: every core upgraded
     hyperTutDone: false,       // first Hyperdrive shows the controls card
     bossRecords: { defeated: 0, farthest: '' },
@@ -5809,7 +5822,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
         s.bestStage = Math.max(0, Math.min(100000, Math.floor(bs)));
       }
       s.zero = Object.assign({ opened: false }, (parsed.zero && typeof parsed.zero === 'object') ? parsed.zero : {});
-      s.craft = parsed.craft === 'zero' ? 'zero' : 'saucer';
+      s.craft = ['midnight', 'relic', 'zero'].includes(parsed.craft) ? parsed.craft : 'saucer';
       s.vibeUnlocks = Object.assign({ voidMetal: false, cybermetal: false, ascension: false }, parsed.vibeUnlocks || {});
       // v3.3: the West Side realm became Contact; carry the unlock across.
       if (parsed.vibeUnlocks && parsed.vibeUnlocks.westside) s.vibeUnlocks.cybermetal = true;
@@ -8724,24 +8737,26 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
       $('abilityHint').textContent = anyUnlocked ? '' : '— defeat bosses to unlock';
     }
 
-    // --- Craft (Project Zero) ---
+    // --- Your UFO: three finishes for one ship, and Zero Form once Project Zero is open ---
     {
-      const block = $('craftBlock'), grid = $('craftGrid');
-      const earned = zeroUnlocked();
-      block.classList.toggle('hidden', !earned);
-      if (earned) {
-        grid.innerHTML = '';
-        const cur = save.craft === 'zero' ? 'zero' : 'saucer';
-        for (const [id, name, sub] of [['saucer', 'Saucer', 'The original craft'], ['zero', 'Zero Form', 'Project Zero · passive: Second Life']]) {
-          const btn = document.createElement('button');
-          btn.className = 'ability-swatch' + (cur === id ? ' equipped' : '');
-          btn.innerHTML = `<span class="ab-name">${name}</span><span class="ab-type">${sub}</span><span class="ab-lock">${cur === id ? 'Equipped' : 'Tap to equip'}</span>`;
-          btn.addEventListener('click', () => { save.craft = id; persist(); sfxSelect(); buzz(12); refreshSettings(); });
-          grid.appendChild(btn);
-        }
+      const grid = $('craftGrid'), cur = craftIsZero() ? 'zero' : craftNow().id;
+      grid.innerHTML = '';
+      for (const u of UFOS.concat(zeroUnlocked() ? [{ id: 'zero', name: 'Zero Form', sub: 'Project Zero · passive: Second Life', won: () => true }] : [])) {
+        const won = u.won(), btn = document.createElement('button');
+        btn.className = 'ability-swatch' + (won ? '' : ' locked') + (cur === u.id ? ' equipped' : '');
+        btn.innerHTML = `<span class="ab-name">${u.name}</span><span class="ab-type">${u.sub}</span><span class="ab-lock">${cur === u.id ? 'Equipped' : won ? 'Tap to equip' : '🔒 ' + u.lock}</span>`;
+        btn.dataset.ufo = u.id; btn.setAttribute('aria-pressed', String(cur === u.id));
+        ufoPicture(btn, u, 'ab-ufo');
+        btn.addEventListener('click', () => {
+          if (!won) { sfxDenied(); buzz(20); $('craftDesc').textContent = u.lock + '.'; return; }
+          wearCraft(u.id); sfxSelect(); buzz(12); refreshSettings();
+        });
+        grid.appendChild(btn);
+      }
+      {
         $('craftDesc').textContent = cur === 'zero'
           ? 'Zero Form: the light from the files. Passive, alongside whichever Boss Core you equip: Second Life. Once per run, when your energy hits zero, the orb opens up and a new one comes out to take its place: it clears the screen, refills your energy and keeps your combo.'
-          : 'The saucer you started with.';
+          : craftNow().desc;
       }
     }
 
@@ -9594,6 +9609,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
 
   function startGame(isDaily) {
     FirstJump.reset(); // Home base, until Cubex is actually defeated.
+    ufoWon = null; $('overUfo').hidden = true;
     resetRhythmKey();
     runWasDaily = isDaily;
     diff = isDaily ? DIFFICULTIES.arcade : DIFFICULTIES[save.difficulty]; // daily locks to Arcade tuning
@@ -9738,7 +9754,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
     planet: {
       id: 'planet', label: 'CONTACT', stages: 9, phaseEvery: 2, diff: () => CONTACT_DIFF, bgStyle: 'starfield',
       theme: 'voidblack', vibe: 'cybermetal', boss: () => PLANET_BOSS,
-      rewardVibe: 'cybermetal', rewardWorld: 'voidblack', rewardName: 'CONTACT PROTOCOL + CONTACT WORLD', clearedFlag: 'planetCleared',
+      rewardVibe: 'cybermetal', rewardWorld: 'voidblack', rewardName: 'CONTACT PROTOCOL + CONTACT WORLD', clearedFlag: 'planetCleared', rewardUfo: 'relic',
       enter: ['SOMETHING CAME LOOKING', '#5ef2ff', 'HOLD THE SIGNAL'],
       enterTones: [147, 110, 73],
       winTitle: 'THE CRAFT GOES DARK',
@@ -9842,6 +9858,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
     const _cfg = doomCfg || SECRET_GAUNTLETS.abyss;
     $('overTitle').textContent = _cfg.winTitle;
     $('overSub').textContent = _cfg.winSub;
+    showUfoPrize($('overUfo'));
     const bb = $('newBestBadge'); if (bb) bb.classList.add('hidden');
     const sc = $('overScore'); if (sc) sc.textContent = score.toLocaleString();
     const gr = $('overGrade'); if (gr) gr.textContent = 'S';
@@ -10558,6 +10575,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
         save.vibeUnlocks[rv] = true;
       }
       if (doomCfg.rewardWorld) { save.themeUnlocks = save.themeUnlocks || {}; save.themeUnlocks[doomCfg.rewardWorld] = true; }
+      if (doomCfg.rewardUfo && !save[doomCfg.clearedFlag]) ufoWon = doomCfg.rewardUfo;
       save[doomCfg.clearedFlag] = true;
       persist();
       bossDefeatNameEl.textContent = def.name + ' FALLS';
@@ -10579,6 +10597,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
     const firstTime = !save.bossUnlocks[def.id];
     if (firstTime) {
       save.bossUnlocks[def.id] = true;
+      if (def.id === 'eclipseSovereign') ufoWon = 'midnight';
       if (def.reward === 'overclock') { save.overclock = true; for (const k in _ocTuning) delete _ocTuning[k]; }
       if (def.id === 'nullstar' && ensurePlayer().plate === 'none') save.player.plate = 'voidbreaker';
       bossRewardKind = 'unlock';
@@ -10733,6 +10752,7 @@ root.RVIris=Object.freeze({draw,coreAt,drawRoute:flight,hide,drawCore,prewarm,ho
   function showSovereignWin() {
     // Use the existing pause clock: no drain or hidden notes while choosing.
     if (!pauseGame('victory')) return;
+    showUfoPrize($('rvWinUfo'));
     sovereignWinDialog.showModal(); $('rvWinContinue').focus();
   }
   sovereignWinDialog.addEventListener('cancel',e=>e.preventDefault());
@@ -16631,6 +16651,37 @@ void main(){
   function zeroLights() { return { lvl: (save.level || 0) >= 100, stage: (save.bestStage || 0) >= 100 }; }
   function zeroUnlocked() { const l = zeroLights(); return l.lvl && l.stage; }
   function zeroVisible() { const l = zeroLights(); return l.lvl || l.stage; }
+  // The UFO's finish. Pulse is everybody's. The other two are won from a boss, so a player who has
+  // already beaten it owns them. Looks only: the ship flies and is hit exactly the same.
+  const UFOS = [
+    { id: 'saucer', look: 0, name: 'Pulse', sub: 'Lights that keep the beat', won: () => true,
+      desc: 'Brushed steel and a copper rim, with thin lines of light that move with the music.' },
+    { id: 'midnight', look: 1, name: 'Midnight', sub: 'Black steel, copper rings', won: () => save.bossUnlocks?.eclipseSovereign === true,
+      lock: 'Defeat Eclipse Sovereign at Stage 50', desc: 'Black steel ringed with copper, in the colors of the Sovereign you beat for it.' },
+    { id: 'relic', look: 2, name: 'Relic', sub: 'Alien writing, still lit', won: () => save.planetCleared === true,
+      lock: 'Clear the hidden 9-stage gauntlet', desc: 'The writing around the hull is not yours. It lights up when the music plays.' }
+  ];
+  function craftNow() { const u = UFOS.find((v) => v.id === save.craft); return u && u.won() ? u : UFOS[0]; }
+  function craftFinish() { return craftNow().look; }                  // read by the 3D craft (hyperdrive/saucer.mjs)
+  function wearCraft(id) { save.craft = id; persist(); window.RVCubex?.gear?.repaint(); }
+  function ufoPicture(host, u, cls) {
+    const c = document.createElement('canvas'); c.width = 420; c.height = 250; c.className = cls; c.setAttribute('aria-hidden', 'true'); host.prepend(c);
+    const g = c.getContext('2d');
+    if (u.id === 'zero') { drawZeroOrb(g, 1, 210, 125, 78, 0, true); return; }
+    let tries = 0;
+    (function wait() {
+      try { if (window.RVCubex?.ready) { g.drawImage(RVCubex.card(u.look), 0, 0); return; } } catch { return; }
+      if (tries++ < 60 && (c.isConnected || tries < 3)) setTimeout(wait, 150);
+    })();
+  }
+  // Just won: shown once, on the screen that ends the fight, with a button to put it on.
+  let ufoWon = null;
+  function showUfoPrize(host) {
+    const u = UFOS.find((v) => v.id === ufoWon); ufoWon = null; host.hidden = !u; host.textContent = ''; if (!u) return;
+    const text = document.createElement('div'), name = document.createElement('b'), put = document.createElement('button');
+    name.textContent = u.name; text.append('New UFO unlocked', name); put.type = 'button'; put.textContent = 'Equip'; host.append(text, put); ufoPicture(host, u, '');
+    put.addEventListener('click', () => { wearCraft(u.id); sfxSelect(); buzz(14); put.textContent = 'Equipped'; put.disabled = true; });
+  }
   function craftIsZero() { return (save.craft === 'zero' && zeroUnlocked()); }
   // the craft, wherever it's drawn (play field, Hyperdrive chase cam, menu backdrop)
   // (named drawPlayerCraft, not drawCraft: Hyperdrive has its own local drawCraft, and a call to

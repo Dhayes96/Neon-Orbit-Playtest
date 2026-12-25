@@ -305,7 +305,7 @@ export {RIGS};
 // Three poses of the craft, close to, flattened to four tones and inked. They
 // are taken once, when Phantom Step is made ready.
 async function drawings(renderer){
- const {createSaucer}=await import('../hyperdrive/saucer.mjs'),{ship,animate}=createSaucer(),set=new T.Scene(),W=840,H=460,out=[];set.add(ship);animate(false,.6,0,0,1);ship.userData.glow.visible=false;
+ const {createSaucer,finishNow}=await import('../hyperdrive/saucer.mjs'),look=finishNow(),{ship,animate}=createSaucer(),set=new T.Scene(),W=840,H=460,out=[];set.add(ship);animate(false,.6,0,0,1);ship.userData.glow.visible=false;
  const shot=new T.WebGLRenderTarget(W,H,{samples:4,generateMipmaps:false});shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;const raw=new Uint8Array(W*H*4);
  for(const [e,at,roll,fov,tip]of[[[2.35,.10,-2.05],[-.10,.10,0],.30,62,-.10],[[-1.65,1.85,2.70],[.02,-.12,.05],-.40,58,.08],[[-2.7,-.75,-1.0],[0,.10,0],.16,60,-.55]]){
   const cam=new T.PerspectiveCamera(fov,W/H,.05,30);cam.position.set(...e);cam.lookAt(...at);cam.rotateZ(roll);cam.updateMatrixWorld();ship.rotation.set(tip,0,0);ship.updateMatrixWorld(true);await rest();
@@ -321,7 +321,7 @@ async function drawings(renderer){
   }}
   g.putImageData(img,0,0);out.push(c);await rest();
  }
- shot.dispose();ship.userData.glow.visible=true;return out;
+ shot.dispose();ship.userData.glow.visible=true;out.look=look;return out;
 }
 const FLAT=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2);
 // ------------------------------------------------------------------ the dresser
@@ -329,12 +329,15 @@ const FLAT=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2);
 // craft is on stage. `rehearse` sends a rig to the chip where nobody can see.
 export function createGear({renderer,rehearse,slow=false}){
  const shelf=new Map();let line=Promise.resolve(),shown=null,seat=null;
- const api={hold:null,art:null,inks:false,has:id=>!!RIGS[id],ready:id=>!!shelf.get(id)?.rig,get shown(){return shown},want,pose,hide};
+ const api={hold:null,art:null,inks:false,has:id=>!!RIGS[id],ready:id=>!!shelf.get(id)?.rig,get shown(){return shown},want,pose,hide,repaint};
+ // The key drawings show the ship as it is flown: another finish, another set.
+ const redraw=async()=>{try{api.art=await drawings(renderer)}catch(err){console.warn('No key drawings.',err)}};
+ function repaint(){if(api.art)line=line.catch(()=>{}).then(redraw)}
  function want(id){
   if(slow||!RIGS[id]||shelf.has(id))return;const e={id,rig:null,seat:null};shelf.set(id,e);
   line=line.catch(()=>{}).then(async()=>{
    while(api.hold?.(id))await new Promise(go=>setTimeout(go,200));
-   try{const m=await metals(renderer);await rest();const rig=await RIGS[id](m),s=new T.Group();s.add(rig.group);await rehearse(s);if(id==='phantomStep'&&!api.art)try{api.art=await drawings(renderer)}catch(err){console.warn('No key drawings.',err)}e.seat=s;e.rig=rig;s.visible=false;keep(id)}
+   try{const m=await metals(renderer);await rest();const rig=await RIGS[id](m),s=new T.Group();s.add(rig.group);await rehearse(s);if(id==='phantomStep'&&!api.art)await redraw();e.seat=s;e.rig=rig;s.visible=false;keep(id)}
    catch(err){console.warn('This power keeps its drawn look.',id,err);e.failed=true}
   });
  }

@@ -488,3 +488,32 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
   await expect(page.locator('#rvAlloyHint')).toContainText('still running');
   expect(real(errors)).toEqual([]);
 });
+test('Midnight and Relic are won from their bosses, once, and the choice is kept', async ({ page }) => {
+  test.setTimeout(240000);
+  const errors = await run(page, { level: 1 });
+  expect(await page.evaluate(() => UFOS.map((u) => u.won()))).toEqual([true, false, false]);
+  expect(await page.evaluate(() => { save.craft = 'relic'; const flown = craftFinish(); save.craft = 'saucer'; return flown; }), 'a finish that has not been won is never flown').toBe(0);
+  const eclipse = async () => {
+    await page.evaluate(() => { stage = 50; startBossEncounter(50); });
+    await page.waitForFunction(() => bossActive && activeBoss.id === 'eclipseSovereign', null, { timeout: 60000 });
+    await page.evaluate(() => { bossHealth = 0; defeatBoss(); });
+    await expect(page.locator('#rvSovereignWin')).toBeVisible({ timeout: 60000 });
+  };
+  await eclipse();
+  await expect(page.locator('#rvWinUfo')).toContainText('Midnight'); await page.click('#rvWinUfo button');
+  expect(await page.evaluate(() => [save.craft, craftFinish()])).toEqual(['midnight', 1]);
+  await page.click('#rvWinContinue'); await page.waitForFunction(() => state === 'playing' && stage === 51, null, { timeout: 30000 });
+  await eclipse(); await expect(page.locator('#rvWinUfo')).toBeHidden(); await page.click('#rvWinFinish'); await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
+  // the secret one: its card says what to do and never who has it
+  await page.evaluate(() => showScreen('settings'));
+  const card = page.locator('#craftGrid [data-ufo=relic]'); await expect(card).toContainText('hidden 9-stage gauntlet'); await expect(card).not.toContainText(/visitor/i);
+  await card.click(); expect(await page.evaluate(() => save.craft)).toBe('midnight');
+  await enter(page, 'ufo'); await page.waitForFunction(() => bossActive && activeBoss.id === 'ufo', null, { timeout: 60000 });
+  await page.evaluate(() => { if (dodge) dodge.legend = { done: true }; bossHealth = 0; defeatBoss(); });
+  await expect(page.locator('#overUfo')).toContainText('Relic', { timeout: 60000 });
+  await page.evaluate(() => showScreen('settings')); await card.click(); await expect(card).toHaveAttribute('aria-pressed', 'true');
+  if (await webgl(page)) expect(await page.evaluate(() => RVCubex.portrait.look)).toBe(2);
+  const next = await page.context().newPage(); await next.goto(page.url()); await next.waitForFunction(() => typeof craftFinish === 'function' && typeof save === 'object');
+  expect(await next.evaluate(() => [save.craft, craftFinish()])).toEqual(['relic', 2]); await next.close();
+  expect(real(errors)).toEqual([]);
+});
