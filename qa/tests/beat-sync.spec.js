@@ -124,6 +124,7 @@ async function drive(page, sc) {
     // flight before the boss fight, which takes well over 30 s. Wait as long as
     // qa/tests/odyssey.spec.js does, and log how long the boss took to arrive.
     if (sc.boss) {
+      console.log(`BEATSYNC-BUILD ${sc.name} ${await page.evaluate(() => VERSION)} lite=${await page.evaluate(() => !!window.RVGraphics?.dials?.() && window.RVGraphics.dials().world)}`);
       const t = Date.now();
       await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 150000 });
       console.log(`BEATSYNC-ARRIVAL ${sc.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);
