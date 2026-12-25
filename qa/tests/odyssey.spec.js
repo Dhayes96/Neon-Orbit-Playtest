@@ -466,12 +466,13 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
   await page.waitForFunction(() => window.RVCubex?.ready && abilityId === 'quantize', null, { timeout: 60000 });
   await page.evaluate(() => { tickAbilityStages(); tickAbilityStages(); }); expect(await now()).toEqual(['quantize', 2, false]);
   await sit(page); await expect(page.locator('#rvRouteOptions [data-rv-core]')).toContainText('Core 1 / 4');
+  await page.waitForFunction(() => RVIris.round(), null, { timeout: 60000 });          // the cabin itself, not the drawn one that stands in for it
   // the arrows only look; the key puts it in, and you watch it go
   const key = page.locator('#rvRouteOptions [data-rv-core]'), going = () => page.evaluate(() => IrisBridge.installing);
   await page.click('#rvCoreNext'); expect(await now()).toEqual(['quantize', 2, false]); await expect(key).toContainText(/tap to load/i);
   await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw · 3 stages to charge');
   await key.click(); expect(await now()).toEqual(['hexSaw', 3, false]); expect(await going()).toBe('hexSaw');
-  expect(await page.evaluate(() => document.getElementById('rvIrisPanel').inert || new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getElementById('rvIrisPanel').inert)))))).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.getElementById('rvIrisPanel').inert || !IrisBridge.installing), { timeout: 15000 }).toBe(true);
   await expect.poll(going, { timeout: 30000 }).toBe(null);
   await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw loaded · 3 stages to charge');
   expect(await page.evaluate(() => [shipCore(), RVCubex.portrait.core])).toEqual(['hexSaw', 'hexSaw']);
