@@ -28,7 +28,7 @@ const caseState = (page) => page.evaluate(() => ({
 test('before LVL 100 and stage 100: no case, no media', async ({ page }) => {
   const { errors, media } = await bootZ(page, { level: 99, bestStage: 99 });
   expect(await caseState(page)).toEqual({ visible: false, armed: false });
-  expect(await page.evaluate(() => document.getElementById('craftBlock').classList.contains('hidden'))).toBe(true);
+  expect(await page.evaluate(() => { refreshSettings(); return [...document.querySelectorAll('#craftGrid button')].map((b) => b.dataset.ufo); }), 'no word of Zero Form among the UFOs').toEqual(['saucer', 'original', 'midnight', 'relic', 'tempest']);
   expect(media, 'the secret files are not downloaded').toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -45,10 +45,10 @@ for (const [name, save, lights] of [
     const r = await page.evaluate(() => ({
       overlays: document.querySelectorAll('#zeroFiles:not(.hidden)').length, phase: ZeroFiles.phase, granted: ZeroFiles.granted,
       lvl: document.getElementById('zfLightLvl').className, stage: document.getElementById('zfLightStage').className,
-      status: document.getElementById('zfStatus').textContent, opened: save.zero.opened, craftBlock: document.getElementById('craftBlock').classList.contains('hidden')
+      status: document.getElementById('zfStatus').textContent, opened: save.zero.opened, zeroForm: (refreshSettings(), !!document.querySelector('#craftGrid [data-ufo=zero]'))
     }));
     expect(r).toEqual({ overlays: 1, phase: 'case', granted: false, lvl: 'zf-light ' + lights[0], stage: 'zf-light ' + lights[1],
-      status: 'ACCESS DENIED · 1 OF 2 CLEARANCES', opened: false, craftBlock: true });
+      status: 'ACCESS DENIED · 1 OF 2 CLEARANCES', opened: false, zeroForm: false });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => ({ open: ZeroFiles.open, state }))).toEqual({ open: false, state: 'menu' });
@@ -87,13 +87,13 @@ test('both clearances: the files open, the media loads only now, Skip lands on t
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => ({ open: ZeroFiles.open, media: ZeroFiles.media, state, armed: document.getElementById('zeroCase').classList.contains('armed') })))
     .toEqual({ open: false, media: { video: null, audio: null, failed: false, playing: false }, state: 'menu', armed: false });
-  // after a reload: still equipped, the Craft picker is there, and the saucer can come back
+  // after a reload: still equipped, it is among the UFOs, and the saucer can come back
   // (the harness seeds its save on every load, so carry the real one across the reload)
   await page.evaluate(() => sessionStorage.setItem('__pzKeep', localStorage.getItem('rhythmVoidSave.v1')));
   await page.addInitScript(() => { const k = sessionStorage.getItem('__pzKeep'); if (k) localStorage.setItem('rhythmVoidSave.v1', k); });
   await page.reload(); await page.waitForTimeout(500);
-  const after = await page.evaluate(() => { showScreen('settings'); return { craft: save.craft, zero: craftIsZero(), block: document.getElementById('craftBlock').classList.contains('hidden'), n: document.querySelectorAll('#craftGrid button').length }; });
-  expect(after).toEqual({ craft: 'zero', zero: true, block: false, n: 2 });
+  const after = await page.evaluate(() => { showScreen('settings'); return { craft: save.craft, zero: craftIsZero(), worn: document.querySelector('#craftGrid .equipped').dataset.ufo, n: document.querySelectorAll('#craftGrid button').length }; });
+  expect(after).toEqual({ craft: 'zero', zero: true, worn: 'zero', n: 6 });
   await page.click('#craftGrid button:first-child');
   expect(await page.evaluate(() => ({ craft: save.craft, zero: craftIsZero() }))).toEqual({ craft: 'saucer', zero: false });
   expect(errors.filter((e) => !/project-zero/.test(e)), 'no page errors (a missing media file is reported, not thrown)').toEqual([]);

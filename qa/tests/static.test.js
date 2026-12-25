@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const src = fs.readFileSync(require('path').resolve(process.env.GAME_DIR || require('path').resolve(__dirname, '../..'), 'index.html'), 'utf8');
 
+const ABILITY_IDS = ['quantize', 'hexSaw', 'triLaser', 'prismGuard', 'eventHorizon', 'phantomStep', 'bigBang', 'starWarrior'];
 test('Conductor.swing() returns the same swing the sequencer uses (not the never-assigned music.active.prof)', () => {
   const m = src.match(/swing\(\)\s*\{[\s\S]*?\n    \}/);
   assert.ok(m, 'Conductor.swing() not found');
@@ -240,7 +241,7 @@ test('a Hyperdrive dodge is longer to watch, never longer in the game\'s own tim
   }
 });
 test('the cabin is whole at every screen shape, and its cradles are where the cores are hung', async () => {
-  const { cabin, CRADLES } = await load('assets/cabin.mjs'), T = await load('hyperdrive/vendor/three.module.min.js');
+  const { cabin, CRADLES } = await load('assets/cabin.mjs'), { LIVERY } = await load('hyperdrive/livery.mjs'), T = await load('hyperdrive/vendor/three.module.min.js');
   const seats = src.match(/const seats=\[([^\]]+)\]/); assert.ok(seats, 'the overlay names its seats'); assert.deepStrictEqual(seats[1].split(',').map(Number), CRADLES);
   for (const [w, h] of [[1280, 720], [390, 844], [844, 390], [1024, 768]]) {
     const width = Math.min(620, w * .87), height = Math.max(166, Math.min(216, h * .225)), top = Math.round(h - height - Math.max(12, h * .069)), f = h * 1.3025, y0 = (h * .5 - top) * .72 / f, y1 = (h * .5 - top - height) * .62 / f;
@@ -248,7 +249,7 @@ test('the cabin is whole at every screen shape, and its cradles are where the co
     g.traverse((o) => { if (!o.geometry) return; const p = o.geometry.attributes.position, i = o.geometry.index; for (const a of Object.values(o.geometry.attributes)) for (let k = 0; k < a.array.length; k++) if (!Number.isFinite(a.array[k])) assert.fail('a point nowhere, at ' + w + 'x' + h); if (i) { tris += i.count / 3; for (let k = 0; k < i.count; k++) if (i.array[k] >= p.count) assert.fail('a loose index'); }
       // nothing solid stands between the pilot and the window; what is worn at the front stays with the tray
       if (o.material.name === 'Cabin • alloy') { const tray = !grown++ ? -9 : y0 * (.80 / .72) + .10; for (let k = 0; k < p.count; k++) assert.ok(p.getY(k) < Math.max(.02, tray), 'metal in the window at ' + w + 'x' + h); } });
-    assert.ok(tris > 60000 && tris < 110000, tris + ' triangles'); g.userData.update(1); for (const id of ['stock', 'hellgrid', 'voidblack', 'whitegrid']) g.userData.paint(id); g.userData.cores([[151, 218, 252], null, null, null, null, null, null, [1, 2, 3]]);
+    assert.ok(tris > 60000 && tris < 110000, tris + ' triangles'); g.userData.update(1); for (const id of [null, ...Object.keys(LIVERY)]) g.userData.dress(null, id, 9); g.userData.dress('hexSaw', 'triLaser', .6); g.userData.cores([[151, 218, 252], null, null, null, null, null, null, [1, 2, 3]]);
   }
 });
 test('every power has its armour, and a flight without it keeps the drawn look', async () => {
@@ -257,15 +258,67 @@ test('every power has its armour, and a flight without it keeps the drawn look',
   assert.strictEqual(typeof RIGS.sawVolley, 'function'); assert.strictEqual(typeof RIGS.bigBang, 'function');
   const none = createGear({ renderer: {}, rehearse: async () => {}, slow: true }); none.want('quantize'); assert.strictEqual(none.ready('quantize'), false); none.hide();
 });
-test('the antigravity steam: full on a real graphics chip, a third of it on low, none baked into the flat picture', async () => {
+test('the UFO is hull, glass and lamps, with nothing drifting round it', async () => {
   const any = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : () => any, set: () => true });
   const had = [globalThis.document, globalThis.window]; globalThis.document = { createElement: () => ({ getContext: () => any }) }; globalThis.window = globalThis;
   try {
-    const { createSaucer } = await load('hyperdrive/saucer.mjs'), { ship, animate } = createSaucer(), [steam, motes] = ship.userData.mist, s = steam.geometry.attributes.s.array;
-    globalThis.RVField = { plain: false }; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible, steam.geometry.instanceCount], [true, true, 44]);
-    globalThis.RVField = { plain: true }; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible, steam.geometry.instanceCount], [true, false, 18]);
-    ship.userData.dry = true; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible], [false, false]);
-    // however few are drawn, they are spread evenly round the rim and over their lives
-    for (const n of [18, 44]) for (const k of [0, 1]) { const q = [0, 0, 0, 0]; for (let i = 0; i < n; i++) q[Math.min(3, Math.floor(s[i * 4 + k] * 4))]++; assert.ok(Math.min(...q) >= n / 4 - 2.6, q.join()); }
-  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.RVField; }
+    const { createSaucer } = await load('hyperdrive/saucer.mjs'), { ship, animate } = createSaucer(), { body, glow } = ship.userData, parts = [];
+    ship.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) parts.push(o); });
+    assert.deepStrictEqual([ship.children, parts.length, parts.some((o) => o.isPoints)], [[body, glow], 2, false]);
+    // the hull lights keep the song's beat, and hold still for reduced motion
+    const beat = body.children[0].material.uniforms.beat;
+    globalThis.musicBeatFloat = () => 12; animate(false, 0.4); assert.strictEqual(beat.value, 1);
+    globalThis.musicBeatFloat = () => 12.5; animate(false, 0.4); assert.strictEqual(beat.value, 0.25);
+    animate(true, 0.4); assert.strictEqual(beat.value, 0);
+  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.musicBeatFloat; }
+});
+test('every core has a livery, only Tempest carries steam, and it wears the core like the rest', async () => {
+  const any = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : () => any, set: () => true });
+  const had = [globalThis.document, globalThis.window]; globalThis.document = { createElement: () => ({ getContext: () => any }) }; globalThis.window = globalThis;
+  try {
+    const { LIVERY } = await load('hyperdrive/livery.mjs'), { cores } = await load('titans/trophies.mjs'), { createSaucer } = await load('hyperdrive/saucer.mjs');
+    assert.deepStrictEqual(Object.keys(LIVERY).sort(), Object.keys(cores).filter((id) => ABILITY_IDS.includes(id)).sort()); assert.deepStrictEqual(Object.keys(LIVERY).sort(), [...ABILITY_IDS].sort());
+    const parts = (look, core) => { globalThis.craftFinish = () => look; globalThis.shipCore = () => core; const { ship, animate } = createSaucer(); animate(false, 0.4); let n = 0, loose = 0; ship.traverse((o) => { if (o.visible && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { n++; loose += +!!o.isPoints; } }); return { ship, animate, n, loose }; };
+    for (const look of [0, 1, 2, 3]) for (const core of ['none', 'triLaser']) assert.strictEqual(parts(look, core).n, 2, 'finish ' + look);
+    assert.ok(parts(4, 'triLaser').n > 2, 'the last one brings its weather');
+  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.craftFinish; delete globalThis.shipCore; }
+});
+test('a core goes into the drive: it leaves its place, ends in the seat, and the colour goes out once', async () => {
+  const { plan, story, when, LENGTH, BEATS, SEAT } = await load('assets/drive-bay.mjs');
+  assert.ok(LENGTH.quick < LENGTH.full * .6, 'a swap in the middle of a run is the short one'); assert.ok(LENGTH.full < 7.5);
+  const flat = (o, n = []) => { for (const v of Object.values(o)) if (typeof v === 'number') n.push(v); else if (v && typeof v === 'object') flat(v, n); return n; };
+  for (const kind of ['full', 'quick']) for (const tall of [false, true]) {
+    const from = [-.6, -.022, -.527], seen = []; let front = -2, out = 0, lit = [], up = false;
+    for (let t = 0; t <= LENGTH[kind] + 1e-9; t += 1 / 60) {
+      const s = story(kind, t), p = plan(s, { from, look: [.3, -.2], tall }); assert.ok(flat(p).every(Number.isFinite), kind + ' ' + t.toFixed(2)); seen.push(p);
+      if (p.phase === 'in' && s < BEATS.home) { assert.ok(p.front >= front - 1e-9, 'the colour never goes back'); front = p.front; } else if (p.phase === 'out') out++;
+      // a flash is a rise past half strength of what a flash can be; never more than three in any second
+      const on = p.flash > .18; if (on && !up) lit.push(t); up = on;
+    }
+    assert.ok(out / 60 > 1.2, 'you see it from outside'); for (const t of lit) assert.ok(lit.filter((x) => x >= t && x < t + 1).length <= 3, 'too many flashes in a second');
+    const a = seen[0].core.at, z = plan(BEATS.engage, { from }).core.at; for (let i = 0; i < 3; i++) { assert.ok(Math.abs(a[i] - from[i]) < .04); assert.ok(Math.abs(z[i] - SEAT[i]) < .02); }
+    for (const [i, k] of ['lift', 'over', 'seated', 'engage', 'out', 'home', 'end'].entries()) { const t = when(kind, k); assert.ok(Math.abs(story(kind, t) - BEATS[k]) < .02, k + ' ' + t); if (i) assert.ok(t > when(kind, 'lift')); }
+  }
+});
+test('switching cores in the cockpit never makes or loses charge', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), cut = (a, b) => { const i = page.indexOf(a), j = page.indexOf(b, i); assert.ok(i > 0 && j > i, a); return page.slice(i, j); };
+  const run = new Function(`let abilityId='quantize',abHeld=0,abStagesLeft=4,abReady=false,abActive=false,abUsedThisRun=false,abUsesLeft,abBossDmgLeft,abUntil,abHoldStart,abHoldProgress,abFlash,abLoopTimer,riftOpen=false;
+    const T={quantize:{stages:4},hexSaw:{stages:5},triLaser:{stages:6},eventHorizon:{stages:7}},save={},owned=new Set(['quantize','hexSaw','triLaser','eventHorizon']);
+    const entitledCore=id=>owned.has(id),tuningFor=id=>T[id]||null,abTuning=()=>tuningFor(abilityId),riftEarned=()=>riftOpen,persist=()=>{},updateAbilityHud=()=>{},Fleet={prewarm(){}},showToast=()=>{},tone=()=>{},theme={},ABILITIES=new Proxy({},{get:()=>({name:''})}),bossActive=false,state='levelup',$=()=>null;
+    ${cut('  function swapCore(id){', '  // Original beatless pad.')}
+    ${cut('  function tickAbilityStages(fromBoss) {', '  // betweenStages:')}
+    return {swapCore,clear:n=>{while(n--)tickAbilityStages()},spend(){abReady=false;abHeld=0;abStagesLeft=abTuning().stages},busy(v){abActive=v},rift(){riftOpen=true},save,get now(){return [abilityId,abStagesLeft,abReady]}};`);
+  const g = run();
+  g.clear(3); assert.deepStrictEqual(g.now, ['quantize', 1, false]);
+  assert.ok(g.swapCore('triLaser')); assert.deepStrictEqual(g.now, ['triLaser', 3, false]); assert.strictEqual(g.save.equippedAbility, 'triLaser');
+  for (const id of ['hexSaw', 'quantize', 'hexSaw', 'triLaser', 'quantize']) g.swapCore(id);
+  assert.deepStrictEqual(g.now, ['quantize', 1, false], 'going round the cabin changes nothing');
+  g.clear(1); assert.deepStrictEqual(g.now, ['quantize', 0, true]);
+  g.swapCore('hexSaw'); assert.deepStrictEqual(g.now, ['hexSaw', 1, false]); g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 0, true]);
+  g.spend(); g.swapCore('triLaser'); assert.deepStrictEqual(g.now, ['triLaser', 6, false], 'one spent core empties them all');
+  g.busy(true); assert.strictEqual(g.swapCore('quantize'), false); g.busy(false);
+  assert.strictEqual(g.swapCore('bigBang'), false, 'a core that has not been won'); assert.strictEqual(g.swapCore('triLaser'), false);
+  g.clear(6); assert.deepStrictEqual(g.now, ['triLaser', 0, true]);
+  g.spend(); g.rift(); g.swapCore('eventHorizon'); assert.deepStrictEqual(g.now, ['eventHorizon', 0, true], 'the Rift stays a permanent destination');
+  g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 4, false]);
 });

@@ -33,12 +33,12 @@
     }
     c.restore();
   }
-  // The antigravity steam of the 3D craft (hyperdrive/saucer.mjs), for skies that are painted:
+  // The steam that Tempest rides on (hyperdrive/tempest.mjs), for skies that are painted:
   // a few soft billows, made once per paint, spilling over the rim and thinning out below it.
-  const DUSK={hellgrid:'255,150,60',voidblack:'104,96,255',whitegrid:'150,214,255'},clouds=new Map();
-  function billows(paint){
-    let q=clouds.get(paint);if(q)return q;q=[];let k=11;const rnd=()=>{k=(k*16807)%2147483647;return k/2147483647};
-    const low=DUSK[paint]||'136,84,255';
+  const clouds=new Map();
+  function billows(){
+    let q=clouds.get(0);if(q)return q;q=[];let k=11;const rnd=()=>{k=(k*16807)%2147483647;return k/2147483647};
+    const low='136,84,255';
     for(let n=0;n<4;n++){
       const e=document.createElement('canvas');e.width=e.height=112;const g=e.getContext('2d');
       for(let i=0;i<34;i++){
@@ -47,10 +47,10 @@
       }
       q.push(e);
     }
-    clouds.set(paint,q);return q;
+    clouds.set(0,q);return q;
   }
-  function steam(c,x,y,r,t,side,{beat=0,moving=true,paint='stock',plain=false,alpha=1}={}){
-    const q=billows(paint),N=plain?13:22,u1=r/1.59,s=moving?t%600:0;c.save();c.globalCompositeOperation='source-over';
+  function steam(c,x,y,r,t,side,{beat=0,moving=true,plain=false,alpha=1}={}){
+    const q=billows(),N=plain?13:22,u1=r/1.59,s=moving?t%600:0;c.save();c.globalCompositeOperation='source-over';
     for(let i=0;i<N;i++){
       const w=(i*.7548)%1,u=((i+.5*w)/N+s*.17*(.75+.5*((i*.569)%1)))%1,a=((i*.61803)%1)*tau+s*.16+u*(.5+.5*w),z=cos(a);
       if((z<0?-1:1)!==side)continue;

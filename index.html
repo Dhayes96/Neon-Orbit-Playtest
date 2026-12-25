@@ -828,6 +828,17 @@
     .ability-swatch.has-core { padding-right: 62px; min-height: 74px; }
     .ability-swatch.locked .ab-core { filter: grayscale(1) brightness(0.35); }
     .ability-swatch .ab-lock { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--c3); margin-top: 2px; }
+    /* the UFOs: one to a row, so each has room for its picture */
+    #craftGrid { grid-template-columns: 1fr; }
+    #craftGrid .ability-swatch { min-height: 78px; justify-content: center; padding-left: 132px; }
+    .ab-ufo { position: absolute; left: 8px; top: 50%; width: 116px; height: 69px; transform: translateY(-50%); pointer-events: none; }
+    .ufo-prize { display: flex; align-items: center; gap: 10px; margin: 14px auto 0; padding: 8px 12px 8px 8px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.05); text-align: left; max-width: 380px; }
+    .ufo-prize[hidden] { display: none; }
+    .ufo-prize canvas { width: 92px; height: 55px; flex: none; }
+    .ufo-prize div { flex: 1; min-width: 0; font-size: 12px; line-height: 1.3; opacity: 0.95; }
+    .ufo-prize b { display: block; font-size: 16px; letter-spacing: 0.02em; }
+    .ufo-prize button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid currentColor; background: none; color: inherit; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .ufo-prize button:disabled { opacity: 0.75; cursor: default; border-color: transparent; padding: 0 4px; }
     .ability-swatch.ab-none { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; min-height: 0; }
     .theme-swatch {
       appearance: none; border: 2px solid rgba(255,255,255,0.14); border-radius: 18px;
@@ -1587,9 +1598,6 @@ html[data-rift-running] #pauseOverlay {visibility:hidden}
 .iris-scene canvas,.iris-scene .iris-bake {position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 
 .iris-scene .iris-note {position:absolute;right:var(--right);top:70%;font:600 11px/1 system-ui;color:#dff7ff;background:#070a17d9;padding:5px 8px;border-radius:5px}
-.iris-scene[data-paint="hellgrid"] .iris-hull{filter:hue-rotate(47deg) saturate(1.35)}
-.iris-scene[data-paint="voidblack"] .iris-hull{filter:hue-rotate(-65deg) saturate(.46) brightness(.68)}
-.iris-scene[data-paint="whitegrid"] .iris-hull{filter:hue-rotate(-90deg) saturate(.32) brightness(1.52)}
 #rvBridge.rv-iris #rvIrisPanel {
   position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom);
   margin:auto; max-width:760px; height:calc(var(--deck) - 15px);
@@ -1669,22 +1677,6 @@ html[data-rift-running] #pauseOverlay {visibility:hidden}
 #rvBridge.rv-iris .rv-iris-tools{display:grid;max-width:100%;gap:5px}
 #rvBridge.rv-iris .rv-iris-actions{max-width:100%}
 #rvBridge.rv-iris-route .rv-iris-actions{max-width:500px}
-#rvBridge.rv-iris #rvIrisSkin{padding:0;border:0;background:transparent;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#rvIrisSkin button{
-  --tint:#ff77ce;position:relative;min-width:0;display:grid;align-content:center;justify-items:center;
-  font:650 clamp(13px,1.8vh,16px)/1.15 system-ui;gap:6px;min-height:46px;touch-action:manipulation;
-  color:#e2e9ff;cursor:pointer;border:1px solid #47475b;border-radius:9px;padding:6px 2px;
-  background:linear-gradient(#242437,#090c18);box-shadow:0 3px 0 #02040b,inset 0 1px 1px #afa9e328;
-}
-#rvIrisSkin button::before{content:"";width:44%;height:3px;background:var(--tint);border-radius:8px;box-shadow:0 0 7px var(--tint)}
-#rvIrisSkin [data-alloy="hellgrid"]{--tint:#ff7455}
-#rvIrisSkin [data-alloy="voidblack"]{--tint:#8e8bff}
-#rvIrisSkin [data-alloy="whitegrid"]{--tint:#defaff}
-#rvIrisSkin button[data-locked="true"]::after{
-  content:"";position:absolute;right:5px;top:5px;width:8px;height:10px;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 10'%3E%3Cpath d='M2 5V3a2 2 0 0 1 4 0v2' stroke='%23acb1c8' fill='none'/%3E%3Crect y='4' width='8' height='6' rx='1.5' fill='%23acb1c8'/%3E%3C/svg%3E");
-}
-#rvIrisSkin button[aria-pressed="true"] {border-color:var(--tint);color:var(--tint);background:#111322;box-shadow:0 0 6px #3383a720,inset 0 0 15px #383257}
 #rvAlloyHint {font:500 clamp(12px,1.65vh,15px)/1.25 system-ui;color:#b8c9e0;margin:1px 0}
 #rvBridge.rv-iris #rvIrisLook:focus-visible {outline:0}
 #rvBridge.rv-iris #rvIrisLook:focus-visible+#rvIrisPanel #rvIrisBadge {border-color:#68dbec}
@@ -1694,7 +1686,6 @@ html[data-rift-running] #pauseOverlay {visibility:hidden}
   #rvBridge.rv-iris:not(.rv-iris-route){--deck:154px}
   #rvBridge.rv-iris #rvIrisBadge{min-height:36px;font-size:10px;border-radius:7px}
   #rvIrisBadge b {font-size:13px;margin-top:0}
-  #rvBridge.rv-iris #rvIrisSkin,#rvIrisSkin button{min-height:33px;padding:1px 0;gap:3px}
   #rvBridge.rv-iris .rv-iris-tools{gap:1px}
   #rvBridge.rv-iris #rvIrisPanel{gap:3px}
   #rvAlloyHint{font-size:11px;margin:0}
@@ -1817,7 +1808,6 @@ body.rv-first-jump :is(#bossHud,#bossHail,#bossDefeatBanner,#toast,#audioHint,#l
 #rvBridge.rv-iris #rvIrisPanel button[aria-pressed=true]{border-color:var(--tint,#68faff);background:linear-gradient(#021322,#12344a);box-shadow:inset 0 0 12px #000,0 2px 0 #38536b;transform:translateY(2px)}
 #rvBridge.rv-iris #rvIrisPanel button:is(:active,.depressed){transform:translateY(5px)!important;box-shadow:inset 0 2px 6px #0009,0 1px 0 #274052!important;filter:brightness(1.35)}
 #rvBridge.rv-iris #rvIrisPanel .rv-iris-tools{gap:8px}
-#rvBridge.rv-iris #rvIrisPanel #rvIrisSkin button{min-height:44px;gap:5px}
 #rvBridge.rv-iris #rvIrisPanel #rvIrisCenter,#rvBridge.rv-iris #rvIrisPanel #rvIrisExit{flex:0 1 24%}
 #rvBridge.rv-iris #rvIrisPanel #rvRouteConfirm{flex:1 0 43%}
 #rvBridge.rv-iris[data-station=route] #rvIrisPanel #rvRouteConfirm{text-transform:uppercase;letter-spacing:.025em}
@@ -1838,7 +1828,6 @@ body.rv-first-jump :is(#bossHud,#bossHail,#bossDefeatBanner,#toast,#audioHint,#l
 @media(max-height:710px) and (min-height:521px){
  #rvBridge[data-station=equip] #rvRouteSummary {display:none}
  #rvBridge.rv-iris #rvIrisPanel .rv-iris-tools {gap:5px}
- #rvBridge.rv-iris #rvIrisPanel #rvIrisSkin button{min-height:40px}
  #rvBridge.rv-iris #rvIrisPanel button.btn{min-height:42px}
 }
 
@@ -1866,6 +1855,24 @@ body.rv-first-jump :is(#bossHud,#bossHail,#bossDefeatBanner,#toast,#audioHint,#l
 @media(max-width:450px),(max-height:710px){#rvCoreReadout{font-size:12px}}
 @media(min-width:375px) and (min-height:711px){#rvCoreReadout{font-size:clamp(13px,1.62vh,14px);padding:1px 0}}
 @media(max-width:355px){#rvCoreReadout{font-size:11px}}
+/* The same dial in the pause cabin: one more row, so everything round it closes up. */
+#rvBridge.rv-iris #rvIrisPanel.core-rig{gap:clamp(4px,.8vh,8px)}
+#rvBridge.rv-iris #rvIrisPanel.core-rig #rvRouteOptions{flex:0 0 44px;min-height:44px}
+#rvBridge.rv-iris #rvIrisPanel.core-rig .rv-iris-tools{gap:3px}
+#rvBridge.rv-iris #rvIrisPanel.core-rig #rvAlloyHint{flex:none;line-height:1.25;position:relative;z-index:1}
+#rvBridge.rv-iris #rvIrisPanel.core-rig #rvRouteOptions button[data-rv-core=triLaser]{--key:#ff9a86}
+#rvBridge.rv-iris #rvIrisPanel.core-rig #rvRouteOptions button[data-rv-core=prismGuard]{--key:#d7a6ff}
+#rvBridge.rv-iris #rvIrisPanel.core-rig #rvRouteOptions button[data-rv-core=phantomStep]{--key:#ffd58a}
+/* The core on the dial is only looked at until its key is pressed. */
+#rvBridge.rv-iris #rvIrisPanel #rvRouteOptions button.load{border-color:var(--key,#7cebff);color:#fff;background:linear-gradient(#24405a,#10233a);box-shadow:0 0 14px color-mix(in srgb,var(--key,#7cebff) 45%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--key,#7cebff) 60%,transparent)}
+#rvBridge.rv-iris #rvIrisPanel #rvRouteOptions button.load span{color:var(--key,#7cebff);opacity:1}
+@media(prefers-reduced-motion:no-preference){#rvBridge.rv-iris #rvIrisPanel #rvRouteOptions button.load{animation:rvLoadKey 1.5s ease-in-out infinite}}
+@keyframes rvLoadKey{50%{filter:brightness(1.35)}}
+/* While a core goes into the drive there is nothing to press but "enough". */
+#rvBridge.rv-installing #rvIrisPanel,#rvBridge.rv-installing #rvBridgeTitle,#rvBridge.rv-installing #rvCoreVoice,#rvBridge.rv-installing #rvIrisExit{opacity:0!important;pointer-events:none!important}
+#rvBridge #rvIrisPanel{transition:opacity .28s}
+#rvInstallSkip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:6;font:600 13px/1 system-ui,sans-serif;letter-spacing:.04em;color:#d8e6f6b8;text-shadow:0 1px 4px #000;pointer-events:none;opacity:0;transition:opacity .4s}
+#rvBridge.rv-installing #rvInstallSkip{opacity:1}
 @media(max-height:520px){
  #rvBridge.rv-iris #rvIrisPanel.has-core{
   grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto;gap:4px 8px
@@ -1873,7 +1880,6 @@ body.rv-first-jump :is(#bossHud,#bossHail,#bossDefeatBanner,#toast,#audioHint,#l
  #rvBridge.rv-iris #rvIrisPanel.has-core #rvIrisBadge{grid-area:1/1}
  #rvBridge.rv-iris #rvIrisPanel.has-core #rvCoreReadout{grid-area:2/1}
  #rvBridge.rv-iris #rvIrisPanel.has-core .rv-iris-tools:not([hidden]){display:contents}
- #rvBridge.rv-iris #rvIrisPanel.has-core #rvIrisSkin,
  #rvBridge.rv-iris #rvIrisPanel.has-core #rvRouteOptions{grid-area:1/2}
  #rvBridge.rv-iris #rvIrisPanel.has-core #rvAlloyHint,
  #rvBridge.rv-iris #rvIrisPanel.has-core #rvRouteSummary{grid-area:3/1;font-size:11px}
@@ -2029,6 +2035,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
     <p>The Sovereign gives up the key. Gate after gate opens, and worlds that have been alone for two hundred years start answering each other.</p>
     <p>The forty-first gate stays sealed. You leave it that way.</p>
     <p id="rvSovereignHint">The call that woke you is still broadcasting. None of the forty sent it.</p>
+    <div class="ufo-prize" id="rvWinUfo" hidden></div>
     <div class="rv-win-actions">
       <button type="button" class="btn" id="rvWinContinue">Continue the run</button>
       <button type="button" class="btn ghost" id="rvWinFinish">Finish run</button>
@@ -2039,6 +2046,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
     <div id="rvBridgeCountdown" role="status" hidden></div>
     <p id="rvCoreVoice" role="status" hidden></p>
     <div id="rvIrisLook" hidden tabindex="0" aria-label="Look around the cockpit"></div>
+    <div id="rvInstallSkip" aria-hidden="true">Tap to skip</div>
     <section id="rvIrisPanel" hidden aria-label="Iris Bridge controls">
       <div id="rvIrisBadge" class="instrument-row" aria-label="Run instruments">
         <div>Stage<b id="rvFlightStage"></b></div>
@@ -2052,12 +2060,6 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
       </div>
       <div id="rvRouteSummary" hidden aria-live="polite"></div>
       <div class="rv-iris-tools">
-        <div id="rvIrisSkin" role="group" aria-label="Cabin lighting">
-          <button type="button" data-alloy="stock">Iris</button>
-          <button type="button" data-alloy="hellgrid">Cinder</button>
-          <button type="button" data-alloy="voidblack">Dusk</button>
-          <button type="button" data-alloy="whitegrid">Frost</button>
-        </div>
         <div id="rvAlloyHint" role="status"></div>
       </div>
       <div class="rv-iris-actions">
@@ -2387,8 +2389,8 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
         <div class="seg-desc" id="abilityDesc"></div>
       </div>
 
-      <div class="setting-block hidden" id="craftBlock">
-        <div class="setting-title">Craft</div>
+      <div class="setting-block" id="craftBlock">
+        <div class="setting-title">Your UFO</div>
         <div class="ability-grid" id="craftGrid"></div>
         <div class="seg-desc" id="craftDesc"></div>
       </div>
@@ -2492,6 +2494,7 @@ html[data-flight="active"] body.rv-approach #pauseBtn{visibility:hidden;pointer-
       </div>
 
       <p class="subtitle" id="overSub">You burned out the orbit.</p>
+      <div class="ufo-prize" id="overUfo" hidden></div>
 
       <!-- Headline stat trio -->
       <div class="stats-row">
@@ -3690,9 +3693,21 @@ function createContinuity(){
     if(abActive)endAbility('travel');
     abilityId=id;
     abActive=false;abUsesLeft=abBossDmgLeft=abUntil=abHoldStart=abHoldProgress=abFlash=abLoopTimer=0;
-    abReady=true;abUsedThisRun=false;abStagesLeft=0;
+    abReady=true;abUsedThisRun=false;abStagesLeft=0;abHeld=Math.max(abHeld,tuningFor(id)?.stages||0);
     if(remember){save.equippedAbility=id;persist();}
     updateAbilityHud();
+    return true;
+  }
+  // Another core, mid-run. No charge is ever made or lost by it: every stage cleared since a
+  // power was last spent counts towards whichever core is loaded. Never while one is running.
+  function swapCore(id){
+    if(id===abilityId||abActive||!entitledCore(id))return false;
+    abilityId=id;
+    abUsesLeft=abBossDmgLeft=abUntil=abHoldStart=abHoldProgress=abFlash=abLoopTimer=0;
+    abStagesLeft=id==='eventHorizon'&&riftEarned()?0:Math.max(0,tuningFor(id).stages-abHeld);
+    abReady=!abStagesLeft;
+    if(id==='bigBang')Fleet.prewarm();
+    save.equippedAbility=id;persist();
     return true;
   }
   // Original beatless pad. One voice bank follows the bridge lifecycle.
@@ -3729,9 +3744,45 @@ function createContinuity(){
       g.linearRampToValueAtTime(on?.105*(save.settings.musicVolume??68)/100:0,now+(on?.76:.32));
       if(!on)timer=setTimeout(()=>{if(!active)destroy()},410);
     }
-    document.addEventListener('visibilitychange',()=>play(IrisBridge.visible&&!IrisBridge.engaged));
+    // A core leaves its cradle, crosses the cabin and locks into the well. The run's own
+    // effects are silent while it is held, so this goes straight to the output.
+    function latch(calm){
+      const ctx=audioCtx;if(!ctx||!masterGain||!save.settings.sfx||ctx.state!=='running')return;
+      const n=ctx.currentTime+.01,end=calm?.04:.58,out=ctx.createGain();out.gain.value=.5;out.connect(masterGain);
+      const voice=(type,a,b,at,len,level)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(a,n+at);o.frequency.exponentialRampToValueAtTime(b,n+at+len);g.gain.setValueAtTime(.0001,n+at);g.gain.exponentialRampToValueAtTime(level,n+at+Math.min(.03,len*.3));g.gain.exponentialRampToValueAtTime(.0001,n+at+len);o.connect(g);g.connect(out);o.start(n+at);o.stop(n+at+len+.02)};
+      if(!calm)voice('sine',146.8,440,0,.60,.10);
+      voice('sine',98,36,end,.34,.34);voice('triangle',293.7,220,end,.10,.12);voice('sine',587.3,587.3,end+.05,.50,.07);voice('sine',880,880,end+.09,.55,.045);
+      setTimeout(()=>out.disconnect(),1700);
+    }
+    // The whole scene, laid out in advance on the audio clock: servos, clamps, the climb, and the core
+    // taking hold on a chord of its own. `hush` ends it when the player has seen enough.
+    let scene=null;
+    const ROOT={quantize:98,hexSaw:87.3,triLaser:73.4,prismGuard:110,eventHorizon:65.4,phantomStep:123.5,bigBang:82.4,starWarrior:92.5};
+    function drive(kind,id,outside){
+      hush();const ctx=audioCtx,at=k=>window.RVIris?.beat?.(kind,k)||0;if(!ctx||!masterGain||!save.settings.sfx||ctx.state!=='running')return;
+      const n=ctx.currentTime+.02,bus=ctx.createGain(),comp=ctx.createDynamicsCompressor();bus.gain.value=.62;bus.connect(comp);comp.connect(masterGain);const live=[];scene={bus,live,ctx};
+      const env=(g,t,len,level,rise=.01)=>{g.gain.setValueAtTime(.0001,n+t);g.gain.exponentialRampToValueAtTime(level,n+t+rise);g.gain.exponentialRampToValueAtTime(.0001,n+t+Math.max(len,rise+.02))};
+      const osc=(type,a,b,t,len,level,rise,pan=0)=>{const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner?.();o.type=type;o.frequency.setValueAtTime(a,n+t);o.frequency.exponentialRampToValueAtTime(b,n+t+len);env(g,t,len,level,rise);o.connect(g);if(p){p.pan.value=pan;g.connect(p);p.connect(bus)}else g.connect(bus);o.start(n+t);o.stop(n+t+len+.05);live.push(o)};
+      const noise=(t,len,level,f0,f1,q=1,rise=.01)=>{const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),size=Math.ceil(ctx.sampleRate*Math.min(2,len+.1)),b=ctx.createBuffer(1,size,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<size;i++)d[i]=Math.random()*2-1;s.buffer=b;s.loop=true;f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(f0,n+t);f.frequency.exponentialRampToValueAtTime(f1,n+t+len);env(g,t,len,level,rise);s.connect(f);f.connect(g);g.connect(bus);s.start(n+t);s.stop(n+t+len+.05);live.push(s)};
+      const R=ROOT[id]||98,L=at('lift'),O=at('over'),S=at('seated'),E=at('engage'),X=at('out'),H=at('home');
+      osc('sine',R*2,R*4,0,O,.05,O*.4);noise(L*.6,O-L*.4,.05,500,1500,2.5,.2);                                     // out of its cradle
+      noise(L+.1,(O-L)*.9,.09,260,150,4,.12);osc('sawtooth',58,74,L+.1,(O-L)*.9,.030,.1);osc('square',116,150,O*.72,.30,.018,.03);  // the hatch, the cage
+      osc('sine',R*4,R*1.5,O,S-O,.06,.1);
+      for(const [d,v] of [[0,1],[.045,.6]]){noise(S+d,.12,.34*v,2600,900,1.2);osc('triangle',430,180,S+d,.16,.16*v);osc('sine',120,38,S+d,.30,.42*v);osc('sine',1870,1840,S+d,.34,.05*v)}      // the claws
+      osc('sawtooth',R*.5,R*2,S+.05,E-S,.055,(E-S)*.9);osc('sine',R,R*6,S+.05,E-S,.075,(E-S)*.92);noise(S+.05,E-S,.10,300,5200,1.6,(E-S)*.92);                                             // the climb
+      osc('sine',R,24,E,1.5,.85);osc('sine',46,30,E,2.1,.50,.02);noise(E,.55,.34,5200,240,.7);noise(E,1.9,.10,900,140,.8,.04);
+      for(const [k,p,v] of [[1,0,.13],[1.5,-.5,.09],[2,.5,.09],[3,-.3,.055],[4,.3,.045],[5,0,.020]]){osc('sawtooth',R*k*.997,R*k,E,2.6,v*.34,.03,p);osc('sine',R*k*2,R*k*2.003,E+.02,3.1,v*.7,.05,-p)}
+      if(outside){noise(X,.9,.20,300,2600,.9,.35);osc('sine',R*.5,R*.25,X,1.5,.30,.05);osc('sine',R*8,R*8.02,X+.75,1.4,.030,.06);osc('sawtooth',70,190,X+.8,1.1,.05,.4);noise(X+.8,1.3,.16,180,1400,.8,.5)}
+      noise(H-.12,.5,.08,2200,400,.8,.1);
+      const end=(H+1.6)*1000,own=scene;setTimeout(()=>{if(scene===own){scene=null;bus.disconnect();comp.disconnect()}},end+1500);
+    }
+    function hush(){
+      const s=scene;if(!s)return;scene=null;const now=s.ctx.currentTime;s.bus.gain.cancelScheduledValues(now);s.bus.gain.setTargetAtTime(.0001,now,.09);
+      setTimeout(()=>{for(const o of s.live)try{o.stop()}catch{}s.bus.disconnect()},600);
+    }
+    document.addEventListener('visibilitychange',()=>{hush();play(IrisBridge.visible&&!IrisBridge.engaged)});
     window.addEventListener('pagehide',destroy);
-    return {play,get output(){return bank?.bus},get sources(){return bank?.voices.length||0}};
+    return {play,latch,drive,hush,get output(){return bank?.bus},get sources(){return bank?.voices.length||0}};
   })();
   const CORE_VOICES={
     cubex:'Pass. You are cleared to fly. I was ordered to erase these coordinates. I kept a copy.',
@@ -3740,12 +3791,44 @@ function createContinuity(){
     vantaPrism:'Record restored. World Forty-One was already lost when the alarm sounded. The architect knew, and told no one.'
   };
   const IrisBridge=(()=>{
-    const look=$('rvIrisLook'), panel=$('rvIrisPanel'), skins=$('rvIrisSkin'), order=$('rvRouteOptions'),
+    const look=$('rvIrisLook'), panel=$('rvIrisPanel'), order=$('rvRouteOptions'),
       confirm=$('rvRouteConfirm'), routeSummary=$('rvRouteSummary'), badge=$('rvIrisBadge'), resetLook=$('rvIrisCenter');
     let selectedCore=null;
+    // Six cradles round the cabin and one well in front of the pilot. The seventh core is always
+    // the one that is loaded, so a swap is an exchange: the two cores trade places.
+    let rack=[],swap=null;
+    const SWAP=.72,earned=()=>abilityOrder().filter(entitledCore);
+    function stow(loaded){
+      const rest=earned().filter(id=>id!==loaded);rack=rack.map(id=>rest.includes(id)?id:null);
+      for(const id of rest)if(!rack.includes(id)){const i=rack.indexOf(null);if(i<0)rack.push(id);else rack[i]=id;}
+      rack.length=Math.min(6,rack.length);
+    }
+    function exchange(id,old){
+      const seat=rack.indexOf(id);swap={id,old:old==='none'?null:old,seat,at:performance.now()/1000};
+      if(seat>=0)rack[seat]=swap.old;stow(id);
+      const gear=window.RVCubex?.gear;if(gear&&!window.RVCubex.slow){gear.want(id);if(id==='hexSaw')gear.want('sawVolley');}
+    }
     const bridge=$('rvBridge'), exit=$('rvIrisExit');
-    let preview=null;
-    const hints={hellgrid:'Clear the hidden 8-stage gauntlet.',voidblack:'Clear the hidden 9-stage gauntlet.',whitegrid:'Clear the hidden 10-stage gauntlet.'};
+    // `act` is the core going into the drive (assets/drive-bay.mjs): {id,old,kind,seat,at}. `wash` is the
+    // same change with nothing to see but the colour. `eyed` is the core on the dial, before it is loaded.
+    let act=null,wash=null,eyed=null,worn=null;
+    const rounded=()=>!reduced()&&!!window.RVCubex?.ready&&window.RVIris?.round?.()===true;
+    const shipShown=()=>!craftIsZero();
+    // Returns false when the cabin cannot stage it: the cores then simply trade places.
+    function install(id,old,kind,seat){
+      const from=old==='none'?null:old;worn=id;
+      if(!rounded()){wash={from,to:id,at:performance.now()/1000};cabinSound.latch(reduced());return false;}
+      act={id,old:from,kind,seat,look:[yaw,pitch],ship:shipShown(),at:performance.now()/1000};wash=null;swap=null;
+      if(seat==null)panel.style.transition='none';                       // a prize: the panel has not been seen yet
+      bridge.classList.add('rv-installing');panel.inert=true;cabinSound.drive(kind,id,act.ship);look.focus({preventScroll:true});return true;
+    }
+    function installed(){
+      if(!act)return;const {id}=act;act=null;yaw=pitch=0;bridge.classList.remove('rv-installing');panel.inert=false;panel.style.transition='';cabinSound.hush();
+      if(!visible)return;$('rvAlloyHint').textContent=loadedLine(id);
+      (view.mode==='pause'?order.querySelector('[data-rv-core]')||back:confirm.hidden?look:confirm).focus({preventScroll:true});
+    }
+    const loadedLine=id=>ABILITIES[id].name+(view.mode!=='pause'||abReady?' loaded and charged':' loaded · '+toGo(abStagesLeft)+' to charge');
+    const toGo=n=>n+(n===1?' stage':' stages');
     const enter=$('rvEnterCockpit'), back=$('rvIrisBack'), tools=panel.querySelector('.rv-iris-tools');
     // This readout lives on the same projected plane as the physical switches.
     // No additional pointer target, and no ability can fire while inspecting it.
@@ -3780,39 +3863,23 @@ function createContinuity(){
       };
       effect.textContent=effects[id]||power.desc;
     }
-    let view=null,field=null,chosen=null,committed=false,armed=false,yaw=0,pitch=0,drag=null,skin='stock',paintLoaded=false;
+    let view=null,field=null,chosen=null,committed=false,armed=false,yaw=0,pitch=0,drag=null;
     let visible=false;
-    const paintKey='rvIrisAlloy.v1';
     const limit=(x,a,b)=>Math.max(a,Math.min(b,x));
-    const entitled=(id)=>{
-      if(id==='stock')return true;
-      return save.themeUnlocks?.[id]===true;
-    };
-    function lightConsole(){
-      for(const button of skins.querySelectorAll('button')){
-        const id=button.dataset.alloy,locked=!entitled(id);
-        button.dataset.locked=String(locked);
-        button.setAttribute('aria-pressed',String((preview||skin)===id));
-        button.setAttribute('aria-label',button.textContent+(locked?' preview, locked':', cabin lights'));
-      }
-    }
     function choices(){
-      if(!paintLoaded){paintLoaded=true;try{const pref=localStorage.getItem(paintKey);if(pref&&entitled(pref))skin=pref;}catch{}}
-      if(!entitled(skin))skin='stock';
-      window.RVPaint=skin;
-      preview=null;
-      lightConsole();
-      $('rvAlloyHint').textContent='Drag to look · Tap glass to recenter';
+      $('rvAlloyHint').textContent=!order.hidden&&view?.mode==='pause'?(eyed&&eyed!==abilityId?eyedLine(eyed):'Pick a core for the drive · Drag to look'):'Drag to look · Tap glass to recenter';
       $('rvFlightStage').textContent=String(stage).padStart(2,'0');
       $('rvFlightCombo').textContent=combo+'×';
       const judged=runStats&&(runStats.hits+runStats.misses+runStats.offTarget);
       $('rvFlightAcc').textContent=judged?runAccuracy()+'%':'—';
       const id=selectedCore||abilityId,tune=tuningFor(id),power=ABILITIES[id];
-      describeCore(id);
+      describeCore(view?.mode==='pause'&&eyed?eyed:id);
       $('rvFlightPower').textContent=power&&id!=='none'?power.name:'Power core';
       $('rvFlightCharge').textContent=selectedCore?'Charged':abilityId==='none'?'Empty':abActive?'Active':abReady?'Charged':
         tune?.bossRecharge&&abUsedThisRun?'Boss refill':tune?Math.max(0,tune.stages-abStagesLeft)+' / '+tune.stages:'Standby';
     }
+    // What the core on the dial would have, if it went in now.
+    const eyedLine=id=>{const n=id==='eventHorizon'&&riftEarned()?0:Math.max(0,tuningFor(id).stages-abHeld);return ABILITIES[id].name+(n?' · '+toGo(n)+' to charge':' · charged')};
     function snapshot(t){
       const target={x:tgt.x/Math.max(1,W),y:tgt.y/Math.max(1,H),r:targetR/Math.max(1,Math.min(W,H))};
       const pending=notes.filter(n=>!n.hit&&!n.missed).map((n,index)=>{
@@ -3858,7 +3925,7 @@ function createContinuity(){
     // Keep the panel's depth and the size of each hit target fixed even
     // when a returning pilot owns more cores than will fit across the tray.
     function coreControls(){
-      const ids=abilityOrder().filter(entitledCore);
+      const ids=earned(),running=view?.mode==='pause'?abilityId:selectedCore,loaded=view?.mode==='pause'&&eyed&&ids.includes(eyed)&&ids.length>2?eyed:running;
       const dial=ids.length>2;
       order.setAttribute('aria-live','polite');
       order.classList.toggle('core-dial',dial);
@@ -3872,12 +3939,14 @@ function createContinuity(){
         b.id=id;b.setAttribute('aria-label',label);
       }
       if(dial)step('rvCorePrev','Previous earned core','‹');
-      for(const id of dial?[selectedCore]:ids){
-        const b=button(''),small=document.createElement('span');
+      for(const id of dial?[loaded]:ids){
+        const b=button(''),small=document.createElement('span'),none=!ids.includes(id);
         b.dataset.rvCore=id;
-        small.textContent=dial?'Core '+(ids.indexOf(id)+1)+' / '+ids.length:ABILITIES[id].bossName;
-        b.append(small,ABILITIES[id].name);
-        b.setAttribute('aria-pressed',String(id===selectedCore));
+        const fit=dial||view?.mode==='pause';
+        small.textContent=none?'Core well':fit?(id!==running?'Tap to load':dial?'Core '+(ids.indexOf(id)+1)+' / '+ids.length:'Loaded'):ABILITIES[id].bossName;
+        if(fit&&id!==running&&!none){b.classList.add('load');b.setAttribute('aria-label','Load '+ABILITIES[id].name);}
+        b.append(small,none?'Empty':ABILITIES[id].name);
+        b.setAttribute('aria-pressed',String(id===running));
       }
       if(dial)step('rvCoreNext','Next earned core','›');
       order.classList.toggle('one-core',ids.length===1);
@@ -3889,10 +3958,14 @@ function createContinuity(){
     function open(){
       if(!view||visible||state!=='paused'||pauseInfo?.countdownStart||RiftBridge.active)return;
       disarmQuit();
-      visible=true; selectedCore=null;cabinSound.play(true);
+      visible=true; selectedCore=null;eyed=null;act=wash=null;cabinSound.play(true);
       const nav=view.mode==='route', equip=view.mode==='equip', mission=nav||equip;
       chosen=mission?FirstJump.destination:null;
       if(equip){selectedCore=FirstJump.reward;coreControls();}
+      const cores=earned(),rig=view.mode==='pause'&&(cores.length>1||cores.length===1&&abilityId==='none');
+      swap=null;stow(selectedCore||abilityId);
+      if(rig)coreControls();
+      order.hidden=!equip&&!rig;panel.classList.toggle('core-rig',rig);panel.classList.remove('refused');
       look.hidden=panel.hidden=false;
       choices();
       badge.hidden=false; back.hidden=tools.hidden=mission;
@@ -3905,7 +3978,6 @@ function createContinuity(){
       $('rvBridgeTitle').textContent=mission?FirstJump.source.name+' secured':'Iris Bridge';
       resetLook.hidden=false;
       if(exit)exit.hidden=!mission;
-      order.hidden=!equip;
       confirm.hidden=routeSummary.hidden=!mission;
       // the core speaks once it is aboard; nothing is being played while this is up
       const voice=$('rvCoreVoice'),said=mission&&CORE_VOICES[FirstJump.source.id==='home'?'cubex':FirstJump.source.id];
@@ -3921,7 +3993,14 @@ function createContinuity(){
       routeSummary.textContent=nav?'Home Realm   →   Hexatron’s realm':course();
       if(!window.RVIris)(mission?routeSummary:$('rvAlloyHint')).textContent='Flight display unavailable. Reload to recover graphics.';
       look.focus({preventScroll:true});
+      // What the boss left behind goes into the ship before anything else is decided.
+      const prize=mission&&FirstJump.reward,before=aboard;
+      worn=mission?prize||abilityId:abilityId;
+      if(rig)setTimeout(()=>{if(visible&&rounded())window.RVIris.ask?.(null)},700);
+      if(prize&&prize!==before&&entitledCore(prize)&&!view.fed){view.fed=true;install(prize,before,bossRewardKind==='unlock'?'full':'quick',null);}
     }
+    // The core the ship was wearing when the boss fell.
+    let aboard='none';
     // The camera blend is display-only. Controls become interactive only after
     // the active boss completes its original reward and stage bookkeeping.
     function film(mode,alpha,realm,core){
@@ -3929,7 +4008,8 @@ function createContinuity(){
       bridge.inert=true;bridge.hidden=false;bridge.style.opacity=String(Math.min(1,alpha));
       bridge.classList.add('show','rv-shot');
       bridge.dataset.station=mode;
-      window.RVIris.draw(ctx,W,H,{mode,route:realm,core:{id:core},yaw:0,pitch:0,skin,
+      if(mode==='dock')aboard=abilityId;
+      window.RVIris.draw(ctx,W,H,{mode,route:realm,core:{id:core},yaw:0,pitch:0,wear:{to:mode==='dock'?aboard:core},
         time:performance.now()/1000,low:lite(),reducedMotion:reduced()});
     }
     function cut(){
@@ -3938,8 +4018,29 @@ function createContinuity(){
       bridge.inert=false;bridge.style.opacity='';bridge.hidden=true;
       window.RVIris?.hide();
     }
+    // In the pause cabin a core is loaded the moment it is touched: in its cradle or on the dial.
+    function loadCore(id){
+      if(!visible||act||view?.mode!=='pause'||pauseInfo?.countdownStart||!entitledCore(id)||id===abilityId)return;
+      const hint=$('rvAlloyHint');panel.classList.toggle('refused',!!abActive);
+      if(abActive){hint.textContent=ABILITIES[abilityId].name+' is still running. Swap when it ends.';buzz(12);return;}
+      const old=abilityId;
+      if(!swapCore(id))return;
+      view.swapped=true;eyed=null;exchange(id,old);const seat=swap.seat;coreControls();choices();buzz([8,40,22]);
+      if(!install(id,old,'quick',seat))hint.textContent=loadedLine(id);
+    }
+    // The dial turns without touching the ship. Its key puts the core in.
+    function browse(id){
+      if(!visible||act||view?.mode!=='pause'||!entitledCore(id))return;
+      const focus=order.contains(document.activeElement)?document.activeElement.id||'core':'';
+      eyed=id;panel.classList.remove('refused');coreControls();choices();buzz(6);
+      window.RVIris?.ask?.(id);
+      if(focus)(focus==='core'?order.querySelector('[data-rv-core="'+id+'"]'):$(focus))?.focus({preventScroll:true});
+    }
     function selectCore(id){
+      if(view?.mode==='pause'){loadCore(id);return;}
       if(!visible||view?.mode!=='equip'||committed||!entitledCore(id))return;
+      if(act)return;
+      if(id!==selectedCore){const old=selectedCore;exchange(id,old);wash={from:old,to:id,at:performance.now()/1000};worn=id;cabinSound.latch(reduced());}
       selectedCore=id;
       if(order.classList.contains('core-dial')){
         const ids=abilityOrder().filter(entitledCore);
@@ -3955,11 +4056,11 @@ function createContinuity(){
     }
     function close(){
       cabinSound.play(false);
-      visible=false;drag=null;selectedCore=null;
+      visible=false;drag=null;selectedCore=null;swap=null;eyed=null;act=wash=null;bridge.classList.remove('rv-installing');panel.inert=false;cabinSound.hush();
       panel.hidden=look.hidden=true;
       bridge.classList.remove('show','rv-iris-route','rv-iris-launching');
       bridge.hidden=true;pauseOverlayEl.hidden=false;
-      $('rvBridgeCountdown').hidden=true;preview=null;
+      $('rvBridgeCountdown').hidden=true;
       if(window.RVIris?.hide)window.RVIris.hide();
     }
     function backToPause(){
@@ -3968,21 +4069,6 @@ function createContinuity(){
       pauseOverlayEl.setAttribute('aria-label','Paused');
       $('pauseTitle').textContent='PAUSED';
       enter.focus({preventScroll:true});
-    }
-    function updateSkin(e){
-      const button=e.target.closest('button[data-alloy]');
-      if(!visible||view.mode!=='pause'||!button)return;
-      const id=button.dataset.alloy,hint=$('rvAlloyHint');
-      if(!entitled(id)){
-        preview=preview===id?null:id;
-        hint.textContent=preview?'Preview only · '+hints[id]:'Equipped lights restored';
-      }else{
-        skin=id;preview=null;window.RVPaint=id;
-        hint.textContent=button.textContent+' lighting equipped';
-        // Cosmetic preference is separate from progression. Practice is read-only.
-        try{localStorage.setItem(paintKey,skin);}catch{hint.textContent+=' for this session';}
-      }
-      lightConsole();
     }
     function retry(){
       if(!view||view.mode==='pause')return;
@@ -4015,18 +4101,21 @@ function createContinuity(){
         }catch{}
       }
       if(dest && selectedCore && view.mode==='equip')linkCore(selectedCore,true);
+      else if(view.swapped)updateAbilityHud(state==='levelup');
       dispose();return {dest};
     }
 
     function draw(){
       if(!visible||!view||!window.RVIris)return false;
-      const id=selectedCore||abilityId;
-      if(lastInput!==inputKind)describeCore(id);
+      const id=selectedCore||abilityId,now=performance.now()/1000;
+      if(lastInput!==inputKind)describeCore(view.mode==='pause'&&eyed?eyed:id);
+      if(act&&(!rounded()||now-act.at>=(window.RVIris.length?.(act.kind)||4)))installed();
+      const soft=wash&&now-wash.at<1?{from:wash.from,to:wash.to,...(reduced()?{k:now-wash.at}:{front:.1+1.75*(1-(1-(now-wash.at))**2)})}:{to:worn??id};
       const route=view.mode==='pause'?(worldFor(stage)||HOME):FirstJump.source;
       window.RVIris.draw(ctx,W,H,{mode:view.mode,yaw,pitch,time:performance.now()/1000,t:view.t,
         ringSnapshot:field,rings:field.rings,notes:field.rings,ability:id,core:{id},
-        trophies:abilityOrder().filter(entitledCore),
-        hall:view.mode==='pause'?TitanStage.moor(view.t):false,skin:preview||skin,route,low:lite(),reduce:reduced(),reducedMotion:reduced()});
+        trophies:rack,swap:swap&&!reduced()&&performance.now()/1000-swap.at<SWAP?{...swap,k:(performance.now()/1000-swap.at)/SWAP}:null,names:view.mode==='pause'&&!order.hidden&&(id=>ABILITIES[id].name),
+        hall:view.mode==='pause'?TitanStage.moor(view.t):false,wear:soft,act:act&&{...act,t:now-act.at,names:{core:ABILITIES[act.id].name,boss:ABILITIES[act.id].bossName}},route,low:lite(),reduce:reduced(),reducedMotion:reduced()});
       return true;
     }
     function depart(){
@@ -4050,6 +4139,7 @@ function createContinuity(){
         }
       }
       if(!visible)return false;
+      if(act){if(!e.repeat&&!['Shift','Control','Alt','Meta','Tab'].includes(e.key))installed();e.preventDefault();return true;}
 
       if(code==='Home'||code==='KeyC'){center();e.preventDefault();return true;}
       if(code==='Escape'||code==='KeyP'){
@@ -4069,21 +4159,26 @@ function createContinuity(){
       const b=e.target.closest('button');
       if(!b||panel.inert)return;
       if(b.dataset.rvCore){selectCore(b.dataset.rvCore);return;}
-      const ids=abilityOrder().filter(entitledCore);
+      const ids=earned(),paused=view?.mode==='pause',from=ids.indexOf(paused?eyed||abilityId:selectedCore);
       const offset=b.id==='rvCoreNext'?1:-1;
-      selectCore(ids[(ids.indexOf(selectedCore)+offset+ids.length)%ids.length]);
+      const next=ids[from<0?(offset>0?0:ids.length-1):(from+offset+ids.length)%ids.length];
+      if(paused)browse(next);else selectCore(next);
     });
     enter.addEventListener('click',open);back.addEventListener('click',backToPause);
-    confirm.addEventListener('click',depart);skins.addEventListener('click',updateSkin);
+    confirm.addEventListener('click',depart);
     function center(){yaw=pitch=0;look.focus({preventScroll:true});}
     resetLook.addEventListener('click',center);
     look.addEventListener('pointerdown',e=>{
       if(!visible||!view||drag||e.button>0||committed)return;
       e.stopPropagation();
+      if(act){if(performance.now()/1000-act.at>.35)installed();return;}
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       try{look.setPointerCapture(e.pointerId);}catch{}
     });
+    // Which core is under the finger, if a tap here would load it.
+    const coreUnder=e=>{if(!visible||act||view?.mode!=='pause'||order.hidden)return null;const r=look.getBoundingClientRect();return window.RVIris?.coreAt?.(e.clientX-r.left,e.clientY-r.top)||null};
     look.addEventListener('pointermove',e=>{
+      if(!drag&&e.pointerType==='mouse')look.style.cursor=coreUnder(e)?'pointer':'';
       if(!drag||e.pointerId!==drag.id)return;
       const dx=drag.x-e.clientX,dy=drag.y-e.clientY;
       if(!drag.moved&&Math.hypot(dx,dy)<6)return;
@@ -4093,7 +4188,7 @@ function createContinuity(){
     });
     for(const k of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(k,e=>{
       if(drag?.id!==e.pointerId)return;
-      if(k==='pointerup'&&!drag.moved)center();
+      if(k==='pointerup'&&!drag.moved){const id=coreUnder(e);if(id)loadCore(id);else center();}
       drag=null;
     });
     function practiceTick(t){
@@ -4103,8 +4198,8 @@ function createContinuity(){
     }
     return {cabinSound,capture,open,resume,draw,dispose,key,depart,retry,practiceTick,film,cut,
       get visible(){return visible},get inCockpit(){return visible&&view?.mode==='pause'},
-      arm(){armed=true;},get busy(){return !!view},get routeLocked(){return !!view&&view.mode!=='pause'&&!committed;},get engaged(){return committed;},
-      get field(){return field},get pan(){return [yaw,pitch]},get route(){return chosen},get skin(){return skin}};
+      arm(){armed=true;},get busy(){return !!view},get routeLocked(){return !!view&&view.mode!=='pause'&&!committed;},get engaged(){return committed;},get installing(){return act?.id||null},
+      get field(){return field},get pan(){return [yaw,pitch]},get route(){return chosen},get installing(){return act&&act.id}};
   })();
 
   const FirstJump=(()=>{
@@ -4356,14 +4451,14 @@ function seed(n){n=Math.imul(n^(n>>>15),0x2c1b3c6d);n=Math.imul(n^(n>>>12),0x297
 const rand=(i,j=0)=>seed(Math.imul(i+119,1597334677)^Math.imul(j+17,2654435761));
 const cores={
  none: { base:[63,187,238], light:[181,248,255], shade:[11,63,112], scheme:'iris' },
- quantize:{ base:[151,218,252], light:[187,244,255], shade:[37,81,168], scheme:'cube' },
- hexSaw:{ base:[61,243,244], light:[192,255,254], shade:[0,83,92], scheme:'saw' },
- triLaser:{ base:[255,112,43], light:[255,236,192], shade:[68,25,32], scheme:'tri' },
- prismGuard:{ base:[126,171,255], light:[193,255,255], shade:[47,13,117], scheme:'black' },
- eventHorizon:{ base:[255,172,61], light:[255,230,157], shade:[109,32,125], scheme:'rift' },
- phantomStep:{ base:[138,173,255], light:[210,231,255], shade:[48,31,152], scheme:'phantom' },
- bigBang:{ base:[255,125,66], light:[255,245,184], shade:[135,41,46], scheme:'star' },
- starWarrior:{ base:[87,245,167], light:[204,255,194], shade:[18,93,101], scheme:'fleet' }
+ quantize:{ base:[180,255,42], light:[238,255,196], shade:[54,86,12], scheme:'cube' },
+ hexSaw:{ base:[47,240,255], light:[192,255,254], shade:[0,83,92], scheme:'saw' },
+ triLaser:{ base:[255,90,32], light:[255,236,192], shade:[68,25,32], scheme:'tri' },
+ prismGuard:{ base:[176,112,255], light:[193,255,255], shade:[47,13,117], scheme:'black' },
+ eventHorizon:{ base:[255,196,90], light:[255,230,157], shade:[109,32,125], scheme:'rift' },
+ phantomStep:{ base:[82,230,255], light:[210,231,255], shade:[48,31,152], scheme:'phantom' },
+ bigBang:{ base:[255,226,160], light:[255,245,184], shade:[135,41,46], scheme:'star' },
+ starWarrior:{ base:[157,255,58], light:[204,255,194], shade:[18,93,101], scheme:'fleet' }
 };
 const OCT={v:[[0,-1.32,0],[.64,0,0],[0,0,.67],[-.64,0,0],[0,0,-.67],[0,1.32,0]],f:[[0,1,2],[0,2,3],[0,3,4],[0,4,1],[5,2,1],[5,3,2],[5,4,3],[5,1,4]]};
 const CUBE={v:[[-.58,-.58,-.58],[.58,-.58,-.58],[.58,.58,-.58],[-.58,.58,-.58],[-.58,-.58,.58],[.58,-.58,.58],[.58,.58,.58],[-.58,.58,.58]],f:[[0,1,2,3],[7,6,5,4],[5,1,0,4],[3,2,6,7],[4,0,3,7],[1,5,6,2]]};
@@ -4559,8 +4654,8 @@ function drawCore(c,x,y,r,o={}){
 function cockpitPlane(w,h,yaw,pitch,baked){
  const panel=document.getElementById('rvIrisPanel'),bridge=panel.parentNode;
  const full=panel.classList.contains('has-core')&&bridge.dataset.station!=='route';
- const minimum=h<521?119:full?(h<=710?210:w<=450?222:234):h<710?166:184;
- const width=Math.min(620,w*.87),height=Math.max(minimum,Math.min(216,h*.225));
+  const minimum=h<521?119:full?(h<=710?204:w<=450?214:226):(h<710?120:132)+(panel.classList.contains('core-rig')?52:0);
+ const width=Math.min(620,w*.87),room=bridge.dataset.station==='pause'&&!full&&!panel.classList.contains('core-rig')?148:216,height=Math.max(minimum,Math.min(room,h*.225));
  const safe=parseFloat(getComputedStyle(bridge).getPropertyValue('padding-bottom'))||0;
  const top=Math.round(h-height-Math.max(safe+12,h*.069));
  const f=h*1.3025;
@@ -4577,9 +4672,10 @@ function cockpitPlane(w,h,yaw,pitch,baked){
  const corners=[o,cx,cy,corner];
  const out=corners.every(p=>p[3]<.04)||[0,1].some(i=>corners.every(p=>p[i]<0)||corners.every(p=>p[i]>(i?h:w)*p[3]));
  const disabled=out||(!baked&&(Math.cos(a)<.60||pitch<-.27||pitch>.50));
- if(panel.inert!==disabled){
-   if(disabled&&panel.contains(document.activeElement))document.getElementById('rvIrisLook').focus({preventScroll:true});
-   panel.inert=disabled;
+ const locked=disabled||panel.parentNode.classList.contains('rv-installing');
+ if(panel.inert!==locked){
+   if(locked&&panel.contains(document.activeElement))document.getElementById('rvIrisLook').focus({preventScroll:true});
+   panel.inert=locked;
  }
  panel.style.visibility=disabled?'hidden':'';
  if(!disabled){
@@ -4650,6 +4746,9 @@ function field(c,w,h,v){
 }
 // the light each cradle gives the cabin: six on the wall, and the one you are wearing
 const own=id=>id&&id!=='none'&&(window.RVCubex?.trophies?.core(id)?.rgb||cores[id]?.base)||null;
+// Cores that are in view and can be touched, in the scene's own pixels.
+const zones=[];
+const coreAt=(x,y)=>{let best=null,near=1;for(const z of zones){const d=Math.hypot(x-z.x,y-z.y)/z.r;if(d<near){near=d;best=z.id}}return best};
 const shelfLight=v=>[...Array.from({length:6},(_,i)=>own(v.trophies?.[i])),null,own(v.core?.id)];
 const base=new URL('./assets/',document.baseURI);
 const files=new Map();
@@ -4751,8 +4850,8 @@ function draw(c,W,H,v){
  const lunar=!!hall||window.RVCubex?.ready&&!!window.RVCubex.pose&&
    (requested===window.RVCubex.realm||v.mode==='launch');
  const rt=v.reducedMotion?0:num(v.time);
- const key=[w,h,v.yaw,v.pitch,v.mode,requested,v.skin,v.core?.id,v.reducedMotion,version].join(':');
- const change=lastState!==key;
+ const key=[w,h,v.yaw,v.pitch,v.mode,requested,v.wear?.to,v.core?.id,v.reducedMotion,version,v.trophies?.join()].join(':');
+ const live=!!v.act&&!!renderer&&!failed,change=lastState!==key||!!v.swap||!!v.act||v.wear?.front!==undefined||v.wear?.k!==undefined;
  // Direct look input is never rate-limited. The slow idle movement can be.
  if(!change && (v.reducedMotion || rt-lastFrame<.031 ||
    (failed&&v.core?.id==='none')))return true;
@@ -4774,11 +4873,13 @@ function draw(c,W,H,v){
  if(change||baked!==layer.hidden)stage.parentElement.dataset.limited=baked?'yes':'no';
  // Preserve the 3D frame while stationary on slow devices. The instrument,
  // rings and core are drawn independently, so looking is still interactive.
+ let info=null;const gaze=live&&!baked&&renderer.facing?renderer.facing(v.act,w/h):[v.yaw,v.pitch];
  if(!baked && (change || rt-lastGPU>((v.low||slow>=4)?.128:.046))){
    lastGPU=rt;
    try {
-     if(lunar&&v.mode!=='dock'&&v.mode!=='launch'){if(hall&&v.hall===null)window.RVCubex.hide();else window.RVCubex.seat(w,h,v.yaw,v.pitch,rt,v.mode);}   // still on its way: dark
-     renderer.draw(w,h,Math.min(dpr,Math.sqrt((v.low?610000:1110000)/(w*h))),route,rt,v.yaw,v.pitch,v.skin,lunar?'inside':'all',planet,deck,v.mode,shelfLight(v));}
+     if(lunar&&v.mode!=='dock'&&v.mode!=='launch'){if(hall&&v.hall===null)window.RVCubex.hide();else window.RVCubex.seat(w,h,...gaze,rt,v.mode);}   // still on its way: dark
+     info=renderer.draw(w,h,Math.min(dpr,Math.sqrt((v.low?610000:1110000)/(w*h))),route,rt,...gaze,v.wear,lunar?'inside':'all',planet,deck,v.mode,shelfLight(v),live?v.act:null);
+     if(v.mode==='dock'&&v.core?.id&&!v.low&&asked!==v.core.id){asked=v.core.id;renderer.ready(asked).catch(()=>{});}}
    catch(e){console.warn('Iris Bridge is using its layered view.',e);degraded();baked=true;}
  }
  const skyArt=baked?orbit(route)||planet:planet;
@@ -4790,7 +4891,6 @@ function draw(c,W,H,v){
    if(liveSky&&baked&&!(hall&&v.hall===null))window.RVCubex.seat(w,h,0,0,rt,v.mode);
    stage.parentElement.classList.toggle('rv-live-world',liveSky);
    layer.hidden=baked;shell.hidden=!baked;
-   stage.dataset.paint=v.skin;
    stage.dataset.route=requested;
    stage.dataset.renderer=baked?'layers':'webgl';
    sky.hidden=!baked||liveSky;
@@ -4815,13 +4915,16 @@ function draw(c,W,H,v){
 
  const p=ink.getContext('2d');
  p.setTransform(dpr,0,0,dpr,0,0);p.clearRect(0,0,w,h);
+ if(info?.p){scenery(p,w,h,v,info,rt);lastState='';frames++;return true;}
  const project=baked?null:seatLens(w,h,v.yaw,v.pitch);
  if(v.mode==='pause')field(p,w,h,v,project);
  // Project the actual six cast dial centres in cabin.mjs into the
  // rotating eye. The live collection is derived only from saved unlocks.
  if(project&&v.trophies){
    const seats=[-.85,.85,-1.5,1.5,-2.2,2.2],f=h*1.3025;
+   zones.length=0;
    v.trophies.slice(0,seats.length).forEach((id,i)=>{
+     if(!id||v.swap&&v.swap.seat===i)return;                 // an empty cradle, or its core is still on the way
      const mount=project(w*.5,h*.5+f*(.103/.798),seats[i]);
      if(mount.k<=0||mount.k>2.1)return;
      const r=f*.061*mount.k;
@@ -4833,6 +4936,14 @@ function draw(c,W,H,v){
      path(p,[[mount.x-r*.75,y],[mount.x+r*.75,y],[mount.x+r*.13,mount.y],[mount.x-r*.13,mount.y]],null,0,beam,true);
      drawCore(p,mount.x,y,r,{id,time:rt,low:v.low,reduce:v.reducedMotion});
      glow(p,mount.x,mount.y,r*.53,color,.76);
+     zones.push({id,x:mount.x,y:mount.y-lift*.6,r:Math.max(26,r*1.75)});
+     if(v.names){
+       const size=Math.max(10,Math.min(15,r*.27)),text=v.names(id);
+       p.save();p.font='700 '+size+'px system-ui,sans-serif';p.textAlign='center';p.textBaseline='middle';
+       const y1=y-r*1.95,wide=p.measureText(text).width+size*1.5;
+       p.fillStyle='rgba(4,8,22,.72)';p.beginPath();p.roundRect?p.roundRect(mount.x-wide/2,y1-size*.9,wide,size*1.8,size*.9):p.rect(mount.x-wide/2,y1-size*.9,wide,size*1.8);p.fill();
+       p.strokeStyle=rgba(color,.55);p.lineWidth=1;p.stroke();p.fillStyle='#eef8ff';p.fillText(text,mount.x,y1+.5);p.restore();
+     }
    });
  }
  const rise=Math.sin(rt*1.6)*h*.003;
@@ -4840,7 +4951,14 @@ function draw(c,W,H,v){
    {x:w*.5-v.yaw*h*.015,y:deck.top-h*.10+rise,k:1};
  const radius=Math.min(w*.104,h*.057)*mount.k;
  if(mount.k>0&&mount.x>-3*radius&&mount.x<w+3*radius){
-   drawCore(p,mount.x,mount.y,radius,{id:v.core?.id,time:rt,low:v.low,reduce:v.reducedMotion});
+   if(!v.swap)drawCore(p,mount.x,mount.y,radius,{id:v.core?.id,time:rt,low:v.low,reduce:v.reducedMotion});
+ }
+ if(v.swap&&project){
+   // the two cores trade places: one over the rail, one under it
+   const f=h*1.3025,e=v.swap.k,k=e*e*(3-2*e),seat=[-.85,.85,-1.5,1.5,-2.2,2.2][v.swap.seat]??0,home=h*.5+f*(.103/.798)-f*.061*1.68,well=deck.top-h*.10,R0=f*.061,R1=Math.min(w*.104,h*.057);
+   const fly=(id,q,arc)=>{if(!id)return;const m=project(w*.5,home+(well-home)*q-f*arc*Math.sin(Math.PI*q),seat*(1-q));if(m.k<=0||m.k>2.4)return;const r=(R0+(R1-R0)*q)*m.k;
+     glow(p,m.x,m.y,r*2.6,own(id)||cores[id].base,.30*Math.sin(Math.PI*q));drawCore(p,m.x,m.y,r,{id,time:rt,low:v.low,cue:Math.sin(Math.PI*q),reduce:v.reducedMotion})};
+   fly(v.swap.old,1-k,-.035);fly(v.swap.id,k,.085);
  }
  lastState=key;frames++;
  return true;
@@ -4886,7 +5004,37 @@ function flight(c,w,h,v){
  c.fillStyle=rgba('1,3,16',.52*(travel?ease(.86,1,p):1));c.fillRect(0,0,w,h);
  c.restore();return true;
 }
-root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit:()=>load('orbit-shard-belt'),orbitBackup:id=>reserve['orbit-'+id]||null, get frames(){return frames}});
+// What is drawn over the scene in the drive: the cores still in their cradles, the old one on its way
+// home, the glare, two dark bars, and the name of what you have just been given.
+const SEATS=[-.85,.85,-1.5,1.5,-2.2,2.2],cradle=i=>[.798*Math.sin(SEATS[i]),-.022,-.798*Math.cos(SEATS[i])];
+function scenery(p,w,h,v,info,t){
+ const {p:m}=info,a=v.act,f=h*.5/Math.tan(21*Math.PI/180),core=own(a.id)||cores[a.id].base,css=k=>rgba(core,k);
+ const put=(id,at,size,alpha=1)=>{const q=info.see(at);alpha*=ease(.20,.42,1/q.k);if(!q.ahead||!(alpha>.01)||q.x<-w||q.x>2*w)return;p.save();p.globalAlpha=alpha;drawCore(p,q.x,q.y,f*size*q.k,{id,time:t,low:v.low,reduce:false});p.restore()};
+ if(m.phase==='in'){
+   const trade=a.old&&a.seat!=null&&a.seat>=0;                 // a prize comes in while the old core already hangs in its cradle
+   (v.trophies||[]).forEach((id,i)=>{if(id&&i<6&&!(trade&&id===a.old))put(id,cradle(i),.061)});
+   if(trade){ // out of the drive, up, and home to an empty cradle
+     const seat=v.trophies?.indexOf(a.old)??-1,k=ease(.30,1.55,m.s),from=info.well,to=seat>=0?cradle(seat):[0,.30,-.90];
+     if(m.s<2.6)put(a.old,[blend(from[0],to[0],k),blend(from[1],to[1],k)-.010*Math.sin(Math.PI*k),blend(from[2],to[2],k)],blend(.036,.061,k),seat>=0?1:1-ease(1.1,1.5,m.s));else if(seat>=0)put(a.old,to,.061);
+   }
+   if(m.s>=6.55)put(a.id,info.well,.036,m.back);else if(!info.solid)put(a.id,m.core.at,m.core.size*.62);
+   if(info.at&&info.at.z<1&&isFinite(info.at.x+info.at.y))glow(p,info.at.x,info.at.y,Math.min(w,h)*(.14+.22*m.core.heat),core,Math.min(.62,.22*Math.min(1,m.s*4)+.20*m.core.heat));
+ }else if(info.glow){glow(p,info.glow.x,info.glow.y,Math.min(w,h)*.8*info.size,core,.30+.5*Math.exp(-Math.abs(m.s-4.9)*3));}
+ if(m.flash>.004){p.save();p.globalCompositeOperation='lighter';p.globalAlpha=Math.min(1,m.flash);p.fillStyle=css(.70);p.fillRect(0,0,w,h);p.fillStyle='rgba(255,255,255,'+Math.min(.5,m.flash*.6)+')';p.fillRect(0,0,w,h);p.restore();}
+ const bar=Math.round(h*(w>h?.085:.050)*m.bars);if(bar>0){p.fillStyle='#000';p.fillRect(0,0,w,bar);p.fillRect(0,h-bar,w,bar);}
+ if(m.word>.004){
+   const big=Math.min(w*.105,h*.105,74),y=h*(w>h?.825:.775);p.save();p.globalAlpha=m.word;p.textAlign='center';p.textBaseline='alphabetic';
+   const open=1+.10*(1-m.word),name=a.names.core.toUpperCase();p.font='900 '+big+'px system-ui,sans-serif';if('letterSpacing' in p)p.letterSpacing=(big*.045*open).toFixed(2)+'px';
+   p.shadowColor=css(.95);p.shadowBlur=big*.55;p.fillStyle='#fff';p.fillText(name,w/2,y);p.shadowBlur=big*.12;p.fillText(name,w/2,y);
+   p.shadowBlur=6;p.shadowColor='#000';p.font='700 '+Math.max(12,big*.25)+'px system-ui,sans-serif';if('letterSpacing' in p)p.letterSpacing=Math.max(2,big*.07).toFixed(2)+'px';p.fillStyle='rgb('+(''+core).split(',').map(n=>Math.round(+n+(255-n)*.62)).join()+')';p.fillText((a.names.boss+' core · engaged').toUpperCase(),w/2,y+Math.max(22,big*.52));p.restore();
+ }
+}
+let asked=null;
+const kit=()=>renderer?.lengths;
+root.RVIris=Object.freeze({draw,coreAt,
+ // can the cabin stage it, how long is it, when does each beat fall, and: this core may be next
+ round:()=>!!renderer&&!failed&&!layer?.hidden,length:kind=>kit()?.length[kind],beat:(kind,k)=>kit()?.when(kind,k),ask:id=>{renderer?.ready(id).catch(()=>{})},
+ drawRoute:flight,hide,drawCore,prewarm,homeOrbit:()=>load('orbit-shard-belt'),orbitBackup:id=>reserve['orbit-'+id]||null, get frames(){return frames}});
 })(window);
 
 </script>
@@ -5599,7 +5747,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     equippedAbility: 'none',
     bestStage: 0,              // Project Zero: the highest stage ever reached in a normal run
     zero: { opened: false },   // Project Zero: the files have been opened
-    craft: 'saucer',           // 'saucer' | 'zero' (Zero Form, once both clearances are met)
+    craft: 'saucer',           // which UFO is flown: an id from UFOS, or 'zero' (Zero Form, once both clearances are met)
     overclock: false,          // Stage 70 reward: every core upgraded
     hyperTutDone: false,       // first Hyperdrive shows the controls card
     bossRecords: { defeated: 0, farthest: '' },
@@ -5716,7 +5864,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
         s.bestStage = Math.max(0, Math.min(100000, Math.floor(bs)));
       }
       s.zero = Object.assign({ opened: false }, (parsed.zero && typeof parsed.zero === 'object') ? parsed.zero : {});
-      s.craft = parsed.craft === 'zero' ? 'zero' : 'saucer';
+      s.craft = ['original', 'midnight', 'relic', 'tempest', 'zero'].includes(parsed.craft) ? parsed.craft : 'saucer';
       s.vibeUnlocks = Object.assign({ voidMetal: false, cybermetal: false, ascension: false }, parsed.vibeUnlocks || {});
       // v3.3: the West Side realm became Contact; carry the unlock across.
       if (parsed.vibeUnlocks && parsed.vibeUnlocks.westside) s.vibeUnlocks.cybermetal = true;
@@ -8631,24 +8779,26 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
       $('abilityHint').textContent = anyUnlocked ? '' : '— defeat bosses to unlock';
     }
 
-    // --- Craft (Project Zero) ---
+    // --- Your UFO: the ships, in the colours of the core they carry, and Zero Form once Project Zero is open ---
     {
-      const block = $('craftBlock'), grid = $('craftGrid');
-      const earned = zeroUnlocked();
-      block.classList.toggle('hidden', !earned);
-      if (earned) {
-        grid.innerHTML = '';
-        const cur = save.craft === 'zero' ? 'zero' : 'saucer';
-        for (const [id, name, sub] of [['saucer', 'Saucer', 'The original craft'], ['zero', 'Zero Form', 'Project Zero · passive: Second Life']]) {
-          const btn = document.createElement('button');
-          btn.className = 'ability-swatch' + (cur === id ? ' equipped' : '');
-          btn.innerHTML = `<span class="ab-name">${name}</span><span class="ab-type">${sub}</span><span class="ab-lock">${cur === id ? 'Equipped' : 'Tap to equip'}</span>`;
-          btn.addEventListener('click', () => { save.craft = id; persist(); sfxSelect(); buzz(12); refreshSettings(); });
-          grid.appendChild(btn);
-        }
+      const grid = $('craftGrid'), cur = craftIsZero() ? 'zero' : craftNow().id;
+      grid.innerHTML = '';
+      for (const u of UFOS.concat(zeroUnlocked() ? [{ id: 'zero', name: 'Zero Form', sub: 'Project Zero · passive: Second Life', won: () => true }] : [])) {
+        const won = u.won(), btn = document.createElement('button');
+        btn.className = 'ability-swatch' + (won ? '' : ' locked') + (cur === u.id ? ' equipped' : '');
+        btn.innerHTML = `<span class="ab-name">${u.name}</span><span class="ab-type">${u.sub}</span><span class="ab-lock">${cur === u.id ? 'Equipped' : won ? 'Tap to equip' : '🔒 ' + u.lock}</span>`;
+        btn.dataset.ufo = u.id; btn.setAttribute('aria-pressed', String(cur === u.id));
+        ufoPicture(btn, u, 'ab-ufo');
+        btn.addEventListener('click', () => {
+          if (!won) { sfxDenied(); buzz(20); $('craftDesc').textContent = u.lock + '.'; return; }
+          wearCraft(u.id); sfxSelect(); buzz(12); refreshSettings();
+        });
+        grid.appendChild(btn);
+      }
+      {
         $('craftDesc').textContent = cur === 'zero'
           ? 'Zero Form: the light from the files. Passive, alongside whichever Boss Core you equip: Second Life. Once per run, when your energy hits zero, the orb opens up and a new one comes out to take its place: it clears the screen, refills your energy and keeps your combo.'
-          : 'The saucer you started with.';
+          : craftNow().desc;
       }
     }
 
@@ -9090,6 +9240,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
   let abUsesLeft = 0;            // rings cut / sliced / blocked remaining
   let abBossDmgLeft = 0;         // remaining boss damage this activation
   let abUsedThisRun = false;     // for once-per-run abilities (Eclipse Realm)
+  let abHeld = 0;                // stages cleared since a core was last spent: what a core swapped in mid-run starts from
   let abHoldStart = 0;           // hold start (ms); 0 = not holding
   let abHoldProgress = 0;        // 0..1 hold-progress ring
   let abFlash = 0;               // activation flash
@@ -9500,6 +9651,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
 
   function startGame(isDaily) {
     FirstJump.reset(); // Home base, until Cubex is actually defeated.
+    ufoWon = null; $('overUfo').hidden = true;
     resetRhythmKey();
     runWasDaily = isDaily;
     diff = isDaily ? DIFFICULTIES.arcade : DIFFICULTIES[save.difficulty]; // daily locks to Arcade tuning
@@ -9553,7 +9705,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
       const tune = tuningFor(abilityId);
       abActive = false; abUsesLeft = 0; abBossDmgLeft = 0; abUntil = 0;
       bangBolts = []; bangBlast = null; bangPulse = 0;
-      abHoldStart = 0; abHoldProgress = 0; abFlash = 0; abUsedThisRun = false;
+      abHoldStart = 0; abHoldProgress = 0; abFlash = 0; abUsedThisRun = false; abHeld = 0;
       sovereignHitsRun = 0; riftWakeUntil = 0;
       if (abilityId === 'bigBang') Fleet.prewarm();
       // Rift Break is a permanent destination, not a timed scoring buff.
@@ -9644,7 +9796,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     planet: {
       id: 'planet', label: 'CONTACT', stages: 9, phaseEvery: 2, diff: () => CONTACT_DIFF, bgStyle: 'starfield',
       theme: 'voidblack', vibe: 'cybermetal', boss: () => PLANET_BOSS,
-      rewardVibe: 'cybermetal', rewardWorld: 'voidblack', rewardName: 'CONTACT PROTOCOL + CONTACT WORLD', clearedFlag: 'planetCleared',
+      rewardVibe: 'cybermetal', rewardWorld: 'voidblack', rewardName: 'CONTACT PROTOCOL + CONTACT WORLD', clearedFlag: 'planetCleared', rewardUfo: 'relic',
       enter: ['SOMETHING CAME LOOKING', '#5ef2ff', 'HOLD THE SIGNAL'],
       enterTones: [147, 110, 73],
       winTitle: 'THE CRAFT GOES DARK',
@@ -9748,6 +9900,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     const _cfg = doomCfg || SECRET_GAUNTLETS.abyss;
     $('overTitle').textContent = _cfg.winTitle;
     $('overSub').textContent = _cfg.winSub;
+    showUfoPrize($('overUfo'));
     const bb = $('newBestBadge'); if (bb) bb.classList.add('hidden');
     const sc = $('overScore'); if (sc) sc.textContent = score.toLocaleString();
     const gr = $('overGrade'); if (gr) gr.textContent = 'S';
@@ -9860,6 +10013,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     const acc = runAccuracy();
     const grade = runGrade();
     $('overTitle').textContent = runWasDaily ? "Today's Challenge" : 'Run Ended';
+    if (ufoWon) showUfoPrize($('overUfo'));
     const tapModeLabel = { target: 'Target', anywhere: 'Anywhere' }[save.settings.tapMode] || 'Target';
     $('overSub').textContent = (newBest
       ? (runWasDaily ? 'New daily best!' : `New ${diff.name} record!`)
@@ -10464,6 +10618,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
         save.vibeUnlocks[rv] = true;
       }
       if (doomCfg.rewardWorld) { save.themeUnlocks = save.themeUnlocks || {}; save.themeUnlocks[doomCfg.rewardWorld] = true; }
+      if (doomCfg.rewardUfo && !save[doomCfg.clearedFlag]) ufoWon = doomCfg.rewardUfo;
       save[doomCfg.clearedFlag] = true;
       persist();
       bossDefeatNameEl.textContent = def.name + ' FALLS';
@@ -10485,6 +10640,8 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     const firstTime = !save.bossUnlocks[def.id];
     if (firstTime) {
       save.bossUnlocks[def.id] = true;
+      if (def.id === 'eclipseSovereign') ufoWon = 'midnight';
+      if (def.id === 'nullstar') ufoWon = 'tempest';
       if (def.reward === 'overclock') { save.overclock = true; for (const k in _ocTuning) delete _ocTuning[k]; }
       if (def.id === 'nullstar' && ensurePlayer().plate === 'none') save.player.plate = 'voidbreaker';
       bossRewardKind = 'unlock';
@@ -10513,7 +10670,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     } else if (firstTime && def.id === 'nullstar') {
       bossDefeatNameEl.textContent = 'THE VOID FALLS';
       bossRewardLabelEl.textContent = 'MILKY WAY UNLOCKED';
-      bossRewardValueEl.textContent = 'Boss Core: Nullstar';
+      bossRewardValueEl.textContent = 'Boss Core: Nullstar · UFO: Tempest';
       coreCapture = { t0: clockNow() - startTime, dur: 2.8, color: '#ffe9a8', id: def.ability };
     } else if (firstTime) {
       const ab = ABILITIES[def.ability];
@@ -10639,6 +10796,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
   function showSovereignWin() {
     // Use the existing pause clock: no drain or hidden notes while choosing.
     if (!pauseGame('victory')) return;
+    showUfoPrize($('rvWinUfo'));
     sovereignWinDialog.showModal(); $('rvWinContinue').focus();
   }
   sovereignWinDialog.addEventListener('cancel',e=>e.preventDefault());
@@ -10687,6 +10845,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
   // Credited once per completed normal stage AND once per boss cleared.
   function tickAbilityStages(fromBoss) {
     const tune = abTuning();
+    if (!abActive) abHeld = Math.min(9, abHeld + 1);
     if (!tune || abReady || abActive) { updateAbilityHud(); return; }
     // Boss-recharge cores (Eclipse Realm): after their first use they ONLY
     // come back when a boss falls — stage clears no longer count.
@@ -10708,8 +10867,9 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
 
   // Compact HUD chip: name + charge/active state. Never a tap button (holding
   // the target is the only activation), so it can't eat a gameplay tap.
-  function updateAbilityHud() {
-    const inRun = (state === 'playing' || state === 'bossBattle' || state === 'bossIntro');
+  // betweenStages: a core swapped while paused on a stage's title card keeps its label.
+  function updateAbilityHud(betweenStages) {
+    const inRun = (betweenStages || state === 'playing' || state === 'bossBattle' || state === 'bossIntro');
     if (abilityId === 'none' || !inRun) {
       abilityBtn.classList.remove('show', 'ready');
       abilityStatus.classList.remove('show');
@@ -10860,7 +11020,7 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
     abUsesLeft = tune.uses;
     abBossDmgLeft = tune.bossCap;
     abStagesLeft = tune.stages;
-    abUsedThisRun = true;
+    abUsedThisRun = true; abHeld = 0;
     abHoldStart = 0; abHoldProgress = 0;
     abFlash = 1;
 
@@ -15712,7 +15872,7 @@ void main(){
       gx = W * (fxRand() < 0.5 ? 0.25 : 0.75) + (fxRand() - 0.5) * W * 0.1; gy = H * (0.2 + fxRand() * 0.08);
       // Milky Way is spent: it recharges as usual; the warp replaces its blast
       if (abActive) endAbility('travel');
-      if (abilityId === 'bigBang') { abReady = false; abStagesLeft = tuningFor('bigBang').stages; abUsedThisRun = true; }
+      if (abilityId === 'bigBang') { abReady = false; abStagesLeft = tuningFor('bigBang').stages; abUsedThisRun = true; abHeld = 0; }
       abHoldStart = 0; abHoldProgress = 0;
       // freeze the field for the jump (same mechanism as a level-up breather, without the banner)
       state = 'levelup'; levelPauseUntil = Infinity;                   // the fleet ends this pause itself
@@ -15730,7 +15890,7 @@ void main(){
     function startFight(t) {
       endLevelPause(t);                                                // field and beat grid resume here
       phase = 'fight'; tFight = t; wave = 1; nextSpawn = t + 0.6; nextFly = t;
-      prevAb = { id: abilityId, stages: abStagesLeft, ready: abReady };
+      prevAb = { id: abilityId, stages: abStagesLeft, ready: abReady, held: abHeld };
       abilityId = 'phantomStep'; abReady = true; abActive = false;      // lent for the fight
       stageChip.classList.add('boss-hidden');
       prevCol = bossBar.style.getPropertyValue('--boss-col');
@@ -15773,7 +15933,7 @@ void main(){
       if (prevAb && prevAb.id === 'bigBang') prevAb.id = 'starWarrior';
       persist();
       if (abActive) endAbility('travel');
-      if (prevAb) { abilityId = prevAb.id; abStagesLeft = prevAb.stages; abReady = prevAb.ready; }
+      if (prevAb) { abilityId = prevAb.id; abStagesLeft = prevAb.stages; abReady = prevAb.ready; abHeld = prevAb.held; }
       abActive = false;
       score += downed * 500 + 6000; scoreEl.textContent = score;
       bossDefeatNameEl.textContent = 'THE MOTHERSHIP FALLS';
@@ -15812,7 +15972,7 @@ void main(){
     function cancel() {
       allies = null;
       if (phase === 'off') return;
-      if (prevAb) { abilityId = prevAb.id; abStagesLeft = prevAb.stages; abReady = prevAb.ready; }
+      if (prevAb) { abilityId = prevAb.id; abStagesLeft = prevAb.stages; abReady = prevAb.ready; abHeld = prevAb.held; }
       if (phase === 'fight' || phase === 'victory' || phase === 'boss') bossHud.classList.remove('show');
       flag = null;
       phase = 'off'; prevAb = null;
@@ -16535,6 +16695,43 @@ void main(){
   function zeroLights() { return { lvl: (save.level || 0) >= 100, stage: (save.bestStage || 0) >= 100 }; }
   function zeroUnlocked() { const l = zeroLights(); return l.lvl && l.stage; }
   function zeroVisible() { const l = zeroLights(); return l.lvl || l.stage; }
+  // The UFO. Pulse and the original are everybody's. The others are won from a boss, so a player who has
+  // already beaten it owns them. Looks only: the ship flies and is hit exactly the same.
+  const UFOS = [
+    { id: 'saucer', look: 0, name: 'Pulse', sub: 'Lights that keep the beat', won: () => true,
+      desc: 'Brushed steel and a copper rim, with thin lines of light that move with the music.' },
+    { id: 'original', look: 3, name: 'Original', sub: 'The one you started with', won: () => true,
+      desc: 'Riveted plates, violet glass, three lamps. The ship as it was before anyone touched it.' },
+    { id: 'midnight', look: 1, name: 'Midnight', sub: 'Black steel, copper rings', won: () => save.bossUnlocks?.eclipseSovereign === true,
+      lock: 'Defeat Eclipse Sovereign at Stage 50', desc: 'Black steel ringed with copper, in the colors of the Sovereign you beat for it.' },
+    { id: 'relic', look: 2, name: 'Relic', sub: 'Alien writing, still lit', won: () => save.planetCleared === true,
+      lock: 'Clear the hidden 9-stage gauntlet', desc: 'The writing around the hull is not yours. It lights up when the music plays.' },
+    { id: 'tempest', look: 4, name: 'Tempest', sub: 'Carries its own weather', won: () => save.bossUnlocks?.nullstar === true,
+      lock: 'Reach the end of the song', desc: 'A hull that floats inside its own drive ring, on steam and lightning. The last ship there is to win.' }
+  ];
+  function craftNow() { const u = UFOS.find((v) => v.id === save.craft); return u && u.won() ? u : UFOS[0]; }
+  function craftFinish() { return craftNow().look; }                  // read by the 3D craft (hyperdrive/saucer.mjs)
+  // The core in the drive, which gives the ship its colour. Out of a run: the one that will be loaded.
+  function shipCore() { return state === 'menu' || state === 'gameover' ? (save.equippedAbility || 'none') : abilityId; }
+  function wearCraft(id) { save.craft = id; persist(); window.RVCubex?.gear?.repaint(); }
+  function ufoPicture(host, u, cls) {
+    const c = document.createElement('canvas'); c.width = 420; c.height = 250; c.className = cls; c.setAttribute('aria-hidden', 'true'); host.prepend(c);
+    const g = c.getContext('2d');
+    if (u.id === 'zero') { drawZeroOrb(g, 1, 210, 125, 78, 0, true); return; }
+    let tries = 0;
+    (function wait() {
+      try { if (window.RVCubex?.ready) { g.drawImage(RVCubex.card(u.look), 0, 0); return; } } catch { return; }
+      if (tries++ < 60 && (c.isConnected || tries < 3)) setTimeout(wait, 150);
+    })();
+  }
+  // Just won: shown once, on the screen that ends the fight, with a button to put it on.
+  let ufoWon = null;
+  function showUfoPrize(host) {
+    const u = UFOS.find((v) => v.id === ufoWon); ufoWon = null; host.hidden = !u; host.textContent = ''; if (!u) return;
+    const text = document.createElement('div'), name = document.createElement('b'), put = document.createElement('button');
+    name.textContent = u.name; text.append('New UFO unlocked', name); put.type = 'button'; put.textContent = 'Equip'; host.append(text, put); ufoPicture(host, u, '');
+    put.addEventListener('click', () => { wearCraft(u.id); sfxSelect(); buzz(14); put.textContent = 'Equipped'; put.disabled = true; });
+  }
   function craftIsZero() { return (save.craft === 'zero' && zeroUnlocked()); }
   // the craft, wherever it's drawn (play field, Hyperdrive chase cam, menu backdrop)
   // (named drawPlayerCraft, not drawCraft: Hyperdrive has its own local drawCraft, and a call to
@@ -21598,8 +21795,8 @@ void main(){
         if(bank){ctx.translate(x,dyP);ctx.rotate(-bank);ctx.translate(-x,-dyP);}
       }
       const solid = hover ? window.RVCubex?.portrait : null;
-      const mist = side => window.RVDrive?.steam(ctx, x, dyP, rx * .953, t, side, { beat: p, moving: motion && BossArrival.motion(), paint: window.RVPaint, plain: Q === 0, alpha: 1 - dim * .3 });
-      if (solid) mist(-1);                                   // the far half of its steam, behind the hull
+      const mist = solid?.look === 4 ? side => window.RVDrive?.steam(ctx, x, dyP, rx * .953, t, side, { beat: p, moving: motion && BossArrival.motion(), plain: Q === 0, alpha: 1 - dim * .3 }) : null;
+      mist?.(-1);                                            // the far half of it, behind the hull
       if (solid) {
         // The real craft, solid on every sky. The additive hull below let bright
         // worlds show straight through it.
@@ -21608,7 +21805,7 @@ void main(){
         ctx.drawImage(solid.hull, x - w / 2, dyP - h / 2, w, h);
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .7 + engine * .3;
         ctx.drawImage(bossActive && solid.lamps ? solid.lamps : solid.lights, x - w / 2, dyP - h / 2, w, h);   // no wake while it holds its ground in a boss fight
-        ctx.restore(); mist(1);
+        ctx.restore(); mist?.(1);
       } else {
       // Landing-page flare: shallow lavender around the rim, with a cooler
       // edge behind it. It follows the hull, never the anchored timing ring.
@@ -22105,7 +22302,7 @@ void main(){
   let gearHit = { t: -9, k: 0 };
   function gearStruck(t, k) { if (abActive) gearHit = { t, k }; }
   function powerState(t) {
-    window.RVField = { pulse: Math.min(1, Math.max(0, pulse)) * 0.85, paint: window.RVPaint, plain: SpaceFX.low };
+    window.RVField = { pulse: Math.min(1, Math.max(0, pulse)) * 0.85, plain: SpaceFX.low };
     const wing = abilityId === 'starWarrior' && Fleet.alliesOn;      // the squadron flies off after the power has ended
     if ((!abActive || abilityId === 'none') && !wing) return null;
     const b = musicBeatFloat(), since = t - gearHit.t, on = since >= 0 && since < 9, left = abActive ? abUntil - t : 0;
