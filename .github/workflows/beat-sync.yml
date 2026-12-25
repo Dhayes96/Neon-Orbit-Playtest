@@ -36,7 +36,7 @@ jobs:
       - name: Use the live game from main (before/after comparison)
         if: matrix.game == 'main'
         working-directory: .
-        run: git fetch --depth=1 origin main && git show FETCH_HEAD:index.html > index.html
+        run: node tools/build-crazygames.mjs > /dev/null && echo "GAME_DIR=$GITHUB_WORKSPACE/dist/crazygames" >> "$GITHUB_ENV"
       - name: Beat sync
         env: { BEAT_SYNC_LABEL: '${{ matrix.game }}' }
         run: npx playwright test tests/beat-sync.spec.js --project=beat-sync --workers=3
