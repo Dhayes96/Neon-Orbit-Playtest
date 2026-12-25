@@ -22,10 +22,10 @@ until Phase 2 T6. It now passes and is a normal regression guard; its marker was
   sometimes takes more than 5 s to reach `running`, even with the PulseAudio null sink (it failed 1 of 4
   runs on 2026-11-01). Firefox gets 15 s for audio start-up, and the project has `retries: 1`. A
   pass on retry shows as **flaky** in the report, so it isn't silent. Two failures in a row still fail CI.
-  **2026-12-24 update:** it failed both tries on 2 of 4 runs of main `6b29f4d` and 2 of 4 of the v0.5.0 branch (15 s
-  allowed on three of them, 45 s on the last). The test now asks a blank page for one plain tone when the game's sound has not started. If that page
-  is silent too, the machine has no sound and the test is **skipped with that reason in the log**. If the blank page
-  plays and the game does not, it still fails.
+  **2026-12-24, found and fixed:** in run 51564177852 the blank page played its tone and the game did not. The game
+  waited 1.5 s for the AudioContext and then never looked again, so on a slow sound device the whole run stayed silent.
+  It now waits as long as the run lasts (`lateStart` in `startGame`), with a test in `timing.spec.js`. The blank-page
+  check stays: if that is silent too, the machine has no sound and the test is skipped with that reason in the log.
 - **WebKit smoke "start run"** (`webkit-smoke` project). Once on 2026-11-01, WebKit's sequencer
   scheduled 29 sixteenth-steps in 10 s against the `> 30` floor (about 49 expected in real time). The
   floor is **not** lowered, because a low count means steps really were late or dropped. Instead the
@@ -52,3 +52,9 @@ until Phase 2 T6. It now passes and is a normal regression guard; its marker was
   every Phase 1 branch, because frames snap to vsync multiples. Treat it as a trend signal, not
   a gate. Real-device frame pacing is part of the manual checklist.
 - **RV-08 soak** (`tests/rv08-soak.spec.js`): report-only by design; run with `RV_SOAK_MIN=10`.
+
+## Out of date (not in the online run)
+
+- **`phase2-pause.spec.js`**: three checks expect a pause to clear the rings and plan them again. Since v0.5.0 the pause
+  keeps them where they are. Measured on 2026-12-24: the kept rings land on the beat after Resume (error under 0.001 ms,
+  `timing.spec.js`), and the music is back at its old loudness within half a second.

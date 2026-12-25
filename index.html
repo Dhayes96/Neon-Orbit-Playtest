@@ -9599,8 +9599,18 @@ root.RVIris=Object.freeze({draw,drawRoute:flight,hide,drawCore,prewarm,homeOrbit
         }
       };
       tryStart(true);                                          // fire now if already live
+      // A cold sound device (Bluetooth, a slow driver) can need longer than that. Keep waiting for as
+      // long as this run lasts: a run used to stay silent to its end. Rings already out were planned
+      // without a song, so they are planned again on its beat.
+      const lateStart = () => {
+        if (runId !== musicStartToken || music.on) return;
+        if (!inRunState() && state !== 'paused') return;
+        tryStart(true);
+        if (!music.on) { setTimeout(lateStart, 120); return; }
+        if (notes.length) resyncRunAfterInterruption(clockNow() - startTime);
+      };
       if (!music.on) {
-        whenAudioRunning().then((running) => { if (running) tryStart(true); });
+        whenAudioRunning().then((running) => { if (running) tryStart(true); else lateStart(); });
       }
     }
     setTimeout(checkAudioUnlocked, 500);
@@ -25953,10 +25963,14 @@ void main(){
   // screen with music enabled, start the title loop. Runs once.
   function primeMenuAudio() {
     ensureAudio();
-    whenAudioRunning(1200).then((running) => {
-      if (!running) return;
+    const start = () => {
       const onMenuScreen = (state === 'menu' && !RiftBridge.active);
       if (onMenuScreen && save.settings.music && !menuMusic.on) startMenuMusic();
+    };
+    whenAudioRunning(1200).then((running) => {
+      if (running || !audioCtx) return running && start();
+      const late = () => { if (audioCtx.state === 'running') { audioCtx.removeEventListener('statechange', late); start(); } };
+      audioCtx.addEventListener('statechange', late);   // the title music too comes in when the sound wakes up
     });
   }
   let _audioPrimed = false;
