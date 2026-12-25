@@ -156,7 +156,7 @@ export function combatArt(scene,halo,realm,terra){
   b.setMatrixAt(b.count,matrix.matrix);b.setColorAt(b.count++,tint.setHex(color));
  }
  function batch(g,m,capacity){
-  const b=new T.InstancedMesh(g,m,capacity);b.frustumCulled=false;b.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(b);return b;
+  const b=new T.InstancedMesh(g,m,capacity);b.frustumCulled=false;b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3);root.add(b);return b;
  }
  const basic=new T.MeshBasicMaterial({toneMapped:false});
  const ordnance=batch(new T.SphereGeometry(1,9,5),basic,terra?170:96);

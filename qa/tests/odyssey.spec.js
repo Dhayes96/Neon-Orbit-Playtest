@@ -458,3 +458,33 @@ test('Metronox from the cockpit: his own hall, dark until it has come, never ano
   await page.evaluate(() => requestResume()); await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 60000 });
   expect(real(errors)).toEqual([]);
 });
+test('cores switch in the cockpit: on the dial, in their cradles, and never while a power runs', async ({ page }) => {
+  test.setTimeout(200000);
+  const errors = await run(page, { equippedAbility: 'quantize', bossUnlocks: { cubex: true, hexatron: true, triarch: true, vantaPrism: true } });
+  test.skip(!(await webgl(page)), 'needs WebGL 2');
+  const now = () => page.evaluate(() => [abilityId, abStagesLeft, abReady]);
+  await page.waitForFunction(() => window.RVCubex?.ready && abilityId === 'quantize', null, { timeout: 60000 });
+  await page.evaluate(() => { tickAbilityStages(); tickAbilityStages(); }); expect(await now()).toEqual(['quantize', 2, false]);
+  await sit(page); await expect(page.locator('#rvRouteOptions [data-rv-core]')).toContainText('Core 1 / 4');
+  await page.click('#rvCoreNext'); expect(await now()).toEqual(['hexSaw', 3, false]);
+  await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw loaded · 3 stages to charge');
+  await expect(page.locator('#rvFlightCharge')).toHaveText('2 / 5');
+  // turn to the right, where the next cradle stands, and tap the core in it
+  await page.focus('#rvIrisLook'); let spot = null;
+  for (let i = 0; i < 14 && !spot; i++) {
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
+    spot = await page.evaluate(() => { const r = document.getElementById('rvIrisLook').getBoundingClientRect(), panel = document.getElementById('rvIrisPanel');
+      for (let y = 40; y < r.height - 40; y += 10) for (let x = 40; x < r.width - 40; x += 10) { const id = RVIris.coreAt(x, y), over = document.elementFromPoint(r.left + x + 8, r.top + y + 8); if (id && id !== abilityId && !panel.contains(over)) return [r.left + x + 8, r.top + y + 8, id]; }
+      return null; });
+  }
+  expect(spot, 'a core in reach').not.toBeNull();
+  await page.mouse.click(spot[0], spot[1]); expect((await now())[0]).toBe(spot[2]);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.evaluate(() => requestResume()); await page.waitForFunction(() => state === 'playing', null, { timeout: 60000 });
+  expect(await page.evaluate(() => [save.equippedAbility, document.getElementById('abilityStatus').classList.contains('show')])).toEqual([spot[2], true]);
+  // a running power keeps its core
+  await page.evaluate(() => { abReady = true; activateAbility(); }); expect(await page.evaluate(() => abActive)).toBe(true);
+  await sit(page); await page.click('#rvCoreNext'); expect((await now())[0]).toBe(spot[2]);
+  await expect(page.locator('#rvAlloyHint')).toContainText('still running');
+  expect(real(errors)).toEqual([]);
+});

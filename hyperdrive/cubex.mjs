@@ -401,7 +401,7 @@ function create(){
   const {ship:model,animate:lamp}=createSaucer(),{body:skin,glow:trace}=model.userData,paint=[];skin.traverse(o=>{if(o.material)paint.push(o.material)});
   eye.setViewOffset(W,H,X-w/2,Y-h/2,w,h);
   model.position.set(0,(1-Y/H*2)*half*d,-d);model.rotation.set(.03,0,0);model.scale.setScalar(R*d*2*half/(H*1.59));
-  model.userData.dry=true;lamp(false,.42);set.add(model);                              // its steam is drawn live, over the picture
+  lamp(false,.42);set.add(model);
   const shot=new T.WebGLRenderTarget(px,py,{samples:4,generateMipmaps:false});
   shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;
   const was=renderer.getClearAlpha(),raw=new Uint8Array(px*py*4);

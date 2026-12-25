@@ -257,15 +257,39 @@ test('every power has its armour, and a flight without it keeps the drawn look',
   assert.strictEqual(typeof RIGS.sawVolley, 'function'); assert.strictEqual(typeof RIGS.bigBang, 'function');
   const none = createGear({ renderer: {}, rehearse: async () => {}, slow: true }); none.want('quantize'); assert.strictEqual(none.ready('quantize'), false); none.hide();
 });
-test('the antigravity steam: full on a real graphics chip, a third of it on low, none baked into the flat picture', async () => {
+test('the UFO is hull, glass and lamps, with nothing drifting round it', async () => {
   const any = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : () => any, set: () => true });
   const had = [globalThis.document, globalThis.window]; globalThis.document = { createElement: () => ({ getContext: () => any }) }; globalThis.window = globalThis;
   try {
-    const { createSaucer } = await load('hyperdrive/saucer.mjs'), { ship, animate } = createSaucer(), [steam, motes] = ship.userData.mist, s = steam.geometry.attributes.s.array;
-    globalThis.RVField = { plain: false }; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible, steam.geometry.instanceCount], [true, true, 44]);
-    globalThis.RVField = { plain: true }; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible, steam.geometry.instanceCount], [true, false, 18]);
-    ship.userData.dry = true; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible], [false, false]);
-    // however few are drawn, they are spread evenly round the rim and over their lives
-    for (const n of [18, 44]) for (const k of [0, 1]) { const q = [0, 0, 0, 0]; for (let i = 0; i < n; i++) q[Math.min(3, Math.floor(s[i * 4 + k] * 4))]++; assert.ok(Math.min(...q) >= n / 4 - 2.6, q.join()); }
-  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.RVField; }
+    const { createSaucer } = await load('hyperdrive/saucer.mjs'), { ship, animate } = createSaucer(), { body, glow } = ship.userData, parts = [];
+    ship.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) parts.push(o); });
+    assert.deepStrictEqual([ship.children, parts.length, parts.some((o) => o.isPoints)], [[body, glow], 2, false]);
+    // the hull lights keep the song's beat, and hold still for reduced motion
+    const beat = body.children[0].material.uniforms.beat;
+    globalThis.musicBeatFloat = () => 12; animate(false, 0.4); assert.strictEqual(beat.value, 1);
+    globalThis.musicBeatFloat = () => 12.5; animate(false, 0.4); assert.strictEqual(beat.value, 0.25);
+    animate(true, 0.4); assert.strictEqual(beat.value, 0);
+  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.musicBeatFloat; }
+});
+test('switching cores in the cockpit never makes or loses charge', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), cut = (a, b) => { const i = page.indexOf(a), j = page.indexOf(b, i); assert.ok(i > 0 && j > i, a); return page.slice(i, j); };
+  const run = new Function(`let abilityId='quantize',abHeld=0,abStagesLeft=4,abReady=false,abActive=false,abUsedThisRun=false,abUsesLeft,abBossDmgLeft,abUntil,abHoldStart,abHoldProgress,abFlash,abLoopTimer,riftOpen=false;
+    const T={quantize:{stages:4},hexSaw:{stages:5},triLaser:{stages:6},eventHorizon:{stages:7}},save={},owned=new Set(['quantize','hexSaw','triLaser','eventHorizon']);
+    const entitledCore=id=>owned.has(id),tuningFor=id=>T[id]||null,abTuning=()=>tuningFor(abilityId),riftEarned=()=>riftOpen,persist=()=>{},updateAbilityHud=()=>{},Fleet={prewarm(){}},showToast=()=>{},tone=()=>{},theme={},ABILITIES=new Proxy({},{get:()=>({name:''})}),bossActive=false,state='levelup',$=()=>null;
+    ${cut('  function swapCore(id){', '  // Original beatless pad.')}
+    ${cut('  function tickAbilityStages(fromBoss) {', '  // betweenStages:')}
+    return {swapCore,clear:n=>{while(n--)tickAbilityStages()},spend(){abReady=false;abHeld=0;abStagesLeft=abTuning().stages},busy(v){abActive=v},rift(){riftOpen=true},save,get now(){return [abilityId,abStagesLeft,abReady]}};`);
+  const g = run();
+  g.clear(3); assert.deepStrictEqual(g.now, ['quantize', 1, false]);
+  assert.ok(g.swapCore('triLaser')); assert.deepStrictEqual(g.now, ['triLaser', 3, false]); assert.strictEqual(g.save.equippedAbility, 'triLaser');
+  for (const id of ['hexSaw', 'quantize', 'hexSaw', 'triLaser', 'quantize']) g.swapCore(id);
+  assert.deepStrictEqual(g.now, ['quantize', 1, false], 'going round the cabin changes nothing');
+  g.clear(1); assert.deepStrictEqual(g.now, ['quantize', 0, true]);
+  g.swapCore('hexSaw'); assert.deepStrictEqual(g.now, ['hexSaw', 1, false]); g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 0, true]);
+  g.spend(); g.swapCore('triLaser'); assert.deepStrictEqual(g.now, ['triLaser', 6, false], 'one spent core empties them all');
+  g.busy(true); assert.strictEqual(g.swapCore('quantize'), false); g.busy(false);
+  assert.strictEqual(g.swapCore('bigBang'), false, 'a core that has not been won'); assert.strictEqual(g.swapCore('triLaser'), false);
+  g.clear(6); assert.deepStrictEqual(g.now, ['triLaser', 0, true]);
+  g.spend(); g.rift(); g.swapCore('eventHorizon'); assert.deepStrictEqual(g.now, ['eventHorizon', 0, true], 'the Rift stays a permanent destination');
+  g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 4, false]);
 });
