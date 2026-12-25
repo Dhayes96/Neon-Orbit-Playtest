@@ -120,7 +120,14 @@ async function drive(page, sc) {
       setInterval(() => { if (energy < 60) energy = 100; if (sc.combo) combo = Math.max(combo, sc.combo); }, 50);
       if (sc.stage > 1) { hitsTotal = stageHitsNeeded(sc.stage, diff); stageUp(sc.stage); }
     }, sc);
-    if (sc.boss) await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 30000 });
+    // v0.5 Odyssey: Stages 10-50 now drop into a 3D realm and fly a campaign
+    // flight before the boss fight, which takes well over 30 s. Wait as long as
+    // qa/tests/odyssey.spec.js does, and log how long the boss took to arrive.
+    if (sc.boss) {
+      const t = Date.now();
+      await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 150000 });
+      console.log(`BEATSYNC-ARRIVAL ${sc.name} ${((Date.now() - t) / 1000).toFixed(1)}s`);
+    }
   }
   // let the level-up pause, the boss entrance and the music crossfade settle
   await page.waitForTimeout(4000);
@@ -166,7 +173,7 @@ const rows = [];
 for (const sc of SCENARIOS) {
   if (ONLY && !sc.name.includes(ONLY)) continue;
   test(`beat sync: ${sc.name}`, async ({ page }) => {
-    test.setTimeout(120000);
+    test.setTimeout(240000);
     const r = await drive(page, sc);
     const j = judge(r);
     writeResult(`beat-sync-${sc.name}`, { scenario: sc, endState: r.state, ...j });
