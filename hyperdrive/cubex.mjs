@@ -5,7 +5,7 @@ import * as T from './vendor/three.module.min.js';
 import {courses,createRealm,dials,nameOf} from './orbits.mjs';
 import {connect} from './run.mjs';
 import {slipstream,tapBank} from './slipstream.mjs';
-import {createSaucer,dress,finishNow} from './saucer.mjs';
+import {createSaucer,dress,finishNow,coreNow,TEMPEST} from './saucer.mjs';
 import {preload as armPilots} from './rivals.mjs';
 import {createDirector} from '../titans/stage.mjs';
 import {createTrophies} from '../titans/trophies.mjs';
@@ -402,7 +402,7 @@ function create(){
   const {ship:model,animate:lamp}=createSaucer(),{body:skin,glow:trace}=model.userData,paint=[];skin.traverse(o=>{if(o.material)paint.push(o.material)});
   eye.setViewOffset(W,H,X-w/2,Y-h/2,w,h);
   model.position.set(0,(1-Y/H*2)*half*d,-d);model.rotation.set(.03,0,0);model.scale.setScalar(R*d*2*half/(H*1.59));
-  const look=finishNow();lamp(false,.42);set.add(model);
+  const look=finishNow(),core=coreNow();model.userData.dry=true;lamp(false,.42);set.add(model);      // Tempest's steam is drawn live, over the picture
   const shot=new T.WebGLRenderTarget(px,py,{samples:4,generateMipmaps:false});
   shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;
   const was=renderer.getClearAlpha(),raw=new Uint8Array(px*py*4);
@@ -422,26 +422,26 @@ function create(){
   trace.visible=true;for(const m of paint)m.colorWrite=false;const lights=take();lamp(false,.42,0,0,1);const lamps=take();for(const m of paint)m.colorWrite=true;
   renderer.setRenderTarget(null);renderer.setClearAlpha(was);
   shot.dispose();
-  return {hull,lights,lamps,w:w/R,h:h/R,look};
+  return {hull,lights,lamps,w:w/R,h:h/R,look,core};
  }
  function likeness(){
-  const now=finishNow();
-  if(portrait&&portrait.look!==now)try{portrait=sit()}catch{portrait.look=now}
+  const now=finishNow(),core=coreNow();
+  if(portrait&&(portrait.look!==now||portrait.core!==core))try{portrait=sit()}catch{portrait.look=now;portrait.core=core}
   return portrait;
  }
- // The craft in each finish, for its card: one small still each, taken when first asked for.
- const cards=[];
+ // The ships in the colours of the core that is loaded, for their cards: one small still each.
+ const cards=new Map();
  function card(look){
-  if(cards[look])return cards[look];
+  const core=coreNow(),name=look+(core||'');if(cards.has(name))return cards.get(name);if(cards.size>14)cards.clear();
   const px=420,py=250,set=new T.Scene(),eye=new T.PerspectiveCamera(19,px/py,.1,30),{ship:model,animate:lamp}=createSaucer(),shot=new T.WebGLRenderTarget(px,py,{samples:4,generateMipmaps:false}),was=renderer.getClearAlpha(),raw=new Uint8Array(px*py*4);
   shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;
-  eye.position.set(-.9,2.05,6.1);eye.lookAt(0,.10,0);model.rotation.set(.03,0,.07);lamp(true,.4,0,0,1);model.userData.glow.visible=false;set.add(model);dress(look);
+  eye.position.set(-.9,2.05,6.1);eye.lookAt(0,.10,0);model.rotation.set(.03,0,.07);model.userData.dry=true;if(look===TEMPEST)model.scale.setScalar(.84);dress(look,core);lamp(look!==TEMPEST,.4,0,0,1);model.userData.glow.visible=look===TEMPEST;set.add(model);
   try{renderer.setRenderTarget(shot);renderer.setClearAlpha(0);renderer.clear();renderer.render(set,eye);renderer.readRenderTargetPixels(shot,0,0,px,py,raw)}
-  finally{renderer.setRenderTarget(null);renderer.setClearAlpha(was);dress(finishNow());shot.dispose()}
+  finally{renderer.setRenderTarget(null);renderer.setClearAlpha(was);dress();shot.dispose()}
   const c=document.createElement('canvas');c.width=px;c.height=py;const g=c.getContext('2d'),img=g.createImageData(px,py),row=px*4;
   for(let y=0;y<py;y++)img.data.set(raw.subarray((py-1-y)*row,(py-y)*row),y*row);
   for(let i=0;i<img.data.length;i+=4){const a=img.data[i+3];if(a&&a<255)for(let k=0;k<3;k++)img.data[i+k]=Math.min(255,img.data[i+k]*255/a)}
-  g.putImageData(img,0,0);return cards[look]=c;
+  g.putImageData(img,0,0);cards.set(name,c);return c;
  }
  try{portrait=sit()}catch(e){console.warn('The craft keeps its painted hull.',e)}
  const trophies=createTrophies(renderer,{slow});

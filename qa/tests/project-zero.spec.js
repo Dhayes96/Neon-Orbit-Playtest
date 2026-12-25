@@ -28,7 +28,7 @@ const caseState = (page) => page.evaluate(() => ({
 test('before LVL 100 and stage 100: no case, no media', async ({ page }) => {
   const { errors, media } = await bootZ(page, { level: 99, bestStage: 99 });
   expect(await caseState(page)).toEqual({ visible: false, armed: false });
-  expect(await page.evaluate(() => { refreshSettings(); return [...document.querySelectorAll('#craftGrid button')].map((b) => b.dataset.ufo); }), 'no word of Zero Form among the UFOs').toEqual(['saucer', 'midnight', 'relic']);
+  expect(await page.evaluate(() => { refreshSettings(); return [...document.querySelectorAll('#craftGrid button')].map((b) => b.dataset.ufo); }), 'no word of Zero Form among the UFOs').toEqual(['saucer', 'original', 'midnight', 'relic', 'tempest']);
   expect(media, 'the secret files are not downloaded').toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -93,7 +93,7 @@ test('both clearances: the files open, the media loads only now, Skip lands on t
   await page.addInitScript(() => { const k = sessionStorage.getItem('__pzKeep'); if (k) localStorage.setItem('rhythmVoidSave.v1', k); });
   await page.reload(); await page.waitForTimeout(500);
   const after = await page.evaluate(() => { showScreen('settings'); return { craft: save.craft, zero: craftIsZero(), worn: document.querySelector('#craftGrid .equipped').dataset.ufo, n: document.querySelectorAll('#craftGrid button').length }; });
-  expect(after).toEqual({ craft: 'zero', zero: true, worn: 'zero', n: 4 });
+  expect(after).toEqual({ craft: 'zero', zero: true, worn: 'zero', n: 6 });
   await page.click('#craftGrid button:first-child');
   expect(await page.evaluate(() => ({ craft: save.craft, zero: craftIsZero() }))).toEqual({ craft: 'saucer', zero: false });
   expect(errors.filter((e) => !/project-zero/.test(e)), 'no page errors (a missing media file is reported, not thrown)').toEqual([]);

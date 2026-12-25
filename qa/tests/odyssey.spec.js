@@ -466,8 +466,15 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
   await page.waitForFunction(() => window.RVCubex?.ready && abilityId === 'quantize', null, { timeout: 60000 });
   await page.evaluate(() => { tickAbilityStages(); tickAbilityStages(); }); expect(await now()).toEqual(['quantize', 2, false]);
   await sit(page); await expect(page.locator('#rvRouteOptions [data-rv-core]')).toContainText('Core 1 / 4');
-  await page.click('#rvCoreNext'); expect(await now()).toEqual(['hexSaw', 3, false]);
+  // the arrows only look; the key puts it in, and you watch it go
+  const key = page.locator('#rvRouteOptions [data-rv-core]'), going = () => page.evaluate(() => IrisBridge.installing);
+  await page.click('#rvCoreNext'); expect(await now()).toEqual(['quantize', 2, false]); await expect(key).toContainText(/tap to load/i);
+  await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw · 3 stages to charge');
+  await key.click(); expect(await now()).toEqual(['hexSaw', 3, false]); expect(await going()).toBe('hexSaw');
+  expect(await page.evaluate(() => document.getElementById('rvIrisPanel').inert || new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getElementById('rvIrisPanel').inert)))))).toBe(true);
+  await expect.poll(going, { timeout: 30000 }).toBe(null);
   await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw loaded · 3 stages to charge');
+  expect(await page.evaluate(() => [shipCore(), RVCubex.portrait.core])).toEqual(['hexSaw', 'hexSaw']);
   await expect(page.locator('#rvFlightCharge')).toHaveText('2 / 5');
   // turn to the right, where the next cradle stands, and tap the core in it
   await page.focus('#rvIrisLook'); let spot = null;
@@ -478,20 +485,22 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
       return null; });
   }
   expect(spot, 'a core in reach').not.toBeNull();
-  await page.mouse.click(spot[0], spot[1]); expect((await now())[0]).toBe(spot[2]);
+  await page.mouse.click(spot[0], spot[1]); expect((await now())[0]).toBe(spot[2]); expect(await going()).toBe(spot[2]);
+  // enough: a tap ends it, and it is in all the same
+  await page.waitForTimeout(500); await page.mouse.click(300, 200); await expect.poll(going).toBe(null); expect((await now())[0]).toBe(spot[2]);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.evaluate(() => requestResume()); await page.waitForFunction(() => state === 'playing', null, { timeout: 60000 });
   expect(await page.evaluate(() => [save.equippedAbility, document.getElementById('abilityStatus').classList.contains('show')])).toEqual([spot[2], true]);
   // a running power keeps its core
   await page.evaluate(() => { abReady = true; activateAbility(); }); expect(await page.evaluate(() => abActive)).toBe(true);
-  await sit(page); await page.click('#rvCoreNext'); expect((await now())[0]).toBe(spot[2]);
+  await sit(page); await page.click('#rvCoreNext'); await key.click(); expect((await now())[0]).toBe(spot[2]); expect(await going()).toBe(null);
   await expect(page.locator('#rvAlloyHint')).toContainText('still running');
   expect(real(errors)).toEqual([]);
 });
-test('Midnight and Relic are won from their bosses, once, and the choice is kept', async ({ page }) => {
+test('Midnight, Relic and Tempest are won from their bosses, once, and the choice is kept', async ({ page }) => {
   test.setTimeout(240000);
   const errors = await run(page, { level: 1 });
-  expect(await page.evaluate(() => UFOS.map((u) => u.won()))).toEqual([true, false, false]);
+  expect(await page.evaluate(() => UFOS.map((u) => u.won()))).toEqual([true, true, false, false, false]);
   expect(await page.evaluate(() => { save.craft = 'relic'; const flown = craftFinish(); save.craft = 'saucer'; return flown; }), 'a finish that has not been won is never flown').toBe(0);
   const eclipse = async () => {
     await page.evaluate(() => { stage = 50; startBossEncounter(50); });
@@ -513,6 +522,14 @@ test('Midnight and Relic are won from their bosses, once, and the choice is kept
   await expect(page.locator('#overUfo')).toContainText('Relic', { timeout: 60000 });
   await page.evaluate(() => showScreen('settings')); await card.click(); await expect(card).toHaveAttribute('aria-pressed', 'true');
   if (await webgl(page)) expect(await page.evaluate(() => RVCubex.portrait.look)).toBe(2);
+  // the last one there is: the run goes on after it, so it is handed over when that run ends
+  await expect(page.locator('#craftGrid [data-ufo=tempest]')).toContainText('Reach the end of the song');
+  await page.evaluate(() => startGame(false)); await page.waitForFunction(() => state === 'playing', null, { timeout: 60000 });
+  await enter(page, 'nullstar'); await page.waitForFunction(() => state === 'bossBattle' && activeBoss.id === 'nullstar', null, { timeout: 90000 });
+  await page.evaluate(() => { bossHealth = 0; defeatBoss(); }); await page.waitForFunction(() => !bossActive && stage > 100 && state === 'playing', null, { timeout: 60000 });
+  await page.evaluate(() => { clearInterval(window.__fed); window.__fed = 0; });
+  await page.waitForFunction(() => { if (state === 'playing') energy = 0; return state === 'gameover'; }, null, { timeout: 60000 });
+  await expect(page.locator('#overUfo')).toContainText('Tempest'); expect(await page.evaluate(() => save.craft)).toBe('relic');
   const next = await page.context().newPage(); await next.goto(page.url()); await next.waitForFunction(() => typeof craftFinish === 'function' && typeof save === 'object');
   expect(await next.evaluate(() => [save.craft, craftFinish()])).toEqual(['relic', 2]); await next.close();
   expect(real(errors)).toEqual([]);

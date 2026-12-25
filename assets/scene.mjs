@@ -1,7 +1,10 @@
 import * as T from '../hyperdrive/vendor/three.module.min.js';
-import {cabin} from './cabin.mjs';
+import {cabin,CRADLES} from './cabin.mjs';
 import {turn} from '../hyperdrive/stagehand.mjs';
 import {landmark} from './landmarks.mjs';
+import {bay,clear,plan,story,when,LENGTH,BEATS} from './drive-bay.mjs';
+import {createSaucer,dress} from '../hyperdrive/saucer.mjs';
+import {cores,metals,forgetMetals} from '../titans/trophies.mjs';
 
 function debris(route){
   const group = new T.Group(), relay = route==='ghost-relay', glass = route==='glass-nebula';
@@ -24,7 +27,7 @@ function debris(route){
   }
   rock.setAttribute('color',new T.Float32BufferAttribute(color,3));
   const count=glass?22:relay?24:16;
-  const mesh = new T.InstancedMesh(rock,new T.MeshBasicMaterial({vertexColors:true}),count);
+  const mesh = new T.InstancedMesh(rock,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),count);
   const transform=new T.Object3D();
   for(let i=0;i<count;i++){
     const d=.9+rnd()*.94, scale=(2.605-d)/2.605;
@@ -279,12 +282,56 @@ export function createScene(canvas,lost,baking=false){
   const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
   renderer.autoClear=false;
   renderer.setClearColor(0,0);renderer.debug.checkShaderErrors=false;
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.34;     // for the ship and the cores, as the game's own lens has it
   const outside=new T.Scene(),inside=new T.Scene();
   const lens=new T.PerspectiveCamera(42,1,.06,24);
   lens.position.set(0,0,2.605);
-  let stationMode,eyeFrame,cosmos,hull,landmarkMesh,near,id,width,height,ratio,lastPaint;
+  let stationMode,eyeFrame,cosmos,hull,landmarkMesh,near,id,width,height,ratio;
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost();});
-  function draw(w,h,dpr,route,t,yaw,pitch,paint,layer='all',image=null,deck=null,mode='',cores=null){
+  // ------------------------------------------------ the drive, and the core that goes into it
+  const {sin,cos,max}=Math;
+  let port=null,craft=null,yard=null,gone=false;const models=new Map(),asked=new Map(),eye=new T.PerspectiveCamera(38,1,.1,60),v=new T.Vector3(),turnTo=new T.Quaternion(),turnFrom=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),m4=new T.Matrix4();
+  function dock(){if(!port)port=bay(hull.userData.metal);if(port.group.parent!==hull){hull.add(port.group);port.group.visible=false}return port}
+  // The core itself, in the round: built off to the side and handed over when its shaders are ready.
+  function want(id){
+    if(!id||!cores[id]||asked.has(id)||gone)return asked.get(id);
+    const job=(async()=>{await turn();const m=await metals(renderer);await turn();const model=await cores[id].build(m);if(gone)return;const g=new T.Group();g.add(model);clear(g);
+      for(;;){if(hull)break;await turn()}const p=dock(),aside=new T.Group();aside.add(g);for(const o of p.group.children)if(o.isLight)aside.add(o.clone());await turn();await renderer.compileAsync(aside,lens);aside.remove(g);models.set(id,g);
+      while(models.size>3){const [k,old]=models.entries().next().value;if(k===id||old===p.held)break;models.delete(k);asked.delete(k);old.traverse(o=>{o.geometry?.dispose();for(const x of[o.material].flat())if(x&&!x.userData.shared)x.dispose()})}
+    })().catch(err=>{console.warn('This core keeps its picture.',id,err)});
+    asked.set(id,job);return job;
+  }
+  // Everything the scene needs, before it is needed.
+  let set=null;
+  const rig=()=>set||=(async()=>{for(;;){if(gone)return;if(hull)break;await turn()}await metals(renderer);await turn();const g=dock().group,was=g.visible;g.visible=true;const made=renderer.compileAsync(inside,lens);g.visible=was;await made;await turn();outer();await turn();await renderer.compileAsync(yard,eye)})().catch(()=>{});
+  const ready=id=>Promise.all([rig(),want(id)]);
+  function outer(){if(craft)return craft;yard=new T.Scene();craft=createSaucer();yard.add(craft.ship);return craft}
+  const project=(at,cam)=>{v.set(...at);if(cam===lens)v.z+=2.605;v.project(cam);return {x:(v.x*.5+.5)*width,y:(.5-v.y*.5)*height,z:v.z}};
+  // `act` {id,old,kind,t,seat,look,ship}. Where the lens stands, and which way that looks out of the ship.
+  const seat=i=>CRADLES[i]===undefined?hull?.userData.well()||[0,.02,-.72]:[.798*sin(CRADLES[i]),-.022,-.798*cos(CRADLES[i])];
+  function stand(act,aspect){
+    const tall=aspect<.8,p=plan(story(act.kind,act.t),{from:seat(act.seat),look:act.look,tall}),dir=new T.Vector3(0,0,-1);
+    if(p.phase==='out'&&act.ship){const q=p.ship;eye.aspect=aspect;eye.fov=tall?46:34;eye.updateProjectionMatrix();eye.position.set(sin(q.yaw)*q.dist,q.high,cos(q.yaw)*q.dist);eye.lookAt(0,q.aim,0);dir.applyQuaternion(eye.quaternion)}
+    else{ // back in your seat, facing forward, once it is over; and there all along if there is no hull to show
+      const seated=p.phase==='out'||p.s>=BEATS.home,L=p.lens;lens.fov=seated?42:L.fov;lens.updateProjectionMatrix();lens.position.set(0,0,2.605);lens.quaternion.identity();
+      if(!seated){lens.position.set(L.at[0],L.at[1],L.at[2]+2.605);e.set(-act.look[1]*Math.PI/2,-act.look[0]*Math.PI/2,0);turnFrom.setFromEuler(e);v.set(...L.aim);v.z+=2.605;m4.lookAt(lens.position,v,lens.up);turnTo.setFromRotationMatrix(m4);lens.quaternion.copy(turnFrom).slerp(turnTo,L.u)}
+      lens.updateMatrixWorld();dir.applyQuaternion(lens.quaternion)}
+    return {p,view:[Math.atan2(dir.x,-dir.z)/(Math.PI/2),-Math.asin(max(-1,Math.min(1,dir.y)))/(Math.PI/2)]};
+  }
+  // Returns where things are, for the ink drawn over it.
+  function perform(act,t){
+    const {p}=stand(act,lens.aspect),D=hull.userData,info={p,solid:false},outside=p.phase==='out'&&act.ship;
+    if(outside){
+      const c=outer(),q=p.ship;c.ship.position.set(0,q.lift,0);c.ship.rotation.set(.03,0,q.bank);
+      dress(undefined,{from:act.old,to:act.id,front:q.front});c.animate(false,.42+.58*q.wake,0,0,1-q.wake);dress();renderer.clearDepth();renderer.render(yard,eye);
+      info.glow=project([0,.5+q.lift,0],eye);info.size=1/q.dist;info.outside=true;return info;
+    }
+    const b=dock(),inner=p.s<BEATS.home&&p.phase==='in';b.group.visible=inner;D.dress(act.old,act.id,inner?p.front:9);D.moment(inner?p:null);
+    if(inner){const g=models.get(act.id);b.hold(g||null);b.pose(p,t,act.id);info.solid=!!g;info.at=project(p.core.at,lens)}
+    info.well=seat(null);info.see=at=>{const q=project(at,lens);v.set(...at);v.z+=2.605;q.k=1/max(.05,v.distanceTo(lens.position));q.ahead=q.z<1;return q};
+    return info;
+  }
+  function draw(w,h,dpr,route,t,yaw,pitch,wear,layer='all',image=null,deck=null,mode='',held=null,act=null){
     const change=w!==width||h!==height||hull?.userData.top!==deck?.top;
     if(change||ratio!==dpr){
       renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
@@ -295,7 +342,7 @@ export function createScene(canvas,lost,baking=false){
       release(inside);inside.clear();
       lens.aspect=w/h;lens.updateProjectionMatrix();
       if(layer!=='outside'){
-        hull=cabin(T,w,h,deck);hull.userData.top=deck.top;inside.add(hull);lastPaint=null;
+        port=set=null;hull=cabin(T,w,h,deck);hull.userData.top=deck.top;inside.add(hull);
       }
     }
     const view=window.RVRealm.checkpoint(route);
@@ -337,7 +384,8 @@ export function createScene(canvas,lost,baking=false){
       id=route;
     }
     // Positive yaw is a rightward look. No camera translation or orbit.
-    lens.rotation.set(-pitch*Math.PI/2,-yaw*Math.PI*.5,0,'YXZ');
+    if(act)stand(act,w/h);else{lens.position.set(0,0,2.605);if(lens.fov!==42){lens.fov=42;lens.updateProjectionMatrix()}}
+    if(!act||layer!=='inside')lens.rotation.set(-pitch*Math.PI/2,-yaw*Math.PI*.5,0,'YXZ');
     renderer.clear();
     if(layer!=='inside'){
       if(cosmos)cosmos.material.uniforms.clock.value=t;
@@ -355,16 +403,18 @@ export function createScene(canvas,lost,baking=false){
     }
     if(layer!=='outside'){
       renderer.clearDepth();
-      hull.userData.update?.(t);
-      if(lastPaint!==paint) {hull.userData.paint?.(paint);lastPaint=paint;}
-      hull.userData.cores?.(cores);
-      renderer.render(inside,lens);
+      hull.userData.update?.(t);hull.userData.cores?.(held);
+      let info=null;
+      if(act)info=perform(act,t);
+      else{hull.userData.dress(wear?.from??wear?.to??null,wear?.to??null,wear?.front??9,wear?.k??1);hull.userData.moment(null);if(port)port.group.visible=false}
+      if(!info?.outside)renderer.render(inside,lens);
+      return info;
     }
   }
   // The cabin and its shaders, before the first time it is seen.
   async function warm(w,h,dpr,deck){
-    await turn();if(!hull||w!==width||h!==height){renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);ratio=dpr;width=w;height=h;release(inside);inside.clear();lens.aspect=w/h;lens.updateProjectionMatrix();const next=await cabin(T,w,h,deck,turn);if(w===width&&h===height&&!hull?.parent){hull=next;hull.userData.top=deck.top;inside.add(hull);lastPaint=null}else release(next)}
+    await turn();if(!hull||w!==width||h!==height){renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);ratio=dpr;width=w;height=h;release(inside);inside.clear();lens.aspect=w/h;lens.updateProjectionMatrix();const next=await cabin(T,w,h,deck,turn);if(w===width&&h===height&&!hull?.parent){port=null;hull=next;hull.userData.top=deck.top;inside.add(hull)}else release(next)}
     await turn();await renderer.compileAsync(inside,lens);await turn();
   }
-  return {draw,warm,dispose(){release(inside);release(outside);renderer.dispose()}};
+  return {draw,warm,want,ready,lengths:{length:LENGTH,when},facing:(act,aspect)=>stand(act,aspect).view,has:id=>models.has(id),dispose(){gone=true;for(const g of models.values())g.traverse(o=>{o.geometry?.dispose();for(const x of[o.material].flat())if(x&&!x.userData.shared)x.dispose()});forgetMetals(renderer);release(inside);release(outside);renderer.dispose()}};
 }

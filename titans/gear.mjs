@@ -305,11 +305,11 @@ export {RIGS};
 // Three poses of the craft, close to, flattened to four tones and inked. They
 // are taken once, when Phantom Step is made ready.
 async function drawings(renderer){
- const {createSaucer,finishNow}=await import('../hyperdrive/saucer.mjs'),look=finishNow(),{ship,animate}=createSaucer(),set=new T.Scene(),W=840,H=460,out=[];set.add(ship);animate(false,.6,0,0,1);ship.userData.glow.visible=false;
+ const {createSaucer,finishNow,dress}=await import('../hyperdrive/saucer.mjs'),look=finishNow(),{ship,animate}=createSaucer(),set=new T.Scene(),W=840,H=460,out=[];set.add(ship);const worn=()=>{dress(look,'phantomStep');animate(false,.6,0,0,1);dress()};worn();ship.userData.glow.visible=false;
  const shot=new T.WebGLRenderTarget(W,H,{samples:4,generateMipmaps:false});shot.isXRRenderTarget=true;shot.texture.internalFormat='RGBA8';shot.texture.colorSpace=T.SRGBColorSpace;const raw=new Uint8Array(W*H*4);
  for(const [e,at,roll,fov,tip]of[[[2.35,.10,-2.05],[-.10,.10,0],.30,62,-.10],[[-1.65,1.85,2.70],[.02,-.12,.05],-.40,58,.08],[[-2.7,-.75,-1.0],[0,.10,0],.16,60,-.55]]){
   const cam=new T.PerspectiveCamera(fov,W/H,.05,30);cam.position.set(...e);cam.lookAt(...at);cam.rotateZ(roll);cam.updateMatrixWorld();ship.rotation.set(tip,0,0);ship.updateMatrixWorld(true);await rest();
-  const was=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();try{renderer.setRenderTarget(shot);renderer.setClearAlpha(0);renderer.clear();renderer.render(set,cam);renderer.readRenderTargetPixels(shot,0,0,W,H,raw)}finally{renderer.setRenderTarget(was);renderer.setClearAlpha(alpha)}
+  worn();const was=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();try{renderer.setRenderTarget(shot);renderer.setClearAlpha(0);renderer.clear();renderer.render(set,cam);renderer.readRenderTargetPixels(shot,0,0,W,H,raw)}finally{renderer.setRenderTarget(was);renderer.setClearAlpha(alpha)}
   await rest();
   const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),img=g.createImageData(W,H),o=img.data,L=new Float32Array(W*H),A=i=>raw[4*i+3];
   for(let i=0;i<W*H;i++)L[i]=(raw[4*i]*.3+raw[4*i+1]*.59+raw[4*i+2]*.11)/255;
