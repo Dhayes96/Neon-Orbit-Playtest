@@ -411,7 +411,7 @@ export function cabin(_,w,h,deck,turn=null){
       for(const q of['blood','hot','trim']){const A=pick(from,q,pick(to,q,[1,1,1])),B=pick(to,q,A);U[q+'A'].value.set(...A);U[q+'B'].value.set(...A.map((v,i)=>v+(B[i]-v)*k))}
       U.front.value=front;const h=front>1.1&&k>.5?b:a;U.lamp.value[6].set(...(h?h.blood.map(v=>v*v*1.1+.02):own))};
     // a moment of the drive being fed (drive-bay.mjs), or nothing: the cabin as it always is
-    const rest=new T.Vector4();g.userData.well=()=>{const q=rest.w?rest:U.pod.value[7];return [q.x,q.y,q.z]};
+    const rest=new T.Vector4(0,0,0,0);g.userData.well=()=>{const q=rest.w?rest:U.pod.value[7];return [q.x,q.y,q.z]};
     g.userData.moment=p=>{if(!rest.w)rest.copy(U.pod.value[7]);U.eye.value.set(...(p?p.lens.at:[0,0,0]));U.dim.value=p?p.dim:1;U.open.value=p?p.hatch:0;U.rev.value=p?p.rev:0;floor.uniforms.spun.value=p?p.spun:0;
       if(p){U.pod.value[7].set(...p.core.at,.040+.022*p.core.heat);U.lamp.value[7].multiplyScalar(.7+1.5*p.core.heat)}else U.pod.value[7].copy(rest)};
     g.userData.metal=mat=>{const m=alloy({...U,mat});return m};

@@ -15,7 +15,7 @@ export const SEAT=[0,-.118,0],HOVER=[0,.062,.01];
 // ------------------------------------------------------------- the story
 // Seconds of the whole scene. A swap in the middle of a run tells the same story, faster.
 export const BEATS={lift:.35,over:1.5,seated:2.2,engage:2.98,out:4.05,home:6.55,end:6.95};
-const QUICK=[[0,.35],[.62,1.5],[.92,2.2],[1.22,2.98],[2.0,4.05],[3.55,6.55],[3.85,6.95]];
+const QUICK=[[0,.06],[.17,.35],[.74,1.5],[1.04,2.2],[1.34,2.98],[2.12,4.05],[3.67,6.55],[3.97,6.95]];
 export const LENGTH={full:BEATS.end,quick:QUICK.at(-1)[0]};
 export function story(kind,t){
   if(kind!=='quick')return min(t,BEATS.end);
@@ -23,12 +23,12 @@ export function story(kind,t){
 }
 export const when=(kind,beat)=>{const s=BEATS[beat];if(kind!=='quick')return s;for(let i=1;i<QUICK.length;i++){const [a,x]=QUICK[i-1],[b,y]=QUICK[i];if(s<=y)return mix(a,b,(s-x)/(y-x))}return 0};
 // from: where the core is lifted out of, look: [yaw,pitch] you had, tall: a phone held upright
-export function plan(s,{from=[0,.02,-.7],look=[0,0],tall=false}={}){
+export function plan(s,{from=[0,.02,-.7],first=.060,look=[0,0],tall=false}={}){
   const B=BEATS,p={s,phase:s>=B.out&&s<B.home?'out':'in'};
   // the core: up out of its place, over in an arc, a breath above the hatch, and down
   const go=ease(B.lift,B.over-.10,s),down=ease(B.over+.08,B.seated-.04,s),arc=sin(PI*go),lift=back(0,B.lift,s)*.035;
   const top=HOVER,x=mix(from[0],top[0],go),z=mix(from[2],top[2],go)-.10*arc,y=mix(from[1]+lift,top[1],go)+.085*arc;
-  p.core={at:[mix(x,SEAT[0],down),mix(y,SEAT[1],down)-.006*exp(-max(0,s-B.seated)*9)*cos((s-B.seated)*40)*+(s>B.seated),mix(z,SEAT[2],down)],turn:0,size:mix(.060,.100,go),heat:.35*ease(0,B.lift,s)+.9*ease(B.seated,B.engage,s)**2+1.6*exp(-max(0,s-B.engage)*2.2)*+(s>=B.engage)};
+  p.core={at:[mix(x,SEAT[0],down),mix(y,SEAT[1],down)-.006*exp(-max(0,s-B.seated)*9)*cos((s-B.seated)*40)*+(s>B.seated),mix(z,SEAT[2],down)],turn:0,size:mix(first,.100,go),heat:.35*ease(0,B.lift,s)+.9*ease(B.seated,B.engage,s)**2+1.6*exp(-max(0,s-B.engage)*2.2)*+(s>=B.engage)};
   p.hatch=ease(.62,1.32,s);p.rise=back(.86,1.62,s);p.claw=1-out(B.seated-.16,B.seated,s);
   // rings: a slow turn while they wait, then up to speed, then a steady hum
   const w=max(0,s-B.seated+.05);p.spin=.55*s+3.4*w*w*(w<1?1:0)+(w>=1?3.4+6.2*(w-1):0);
@@ -41,8 +41,8 @@ export function plan(s,{from=[0,.02,-.7],look=[0,0],tall=false}={}){
   // the lens leaves your head, comes round over the hatch, creeps in while it charges, and is thrown back
   const u=ease(.12,1.35,s),R=tall?[.36,.300,.700]:[.330,.175,.500],a=.36*ease(B.over,B.engage,s)+.30*out(B.engage,B.out,s),near=1-.13*ease(B.seated,B.engage,s)+.30*out(B.engage,B.engage+.8,s)*(tall?.35:1);
   const cx=R[0]*cos(a)-R[2]*sin(a),cz=R[0]*sin(a)+R[2]*cos(a),jolt=(exp(-max(0,s-B.seated)*11)*+(s>=B.seated)*.35+exp(-max(0,s-B.engage)*5)*+(s>=B.engage))*.010;
-  // once round on its way over, then it looks at you
-  p.core.turn=Math.atan2(cx,cz)+.20*sin((s-B.seated)*2.4)*ease(B.lift,B.over,s)-TAU*(1-ease(0,B.seated-.1,s))+(s>B.engage?TAU*ease(B.engage,B.out+.3,s):0);
+  // it looks about it on its way over, then at you
+  p.core.turn=Math.atan2(cx,cz)+.20*sin((s-B.seated)*2.4)*ease(B.lift,B.over,s)+1.05*sin(PI*ease(0,B.seated-.1,s))+(s>B.engage?TAU*ease(B.engage,B.out+.3,s):0);
   p.lens={u,at:[cx*near*u+jolt*sin(s*71),mix(0,R[1]*(1+.55*out(B.engage,B.out,s)*(tall?.4:1)),u)+.10*sin(PI*u)+jolt*cos(s*83),cz*near*u],aim:[0,mix(SEAT[1]+.02,SEAT[1]+.10,out(B.engage,B.out,s))+.42*max(0,y-SEAT[1])*u*(1-down),0],look,fov:mix(42,tall?56:46,u)+4*exp(-max(0,s-B.engage)*2.4)*+(s>=B.engage)};
   // outside
   const o=clamp((s-B.out)/(B.home-B.out)),q=s-B.out;p.u=o;
@@ -104,7 +104,7 @@ export function bay(metal){
       e=side;on=step(.42-.3*k,h2(vec2(b*1.7,s*1.3)))*(.5+own);vec4 v=modelViewMatrix*vec4(p+core,1.);vec4 v2=modelViewMatrix*vec4(p+core+d*.01,1.);vec2 n=normalize(vec2(-(v2.y-v.y),v2.x-v.x)+1e-5);v.xy+=n*side*(.0042+.004*own);gl_Position=projectionMatrix*v;}`));
   for(const m of[beam,heartbeam,wave,bolts]){m.frustumCulled=false;m.renderOrder=8;group.add(m)}
   const flare=halo(0xffffff,.5,1,{order:9});flare.material.toneMapped=false;clear(flare);group.add(flare);
-  const key=new T.DirectionalLight(0xffffff,2.6),fill=new T.DirectionalLight(0x9cc0ff,1.5),kick=new T.DirectionalLight(0xffb890,1.4),sky=new T.HemisphereLight(0xcfe0ff,0x2c2430,.9);key.position.set(-3,6,6);fill.position.set(5,1,4);kick.position.set(2,-5,2);group.add(key,fill,kick,sky,key.target,fill.target,kick.target);
+  const key=new T.DirectionalLight(0xffffff,2.6),fill=new T.DirectionalLight(0x9cc0ff,1.5),kick=new T.DirectionalLight(0xffb890,1.4),sky=new T.HemisphereLight(0xcfe0ff,0x2c2430,.9),rim=new T.DirectionalLight(0xffffff,2.4);rim.position.set(1.5,3,-6);group.add(rim,rim.target);key.position.set(-3,6,6);fill.position.set(5,1,4);kick.position.set(2,-5,2);group.add(key,fill,kick,sky,key.target,fill.target,kick.target);
   // the core in the hand
   const hand=new T.Group();group.add(hand);let held=null;
   const M=new T.Matrix4(),Q=new T.Quaternion(),E=new T.Euler(),P=V(),one=V(1,1,1);

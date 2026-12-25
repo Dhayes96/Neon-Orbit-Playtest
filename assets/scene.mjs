@@ -310,7 +310,7 @@ export function createScene(canvas,lost,baking=false){
   // `act` {id,old,kind,t,seat,look,ship}. Where the lens stands, and which way that looks out of the ship.
   const seat=i=>CRADLES[i]===undefined?hull?.userData.well()||[0,.02,-.72]:[.798*sin(CRADLES[i]),-.022,-.798*cos(CRADLES[i])];
   function stand(act,aspect){
-    const tall=aspect<.8,p=plan(story(act.kind,act.t),{from:seat(act.seat),look:act.look,tall}),dir=new T.Vector3(0,0,-1);
+    const tall=aspect<.8,p=plan(story(act.kind,act.t),{from:seat(act.seat),first:CRADLES[act.seat]===undefined?.036:.060,look:act.look,tall}),dir=new T.Vector3(0,0,-1);
     if(p.phase==='out'&&act.ship){const q=p.ship;eye.aspect=aspect;eye.fov=tall?46:34;eye.updateProjectionMatrix();eye.position.set(sin(q.yaw)*q.dist,q.high,cos(q.yaw)*q.dist);eye.lookAt(0,q.aim,0);dir.applyQuaternion(eye.quaternion)}
     else{ // back in your seat, facing forward, once it is over; and there all along if there is no hull to show
       const seated=p.phase==='out'||p.s>=BEATS.home,L=p.lens;lens.fov=seated?42:L.fov;lens.updateProjectionMatrix();lens.position.set(0,0,2.605);lens.quaternion.identity();

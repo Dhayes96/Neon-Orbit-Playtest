@@ -3819,10 +3819,11 @@ function createContinuity(){
       const from=old==='none'?null:old;worn=id;
       if(!rounded()){wash={from,to:id,at:performance.now()/1000};cabinSound.latch(reduced());return false;}
       act={id,old:from,kind,seat,look:[yaw,pitch],ship:shipShown(),at:performance.now()/1000};wash=null;swap=null;
+      if(seat==null)panel.style.transition='none';                       // a prize: the panel has not been seen yet
       bridge.classList.add('rv-installing');panel.inert=true;cabinSound.drive(kind,id,act.ship);look.focus({preventScroll:true});return true;
     }
     function installed(){
-      if(!act)return;const {id}=act;act=null;yaw=pitch=0;bridge.classList.remove('rv-installing');panel.inert=false;cabinSound.hush();
+      if(!act)return;const {id}=act;act=null;yaw=pitch=0;bridge.classList.remove('rv-installing');panel.inert=false;panel.style.transition='';cabinSound.hush();
       if(!visible)return;$('rvAlloyHint').textContent=loadedLine(id);
       (view.mode==='pause'?order.querySelector('[data-rv-core]')||back:confirm.hidden?look:confirm).focus({preventScroll:true});
     }
@@ -5010,13 +5011,14 @@ function scenery(p,w,h,v,info,t){
  const {p:m}=info,a=v.act,f=h*.5/Math.tan(21*Math.PI/180),core=own(a.id)||cores[a.id].base,css=k=>rgba(core,k);
  const put=(id,at,size,alpha=1)=>{const q=info.see(at);alpha*=ease(.20,.42,1/q.k);if(!q.ahead||!(alpha>.01)||q.x<-w||q.x>2*w)return;p.save();p.globalAlpha=alpha;drawCore(p,q.x,q.y,f*size*q.k,{id,time:t,low:v.low,reduce:false});p.restore()};
  if(m.phase==='in'){
-   (v.trophies||[]).forEach((id,i)=>{if(id&&i<6&&id!==a.old)put(id,cradle(i),.061)});
-   if(a.old){ // out of the drive, up, and home to an empty cradle
+   const trade=a.old&&a.seat!=null&&a.seat>=0;                 // a prize comes in while the old core already hangs in its cradle
+   (v.trophies||[]).forEach((id,i)=>{if(id&&i<6&&!(trade&&id===a.old))put(id,cradle(i),.061)});
+   if(trade){ // out of the drive, up, and home to an empty cradle
      const seat=v.trophies?.indexOf(a.old)??-1,k=ease(.30,1.55,m.s),from=info.well,to=seat>=0?cradle(seat):[0,.30,-.90];
-     if(m.s<2.6)put(a.old,[blend(from[0],to[0],k),blend(from[1],to[1],k)+.11*Math.sin(Math.PI*k),blend(from[2],to[2],k)],blend(.050,.061,k),seat>=0?1:1-ease(1.1,1.5,m.s));else if(seat>=0)put(a.old,to,.061);
+     if(m.s<2.6)put(a.old,[blend(from[0],to[0],k),blend(from[1],to[1],k)-.010*Math.sin(Math.PI*k),blend(from[2],to[2],k)],blend(.036,.061,k),seat>=0?1:1-ease(1.1,1.5,m.s));else if(seat>=0)put(a.old,to,.061);
    }
-   if(m.s>=6.55)put(a.id,info.well,.050,m.back);else if(!info.solid)put(a.id,m.core.at,m.core.size*.62);
-   if(info.at&&info.at.z<1&&isFinite(info.at.x+info.at.y))glow(p,info.at.x,info.at.y,Math.min(w,h)*(.14+.22*m.core.heat),core,Math.min(.62,.08+.24*m.core.heat));
+   if(m.s>=6.55)put(a.id,info.well,.036,m.back);else if(!info.solid)put(a.id,m.core.at,m.core.size*.62);
+   if(info.at&&info.at.z<1&&isFinite(info.at.x+info.at.y))glow(p,info.at.x,info.at.y,Math.min(w,h)*(.14+.22*m.core.heat),core,Math.min(.62,.22*Math.min(1,m.s*4)+.20*m.core.heat));
  }else if(info.glow){glow(p,info.glow.x,info.glow.y,Math.min(w,h)*.8*info.size,core,.30+.5*Math.exp(-Math.abs(m.s-4.9)*3));}
  if(m.flash>.004){p.save();p.globalCompositeOperation='lighter';p.globalAlpha=Math.min(1,m.flash);p.fillStyle=css(.70);p.fillRect(0,0,w,h);p.fillStyle='rgba(255,255,255,'+Math.min(.5,m.flash*.6)+')';p.fillRect(0,0,w,h);p.restore();}
  const bar=Math.round(h*(w>h?.085:.050)*m.bars);if(bar>0){p.fillStyle='#000';p.fillRect(0,0,w,bar);p.fillRect(0,h-bar,w,bar);}
