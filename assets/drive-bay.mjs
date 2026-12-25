@@ -41,9 +41,9 @@ export function plan(s,{from=[0,.02,-.7],first=.060,look=[0,0],tall=false}={}){
   // the lens leaves your head, comes round over the hatch, creeps in while it charges, and is thrown back
   const u=ease(.12,1.35,s),R=tall?[.36,.300,.700]:[.330,.175,.500],a=.36*ease(B.over,B.engage,s)+.30*out(B.engage,B.out,s),near=1-.13*ease(B.seated,B.engage,s)+.30*out(B.engage,B.engage+.8,s)*(tall?.35:1);
   const cx=R[0]*cos(a)-R[2]*sin(a),cz=R[0]*sin(a)+R[2]*cos(a),jolt=(exp(-max(0,s-B.seated)*11)*+(s>=B.seated)*.35+exp(-max(0,s-B.engage)*5)*+(s>=B.engage))*.010;
-  // it looks about it on its way over, then at you
-  p.core.turn=Math.atan2(cx,cz)+.20*sin((s-B.seated)*2.4)*ease(B.lift,B.over,s)+1.05*sin(PI*ease(0,B.seated-.1,s))+(s>B.engage?TAU*ease(B.engage,B.out+.3,s):0);
   p.lens={u,at:[cx*near*u+jolt*sin(s*71),mix(0,R[1]*(1+.55*out(B.engage,B.out,s)*(tall?.4:1)),u)+.10*sin(PI*u)+jolt*cos(s*83),cz*near*u],aim:[0,mix(SEAT[1]+.02,SEAT[1]+.10,out(B.engage,B.out,s))+.42*max(0,y-SEAT[1])*u*(1-down),0],look,fov:mix(42,tall?56:46,u)+4*exp(-max(0,s-B.engage)*2.4)*+(s>=B.engage)};
+  // its face stays to the lens, with a look about it on its way over
+  p.core.turn=Math.atan2(p.lens.at[0]-p.core.at[0],p.lens.at[2]-p.core.at[2]+.12*down)*(1-down)+Math.atan2(cx,cz)*down+.42*sin(PI*go)+.20*sin((s-B.seated)*2.4)*down+(s>B.engage?TAU*ease(B.engage,B.out+.3,s):0);
   // outside
   const o=clamp((s-B.out)/(B.home-B.out)),q=s-B.out;p.u=o;
   if(p.phase==='out'){const f=1-(1-o)**2.2;p.ship={front:.05+2.75*ease(.10,1.02,q),wake:ease(.80,1.25,q),bank:.16-.26*ease(.2,1.9,q),lift:.05*sin(q*1.7)-.05+.10*exp(-abs(q-.92)*4),yaw:.55-1.05*f,dist:mix(2.35,tall?6.6:5.2,ease(0,1.35,q))-.25*ease(1.3,2.5,q),high:mix(1.25,.62,ease(.1,1.7,q)),aim:mix(.34,tall?-.10:-.37,ease(0,1.3,q))};p.flash=.65*exp(-q*9)+.22*exp(-abs(q-.92)*7);p.beam=0}
