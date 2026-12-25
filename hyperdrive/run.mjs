@@ -1,33 +1,54 @@
 import * as T from './vendor/three.module.min.js';
+import {createSaucer} from './saucer.mjs';
 import {duration,limits,sectors,newFlight,update} from './flight.mjs';
-import {createWorlds} from './worlds.mjs';
+import {createWorlds,trainingFlight} from './worlds.mjs';
 import {combatArt} from './rival-art.mjs';
 import {combatSector,combat,touchDelta,stepFight,aimTarget} from './dogfight.mjs';
 import {powers,coreStatus,triggerCore,stepCore,coreArt,coreCue,coreFlightCue} from './core-powers.mjs';
 import {playLaserCue} from './laser-audio.mjs';
 import {cinematicSound,dodgeSound} from './cinema-audio.mjs';
+// Keep typed WebGL attributes and renderer in the same JavaScript realm.
+// Input, lifecycle and frame admission still belong to the linked document.
+if(document.documentElement.hasAttribute('data-linked')){
+ const report=(type,data={})=>{ if(parent!==window) parent.postMessage({channel:'rv-hyperdrive-v2',type,...data},location.origin) };
+ const rig=window.frameElement?.rvTraining;
+ if(rig)rig.connect(window,report);else connect(window,report);
+}
+export function connect(window,report){
+const {document,performance}=window;
+const addEventListener=window.addEventListener.bind(window);
+const requestAnimationFrame=window.requestAnimationFrame.bind(window);
 const $=id=>document.getElementById(id), screen=$('screen');
-const report=(type,data={})=>{ if(parent!==window) parent.postMessage({channel:'rv-hyperdrive-v2',type,...data},location.origin) };
+
+// A linked approach can lend us its live WebGL world. The frame keeps the
+// original input, camera, combat state, feedback, powers and flight clock.
+const training=window.frameElement?.rvTraining;
 let renderer;
-if(document.documentElement.hasAttribute('data-linked'))try{renderer=new T.WebGLRenderer({antialias:false,alpha:true,powerPreference:'high-performance'});init()}
-catch(e){report('unavailable')}
+try{renderer=training?.renderer||new T.WebGLRenderer({antialias:false,alpha:true,powerPreference:'high-performance'});init()}
+catch(e){console.error('Hyperdrive startup',e);report('unavailable')}
 function init(){
+ if(training){
+  document.documentElement.dataset.training='';
+  screen.querySelector('.mini').textContent=training.course?.title||'Cubex • Academy';
+ }else{
  renderer.setClearColor(0x04070c,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.34;
  renderer.domElement.setAttribute('aria-hidden','true');screen.prepend(renderer.domElement);
+ }
+ const rnd=(i)=>{const f=Math.sin(i*127.1+13.9)*43758.5453;return f-Math.floor(f)};
+ function halo(stops){
+  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);stops.forEach(([x,v])=>g.addColorStop(x,v));ctx.fillStyle=g;ctx.fillRect(0,0,128,128);return new T.CanvasTexture(c)
+ }
+ function originalScene(){
  const scene=new T.Scene();scene.fog=new T.FogExp2(0x171327,.011);
  const cam=new T.PerspectiveCamera(55,1,.35,260);
  const group=new T.Group();scene.add(group);
  const light=(hex,p,x,y,z)=>{const l=new T.DirectionalLight(hex,p);l.position.set(x,y,z);scene.add(l);return l};
  const ambient=new T.HemisphereLight(0xc3d7ef,0x57414e,1.36);scene.add(ambient);
  const keyLights=[light(0xffca96,2.88,-5,8,-9),light(0x82bbff,1.58,6,2,4)];light(0xe57f64,.28,-3,-5,8);
- const rnd=(i)=>{const f=Math.sin(i*127.1+13.9)*43758.5453;return f-Math.floor(f)};
  const starG=new T.BufferGeometry(),sp=[],sc=[];
  for(let i=0;i<1500;i++){const x=(rnd(i*5)-.5)*258,y=(rnd(i*5+1)-.47)*155,z=-13-rnd(i*5+2)*228;sp.push(x,y,z);const k=rnd(i*5+3)*.68+.25;sc.push(k*.85,k*.91,k)}
  starG.setAttribute('position',new T.Float32BufferAttribute(sp,3));starG.setAttribute('color',new T.Float32BufferAttribute(sc,3));
  const stars=new T.Points(starG,new T.PointsMaterial({size:.17,vertexColors:true,transparent:true,opacity:.9,depthWrite:false,fog:false}));scene.add(stars);
- function halo(stops){
-  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);stops.forEach(([x,v])=>g.addColorStop(x,v));ctx.fillStyle=g;ctx.fillRect(0,0,128,128);return new T.CanvasTexture(c)
- }
  const haze=halo([[0,'rgba(238,114,81,.33)'],[.31,'rgba(167,89,112,.19)'],[.68,'rgba(85,75,149,.10)'],[1,'rgba(0,0,0,0)']]);
  const blue=halo([[0,'rgba(114,179,255,.27)'],[.42,'rgba(95,88,180,.16)'],[1,'rgba(0,0,0,0)']]);
  const clouds=[];
@@ -61,34 +82,20 @@ function init(){
   const m=new T.Mesh(rockGeo[k%4],rockM);m.position.x=x;m.scale.setScalar(r);parent.add(m);return m
  }
  group.visible=false;
- const ship=new T.Group();scene.add(ship);
- const metal=new T.MeshStandardMaterial({color:0x333254,metalness:.65,roughness:.39});
- const dark=new T.MeshStandardMaterial({color:0x141225,metalness:.59,roughness:.48});
- const trim=new T.MeshStandardMaterial({color:0x7465a1,metalness:.68,roughness:.33});
- const cyan=new T.MeshBasicMaterial({color:0x46eeff}),violet=new T.MeshBasicMaterial({color:0xb05cff});
- const dome=new T.MeshStandardMaterial({color:0x264a76,emissive:0x102745,emissiveIntensity:.68,metalness:.48,roughness:.18});
- function lathe(points,m){const o=new T.Mesh(new T.LatheGeometry(points.map(([a,b])=>new T.Vector2(a,b)),64),m);ship.add(o);return o}
- lathe([[0,-.43],[.41,-.43],[.61,-.36],[.94,-.29],[1.22,-.16],[1.51,-.04],[1.55,.045],[1.46,.12],[1.18,.20],[.85,.27],[.50,.31],[0,.31]],metal);
- lathe([[1.42,-.03],[1.55,-.015],[1.59,.025],[1.58,.065],[1.49,.10]],trim);
- lathe([[.51,.24],[.72,.27],[.76,.34],[.65,.39],[.49,.42],[0,.42]],dark);
- lathe([[.56,.37],[.56,.43],[.52,.51],[.43,.62],[.31,.68],[.14,.722],[0,.737]],dome);
- const core=new T.Mesh(new T.SphereGeometry(.37,30,12),violet);core.scale.y=.30;core.position.y=-.415;ship.add(core);
- function band(r,th,y,m){const o=new T.Mesh(new T.TorusGeometry(r,th,6,80),m);o.rotation.x=Math.PI/2;o.position.y=y;ship.add(o);return o}
- band(1.53,.021,.024,cyan);band(1.40,.018,-.12,violet);band(.85,.015,.275,violet);band(.58,.016,.434,cyan);band(.39,.029,-.395,violet);
- const radials=new T.BoxGeometry(.23,.05,.082),led=new T.BoxGeometry(.15,.024,.048),fin=new T.BoxGeometry(.29,.054,.1);
- for(let i=0;i<24;i++){
-  const a=i*2*Math.PI/24,ct=Math.cos(a),st=Math.sin(a),o=new T.Mesh(radials,dark);o.position.set(1.30*ct,.151,1.30*st);o.rotation.y=-a;ship.add(o);
-  const l=new T.Mesh(led,i%3===1?violet:cyan);l.position.set(1.48*ct,.105,1.48*st);l.rotation.y=-a;ship.add(l);
-  if(i%3===0){const f=new T.Mesh(fin,trim);f.position.set(1.04*ct,.233,1.04*st);f.rotation.y=-a;ship.add(f)}
- }
- const engine=halo([[0,'rgba(211,162,255,.9)'],[.23,'rgba(150,89,244,.51)'],[.58,'rgba(96,60,220,.18)'],[1,'rgba(0,0,0,0)']]);
- const glow=new T.Sprite(new T.SpriteMaterial({map:engine,opacity:.67,depthWrite:false,blending:T.AdditiveBlending}));glow.position.set(0,-.42,.05);glow.scale.set(1.75,.51,1);ship.add(glow);
+ const {ship,animate}=createSaucer();scene.add(ship);
  const world=createWorlds(scene,rock,sectors.map(z=>z.route),halo,stars,clouds,planet,globe,keyLights,ambient);
- const renderCombat=combatArt(scene,halo),drawCore=coreArt(scene,cam,ship);
+  return {scene,cam,ship,animate,world,stars};
+ }
+ const {scene,cam,ship,animate,world,stars}=training?{
+   ...training,world:trainingFlight(training.effects,sectors[2].route,training.advance,training.realm,training.terra)
+ }:originalScene();
+ const effects=training?.effects||scene;
+ const renderCombat=combatArt(effects,halo,training?.realm,training?.terra),drawCore=coreArt(effects,cam,ship);
  const dustN=72,dustG=new T.BufferGeometry(),coords=new Float32Array(dustN*6),dustData=[];
  for(let i=0;i<dustN;i++)dustData.push([(i%2?1:-1)*(3.7+25*rnd(i+180)),(rnd(i*7+4)-.52)*24,rnd(i+315)*125]);
  dustG.setAttribute('position',new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage));
- const dust=new T.LineSegments(dustG,new T.LineBasicMaterial({color:0xb9e9ff,transparent:true,opacity:.22,depthWrite:false}));dust.frustumCulled=false;scene.add(dust);
+ const dust=new T.LineSegments(dustG,new T.LineBasicMaterial({color:0xb9e9ff,transparent:true,opacity:.22,depthWrite:false}));dust.frustumCulled=false;effects.add(dust);
+ training?.rehearse?.();
  let audio=null,lastNote=-9,lastKills=0,lastStrike=-9,lastContact=-9,hitCount=0;
  let bridgePaused=false, bridgeSfx=true, compactQuality=false, combatAuto=false, entry=1, easyMotion=false, rendered=false;
  const cue=k=>{if(bridgeSfx)playLaserCue(audio,k)};
@@ -98,12 +105,12 @@ function init(){
   let sector=0,s=newFlight(),fight=combat(0,sectors[0].route,{enemyCap:6}),state='ready',ax=0,ay=0,time=0,prev=performance.now(),pointer=null,px=0,py=0,lastHud=-9,camX=0,camY=0,landscape=false;
  let pixelRatio=1,slow=0,frameMean=.016; const compact=matchMedia('(pointer: coarse)').matches;const keys=new Set(),project=new T.Vector3();
  const clamp=(n,m)=>Math.max(-m,Math.min(m,n));
- function resize(){const w=screen.clientWidth,h=screen.clientHeight;cam.aspect=w/Math.max(1,h);landscape=cam.aspect>1.07;cam.fov=landscape?53:61;cam.updateProjectionMatrix();pixelRatio=Math.min(devicePixelRatio||1,compactQuality?.88:w*h>600000?1.13:1.36);renderer.setPixelRatio(pixelRatio);renderer.setSize(w,h,false);slow=0}
+ function resize(){const w=screen.clientWidth,h=screen.clientHeight;cam.aspect=w/Math.max(1,h);landscape=cam.aspect>1.07;cam.fov=landscape?53:61;cam.updateProjectionMatrix();pixelRatio=Math.min(devicePixelRatio||1,compactQuality?.88:w*h>600000?1.13:1.36);if(training)training.resize(w,h,compactQuality);else {renderer.setPixelRatio(pixelRatio);renderer.setSize(w,h,false);}slow=0}
  addEventListener('resize',resize);resize();
  function select(i){
   stopCinema?.();stopCinema=null;lastDodge=null;
-  sector=i;state='ready';s=newFlight();fight=combat(i,sectors[i].route,{enemyCap:compact?5:6});ax=ay=camX=camY=0;pointer=null;keys.clear();time=0;
-  world.select(i);screen.style.setProperty('--accent',sectors[i].color);
+  sector=i;state='ready';s=newFlight();fight=combat(i,sectors[i].route,{enemyCap:compact?5:6,realm:training?.realm});ax=ay=camX=camY=0;pointer=null;keys.clear();time=0;
+  world.select(i);screen.style.setProperty('--accent',training?.course?.accent||sectors[i].color);
   $('controls').classList.add('hidden');$('warning').classList.add('hidden');cinematicText.classList.add('hidden');hud();
  }
  function nudge(x,y){ax=clamp(ax+x,limits.x);ay=clamp(ay+y,limits.y);}
@@ -152,11 +159,11 @@ function init(){
  const easeShot=x=>(x=Math.min(1,Math.max(0,x)),x*x*(3-2*x));
  window.receivePilot=()=>{
    if(state!=='playing'||!parked)return;
-   parked=false;entry=0;prev=performance.now();
+   parked=false;entry=training?.active?.() ? .56 : 0;prev=performance.now();
    screen.classList.remove('port-closed');
  };
  function showRoute(){
-   if(easyMotion||state!=='playing')return false;
+   if(training||easyMotion||state!=='playing')return false;
    const outbound=returnAt>=0;
    if(!outbound&&entry>=.56)return false;
    const k=outbound?easeShot(returnAt/.51):1-easeShot((entry-.055)/.505);
@@ -178,11 +185,11 @@ function init(){
  window.enterRhythmFlight=(opt)=>{
   if(state==='playing')return false;
   audio=opt.audio;bridgeSfx=opt.sfx;compactQuality=opt.lite;combatAuto=opt.auto;easyMotion=opt.reduced;rendered=false;entry=0;
-  parked=!!opt.gateY;returnAt=-1;aperture=opt.gateY||.345;noseWidth=opt.noseWidth||30;
+  parked=!!(training||opt.gateY);returnAt=-1;aperture=opt.gateY||.345;noseWidth=opt.noseWidth||30;
   screen.classList.toggle('port-closed',parked&&!easyMotion);
   select(Math.min(sectors.length-1,Math.max(0,opt.sector|0)));resize();
   equipped=opt.power;
-  s=newFlight();fight=combat(sector,sectors[sector].route,{enemyCap:compactQuality?4:compact?5:6});ax=ay=camX=camY=0;
+  s=newFlight();fight=combat(sector,sectors[sector].route,{enemyCap:compactQuality?4:compact?5:6,realm:training?.realm});ax=ay=camX=camY=0;
   lastHud=lastNote=lastStrike=lastContact=-9;lastKills=hitCount=0;state='playing';
   $('controls').classList.remove('hidden');
   $('flightTip').innerHTML=combatAuto?'Drag to steer · Auto-fire':'Hold + drag to fire<span class="keyCue"><br>Keyboard: arrows + Space</span>';
@@ -195,19 +202,30 @@ function init(){
  }
  function hud(){
   triUI();
-  $('clock').textContent=Math.max(0,duration-s.t).toFixed(1)+'s';$('hull').textContent='HULL '+s.hull+'%'+' · '+fight.kills+' DOWN'+(fight.rocks?.length?' · '+fight.rockKills+' BROKEN':'');$('bar').style.width=(s.t/duration*100)+'%';$('bar').style.background=sectors[sector].color;
+  $('clock').textContent=Math.max(0,duration-s.t).toFixed(1)+'s';$('hull').textContent='HULL '+s.hull+'%'+' · '+fight.kills+' DOWN'+(fight.rocks?.length?' · '+fight.rockKills+' BROKEN':'');$('bar').style.width=(s.t/duration*100)+'%';$('bar').style.background=training?.course?.accent||sectors[sector].color;
   const near=sectors[sector].route.find(([at,x,y,r],i)=>!fight.destroyed?.has(i)&&at-s.t>.1&&at-s.t<.78&&Math.abs(x-s.x)<r+.42&&Math.abs(y-s.y)<r+.28);
   const e=combatSector(sector)&&fight.enemies.some(o=>o.z<0);
-  $('warning').textContent=e?'Rival on scope':sectors[sector].hazard;$('warning').classList.toggle('hidden',(!near&&!e)||state!=='playing');$('hurt').classList.toggle('on',s.t-s.hitAt<.15);
+  $('warning').textContent=fight.ace?.hp>0&&fight.enemies.includes(fight.ace)?'Ace on scope':e?'Rival on scope':sectors[sector].hazard;$('warning').classList.toggle('hidden',(!near&&!e)||state!=='playing');$('hurt').classList.toggle('on',s.t-s.hitAt<.15);
  }
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();state='done';stopCinema?.();report('unavailable')});
+ const lost=e=>{e.preventDefault();state='done';stopCinema?.();report('unavailable')};
+ renderer.domElement.addEventListener('webglcontextlost',lost);
+ if(training)window.releaseTraining=()=>{
+  renderer.domElement.removeEventListener('webglcontextlost',lost);
+  state='done';stopCinema?.();stopCinema=null;
+ };
  select(0);report('ready');
  function tick(now){
   requestAnimationFrame(tick);
   const dt=Math.min(.22,Math.max(0,(now-prev)/1000));prev=now;if(document.hidden||bridgePaused||state==='done'||(parked&&rendered))return;
+  // The shared world is visible before this frame loads. Do not paint
+  // a second idle camera over its approach or start the sim during preload.
+  if(training&&(state==='ready'||parked)){
+    if(parked&&!rendered){rendered=true;report('rendered')}
+    return;
+  }
   time+=dt;
   frameMean+=.035*(dt-frameMean);slow=state==='playing'&&frameMean>.039?slow+dt:Math.max(0,slow-dt);
-  if(slow>1.7){slow=0;if(pixelRatio>.82){pixelRatio=Math.max(.8,pixelRatio*.85);renderer.setPixelRatio(pixelRatio)}if(fight.enemyCap>4)fight.enemyCap=4;}
+  if(slow>1.7){slow=0;if(!training&&pixelRatio>.82){pixelRatio=Math.max(.8,pixelRatio*.85);renderer.setPixelRatio(pixelRatio)}if(fight.enemyCap>4)fight.enemyCap=4;}
   if(state==='playing'&&!parked)entry+=dt;
   if(returnAt>=0){
     returnAt+=dt;
@@ -241,7 +259,7 @@ function init(){
    if(s.t-lastHud>.073||s.done){hud();lastHud=s.t}
    if(s.done){
     // The black hole and fleet already have their own extraction shots.
-    if(s.coreOutcome||easyMotion){finish();return;}
+    if(training||s.coreOutcome||easyMotion){finish();return;}
     returnAt=0;pointer=null;keys.clear();screen.classList.add('port-closed');
     report('departing');
    }
@@ -250,7 +268,7 @@ function init(){
   const t=state==='ready'?Math.min(.83,time*.18):s.t,y=landscape?4.5:5.1;
   const ease=k=>1-Math.exp(-dt*k);
   camX+=(s.x*.53-camX)*ease(6.3);camY+=(s.y*.41-camY)*ease(6.3);cam.position.set(camX,y+camY,landscape?11.2:15.5);cam.lookAt(camX*.90,.68+camY*.82,-10);
-  if(state==='playing'&&entry<.88&&!easyMotion){
+  if(!training&&state==='playing'&&entry<.88&&!easyMotion){
     const wash=(1-entry/.88)**2;
     cam.position.z+=3.9*wash;cam.position.y+=.48*wash;
     cam.lookAt(camX*.90,.68+camY*.82-.8*wash,-10);
@@ -264,19 +282,20 @@ function init(){
   ship.rotation.z+=(clamp(-s.v*.042,.53)-ship.rotation.z)*ease(13);
   ship.rotation.y+=(-s.v*.029-ship.rotation.y)*ease(11);
   ship.rotation.x+=(clamp(s.vy*.040,.36)+.03-ship.rotation.x)*ease(11);
-  glow.material.opacity=.55+Math.sin(time*9)*.11+Math.max(0,1-(s.t-fight.at)*15)*.22;
+  animate(easyMotion,state==='playing'?1:0,s.v,s.vy);
   world.animate(sector,t,camX,fight.destroyed,fight.core?.id==='eventHorizon'?cinematics.warp:0,fight.rocks,fight.core?.well);
-  stars.position.x=-camX*.11;stars.position.z=(t%20)*.33;
-  dust.visible=state==='playing'&&sector!==0&&!cinematics.freeze;
+  if(stars){stars.position.x=-camX*.11;stars.position.z=(t%20)*.33;}
+  dust.visible=state==='playing'&&sector!==0&&!cinematics.freeze&&!(training&&easyMotion);
   if(dust.visible){dust.material.color.setHex([0xa6dafa,0xf7c591,0xff8759,0xb5a5ff][sector]);for(let i=0;i<dustN;i++){
    const [x,y,z]=dustData[i],zz=-((z-t*55+1800)%125)+8,k=i*6;
    coords[k]=x;coords[k+1]=y;coords[k+2]=zz;coords[k+3]=x;coords[k+4]=y;coords[k+5]=zz+(1+rnd(i+9)*3)*(1+Math.abs(s.v)*.021);
   }dustG.attributes.position.needsUpdate=true;}
-  renderCombat(fight,s,state==='playing'&&combatSector(sector));drawCore(fight,s,state==='playing'&&returnAt<0);
+  renderCombat(fight,s,state==='playing'&&combatSector(sector));drawCore(fight,s,state==='playing'&&returnAt<0,easyMotion);
   const ret=$('reticle'),active=combatSector(sector)&&state==='playing'&&!cinematics.freeze&&!cinematics.dodge;
   ret.style.display=active&&entry>.5?'block':'none';
   const portShot=showRoute();
-  if(drawCore.render)drawCore.render(renderer,scene,cam);else renderer.render(scene,cam);
+  const plain=training?.draw?()=>training.draw(state==='playing'&&!easyMotion?Math.min(1,Math.max(0,entry-.5)*1.4):0):null;
+  if(drawCore.render)drawCore.render(renderer,scene,cam,plain);else if(plain)plain();else renderer.render(scene,cam);
   if(portShot){ship.rotation.copy(baseRotation);ship.scale.setScalar(1);}
   if(state==='playing'&&!rendered){rendered=true;report('rendered')}
   if(state==='ready')bridgePaused=true;
@@ -287,4 +306,5 @@ function init(){
   }
  }
  requestAnimationFrame(tick)
+}
 }

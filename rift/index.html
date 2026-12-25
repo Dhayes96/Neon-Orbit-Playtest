@@ -30,7 +30,11 @@
 <symbol id="gun1" viewBox="0 0 72 44"><g transform="rotate(-10 34 22)" fill="currentColor"><path d="M1 15L15 17L19 13H55V20H30V22H55V28H28L23 32L21 38H13L17 25H13L0 30Z"/><path d="M24 11V8H31V11ZM37 31H54V34H37Z"/><path d="M10 20H23" stroke="#090819" stroke-width="3"/><path d="M57 17L69 10L61 20L72 22L61 24L68 32L57 27Z"/></g></symbol>
 <symbol id="gun2" viewBox="0 0 72 44"><path fill="currentColor" d="M22 24L58 4L69 3L61 13L28 32L32 38L28 41L16 22L19 19ZM17 27L21 34L7 43L3 36Z"/><path d="M26 27L58 9" stroke="#090819" stroke-width="2"/><path d="M48 9L45 1L42 9L34 11L42 13L45 21L48 13L55 11Z" fill="currentColor"/></symbol>
 <symbol id="pow0" viewBox="0 0 72 44"><path d="M4 21L23 12L47 8L38 15L69 4L54 25L39 34L26 37L31 30L6 38L21 25Z" fill="currentColor"/><path d="M19 23Q37 12 57 15Q43 30 19 23" fill="#0a0918"/><circle cx="39" cy="19" r="4" fill="currentColor"/></symbol>
-<symbol id="pow1" viewBox="0 0 72 44"><path d="M10 38L32 2L20 31L54 1L28 33L70 19L28 40Z" fill="currentColor"/><path d="M8 38L21 28M4 29L13 22" stroke="currentColor" stroke-width="3"/></symbol>
+<symbol id="pow1" viewBox="0 0 72 44">
+ <path fill="#211827" stroke="currentColor" stroke-width="1.8" d="M26 2H46L36 28Z M2 23L32 30L12 42Z M70 23L40 30L60 42Z"/>
+ <path fill="#998997" d="M27 3H45L36 9Z M4 25L13 31L12 40Z M68 25L59 31L60 40Z"/>
+ <path d="M36 9V27M13 31L30 30M59 31L42 30" fill="none" stroke="#ff7b38" stroke-width="2"/>
+</symbol>
 <symbol id="pow2" viewBox="0 0 72 44"><g fill="currentColor"><path d="M17 18L25 14Q27 5 36 5Q45 5 47 14L55 18V22L41 28H31L17 22ZM3 31L9 28Q15 18 22 28L28 31V34L16 38L3 34ZM44 31L50 28Q56 18 63 28L69 31V34L57 38L44 34Z"/><path d="M22 20H50M8 32H22M50 32H64" stroke="#090819" stroke-width="3"/></g></symbol>
 </defs>
 </svg>
@@ -43,7 +47,7 @@
 
  <div id="gearDeck" class="kit-deck" aria-label="Mission and pilot">
    <div class="mission"><img id="sectorArt" alt="">
-<div class="mission-note" id="arenaGuide" aria-live="polite"><div data-note="arena" data-idx="0"><strong>Wrecked carrier drydock</strong><br>Break cover, loop the reactor hubs, then breach the gold lock. <br><small class=kit-tip>Ray Gun + Tri Laser clears a lane through the wreckage.</small></div><div data-note="arena" data-idx="1" hidden><strong>San Francisco in a blackout</strong><br>Bait riders into traffic, or crack the signal box for eight seconds of clear roads. <br><small class=kit-tip>Scatter Ray + Phantom Step lets you bait a charge and slip out.</small></div><div data-note="arena" data-idx="2" hidden><strong>A sunken research outpost</strong><br>Weave between three staggered geysers, then grab a tide pearl to slow hunters and incoming fire. <br><small class=kit-tip>Ray Gun + Star Fleet gives you range while you dodge the geysers.</small></div><div data-note="arena" data-idx="3" hidden><strong>An orbital station burning up</strong><br>Duck the twin beams, then grab the relay core to turn them against the swarm. <br><small class=kit-tip>Laser Sword + Phantom Step is the close-range play.</small></div></div></div>
+<div class="mission-note" id="arenaGuide" aria-live="polite"><div data-note="arena" data-idx="0"><strong>Wrecked carrier drydock</strong><br>Break cover, loop the reactor hubs, then breach the gold lock. <br><small class=kit-tip>Use Basalt Spikes with the Ray Gun to cut through wreckage.</small></div><div data-note="arena" data-idx="1" hidden><strong>San Francisco in a blackout</strong><br>Bait riders into traffic, or crack the signal box for eight seconds of clear roads. <br><small class=kit-tip>Scatter Ray + Phantom Step lets you bait a charge and slip out.</small></div><div data-note="arena" data-idx="2" hidden><strong>A sunken research outpost</strong><br>Weave between three staggered geysers, then grab a tide pearl to slow hunters and incoming fire. <br><small class=kit-tip>Ray Gun + Star Fleet gives you range while you dodge the geysers.</small></div><div data-note="arena" data-idx="3" hidden><strong>An orbital station burning up</strong><br>Duck the twin beams, then grab the relay core to turn them against the swarm. <br><small class=kit-tip>Laser Sword + Phantom Step is the close-range play.</small></div></div></div>
    <details id="wardrobeDeck"><summary>Pilot wardrobe <span>Cosmetic only</span></summary>
    <select id="pilotFit" hidden aria-label="Pilot outfit"><option value="0">Original</option><option value="1">Night Shift</option><option value="2">Deep Current</option><option value="3">Gilded Eclipse</option></select>
    <div class="fit-grid" role="group" aria-label="Pick a pilot outfit"><button type="button" data-fit data-idx="0" aria-pressed="true"><img src="./gear/fit-0.webp" alt="" decoding="async" width="256" height="256"><span>Original</span></button><button type="button" data-fit data-idx="1" aria-pressed="false"><img src="./gear/fit-1.webp" alt="" decoding="async" width="256" height="256"><span>Night Shift</span></button><button type="button" data-fit data-idx="2" aria-pressed="false"><img src="./gear/fit-2.webp" alt="" decoding="async" width="256" height="256"><span>Deep Current</span></button><button type="button" data-fit data-idx="3" aria-pressed="false"><img src="./gear/fit-3.webp" alt="" decoding="async" width="256" height="256"><span>Gilded Eclipse</span></button></div>
@@ -62,7 +66,7 @@
    <h2 id="powerlabel">Power</h2>
    <div class="pick" id="powers">
     <button data-power="0" aria-pressed="true"><svg><use href="#pow0"/></svg>Phantom Step</button>
-    <button data-power="1" aria-pressed="false"><svg><use href="#pow1"/></svg>Tri Laser</button>
+    <button data-power="1" aria-pressed="false"><svg><use href="#pow1"/></svg>Basalt Spikes</button>
     <button data-power="2" aria-pressed="false"><svg><use href="#pow2"/></svg>Star Fleet</button>
    </div>
    <p id="powNote" aria-live="polite">Slip through danger and slash nearby foes.</p>

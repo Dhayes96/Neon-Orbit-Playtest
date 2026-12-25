@@ -14,9 +14,9 @@ const {sin,cos,atan2,hypot,abs,min,max,PI,floor,round,random,exp}=Math,T=2*PI;
 const sat=x=>max(0,min(1,x)),clip=(x,a,b)=>max(a,min(b,x)),smooth=x=>sat(x)**2*(3-2*sat(x));
 const hash=n=>abs(Math.sin(n*929.871+34.756)*2319.947)%1,dist=(a,b)=>hypot(a.x-b.x,a.y-b.y),dir=(a,b)=>atan2(b.y-a.y,b.x-a.x);
 const K='#080819',white='#fffcee',acid='#c9ff4f',aqua='#70fbff',pink='#ff3682',gold='#ffd14f',hot='#ff5859',lilac='#c195ff';
-const colors=[lilac,aqua,acid],powers=['Phantom Step','Tri Laser','Star Fleet'],weapons=['Ray gun','Scatter ray','Laser sword'];
+const colors=[lilac,'#ff924b',acid],powers=['Phantom Step','Basalt Spikes','Star Fleet'],weapons=['Ray gun','Scatter ray','Laser sword'];
 const weaponHelp=['Rapid, precise shots at the nearest threat.','Five rays fan out. Get close for a bigger hit.','Sweep through crowds and swat away bolts.'];
-const powerHelp=['Dodge shots and chain phantom strikes.','Seize three targets in a stream of light.','Call in a trio of orbiting attack saucers.'];
+const powerHelp=['Dodge shots and chain phantom strikes.','Strike up to three enemies with obsidian spikes.','Call in a trio of orbiting attack saucers.'];
 // Shape, wave lineups and environmental threats are local to each destination.
 const maps=[
  {name:'Graveyard Nine',color:'#ffc65c',geometry:[[.24,.29,24],[.73,.7,29],[.81,.31,18],[.18,.72,16]],roster:[0,0,1,2,0,3,1,0,2],hint:'Sidestep the salvage tether.'},
@@ -615,7 +615,7 @@ function yardWatch(){
 }
 function drawYard(){
  const w=viewW,h=viewH,m=world;
- yard.draw({world:m,p,outfit,clock,cin,shudder,superCut,pow,gun,splatter,reduced,dt:frameStep,state,transition});
+ yard.draw({world:m,p,outfit,spikePose,clock,cin,shudder,superCut,pow,gun,splatter,reduced,dt:frameStep,state,transition});
  g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);g.clearRect(0,0,w,h);
  if(state==='loadout')return;
  if(state==='portal'||(state==='pause'&&pausedFrom==='portal'))return drawPortal();
@@ -1145,9 +1145,9 @@ function superTick(dt){
    for(let i=0;i<3;i++){
     const e=sorted[i],a=e?dir(p,e):dir(p,sorted[0])+(i===1?-.51:.51);
     let x=e?e.x:p.x+cos(a)*max(world.w,world.h),y=e?e.y:p.y+sin(a)*max(world.w,world.h);
-    world.beams.push({x:p.x,y:p.y,u:x,v:y,c:[aqua,lilac,pink][i],life:.14,t:.14});
+    world.beams.push({x:p.x,y:p.y,u:x,v:y,life:.14,t:.14});
     const o=blocked(p.x,p.y,x,y,0);if(o)breakCover(o,1.5);
-    if(e)damage(e,1.05,a,aqua,false,false);
+    if(e)damage(e,1.05,a,colors[pow],false,false);
    }
    tone(814,602,.128,'sine',.27)
  }else if(pow===2&&p.special<=0){
@@ -1719,11 +1719,34 @@ function enemyCues(){
   g.setLineDash([]);dot(e.x+cos(e.a)*e.r,e.y+sin(e.a)*e.r,2+4*e.wind,white);g.restore();
  }
 }
+// Flight of the three wedges is purely visual. The original strike resolves
+// immediately in superTick, including its cover test and damage.
+function spikePose(b){
+ const dx=b.u-b.x,dy=b.v-b.y,d=hypot(dx,dy)||1,u=dx/d,v=dy/d;
+ const reach=min(220,d),start=min(59,reach),length=min(46,reach*.63);
+ const k=reduced?.72:smooth((1-b.t/b.life)*1.28),travel=start+(reach-start)*k;
+ const x=b.x+u*travel,y=b.y+v*travel;
+ const point=(back,side)=>[x-length*(back*u+side*v),y-length*(back*v-side*u)];
+ return {tip:[x,y],ridge:point(.72,0),left:point(1,-.31),right:point(1,.31)};
+}
 function lashes(){
  let m=world;
- for(let b of m.beams){
+ // The .14 s tracers overlap slightly. Draw the newest volley only.
+ for(let i=pow===1?max(0,m.beams.length-3):0;i<m.beams.length;i++){
+  const b=m.beams[i];
   g.save();g.globalAlpha=sat(b.t/b.life*1.6);
-  line(b.x,b.y,b.u,b.v,b.c,8);line(b.x,b.y,b.u,b.v,white,3);
+  if(pow===1){
+   const {tip,ridge,left,right}=spikePose(b);
+   poly([...tip,...left,...right],'#14111f');
+   poly([...tip,...left,...ridge],'#463544');
+   poly([...left,...ridge,...right],'#857788');
+   line(...left,...right,'#d8c3c3',1.4);
+   line(...left,...tip,'#e46a38',1.1);line(...right,...tip,'#b93525',1.1);
+   line(...ridge,...tip,'#ff5b22',2.8);line(...ridge,...tip,'#ffcc73',1);
+   dot(...tip,2,white);
+  }else{
+   line(b.x,b.y,b.u,b.v,b.c,8);line(b.x,b.y,b.u,b.v,white,3);
+  }
   g.restore();
  }
  if(m.arc>0){

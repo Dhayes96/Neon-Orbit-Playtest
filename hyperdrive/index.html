@@ -40,6 +40,8 @@
 .foot{color:#c6dde9}
 #screen>:is(header,.progress,#controls,#warning,#tri,#reticle,#cinematicText){transition:opacity .23s ease .26s}
 #screen.port-closed>:is(header,.progress,#controls,#warning,#tri,#reticle,#cinematicText){opacity:0;pointer-events:none;transition:opacity .14s linear}
+html[data-training] #musicToggle{display:none}
+html[data-training],html[data-training] body,html[data-training] main{background:transparent}
 </style></head><body><main id="screen" aria-label="Hyperdrive flight"><div class="shade"></div>
 <header><div><div class="tag">Rhythm Void</div><div class="mini">Hyperdrive</div></div><div class="stats"><span id="clock">20.0s</span><div id="hull">HULL 100%</div></div></header><div class="progress"><b id="bar"></b></div>
 <div id="reticle" class="aim"></div><div id="warning" class="warning tag hidden">Obstacle ahead</div><div class="hurt" id="hurt"></div>

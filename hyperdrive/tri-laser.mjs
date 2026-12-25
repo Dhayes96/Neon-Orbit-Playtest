@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 export const TAU=Math.PI*2;
 export const unit=x=>Math.min(1,Math.max(0,x));
-const turn=TAU/3,red=0xff2547,flame=0xff694e;
+const turn=TAU/3,ember=0xff4914,amber=0xffae39;
 export const sweepAngle=(c,age)=>c.angle+age*1.5;
 export function sawPosition(c,age,lane){
  const k=unit(age/1.7),fan=1-(1-unit(k*4))**3;
@@ -84,35 +84,61 @@ export function lightBatch(parent){
  return {line,flare,ring,begin,end};
 }
 
-export function drawTri({line,flare,ring},c,s,t){
- const grow=1-(1-unit(t/.22))**3,a=sweepAngle(c,t),x=s.x,y=s.y+.19;
- // Three rim emitters, 120 degrees apart. The arms open toward the horizon
- // while the lit edge and its fading wake sweep through the pilot's plane.
- for(let i=0;i<3;i++){
-  const angle=a+i*turn,dx=Math.cos(angle),dy=Math.sin(angle);
-  const px=x+1.43*dx,py=y+1.14*dy,pz=.32+.94*dy;
-  for(let j=3;j>=0;j--){
-   const q=angle-j*.046,D=1.46+grow*15.4;
-   const endX=x+D*Math.cos(q),endY=y+D*Math.sin(q),endZ=-grow*16-1;
-   line(px,py,pz,endX,endY,endZ,j?.53:.44,red,j?.21/j:1.08,j?-1:6.4*t+i*.52);
-  }
-  // Torch, rim collar and three-point reactor.
-  flare(px,py,pz,.99,red,.83);
-  flare(px,py,pz,.72,0xffd3a3,.8,.15);
-  const b=angle+turn;
-  line(px,py,pz,x+1.43*Math.cos(b),y+1.14*Math.sin(b),.32+.94*Math.sin(b),.063,0xffad44,.72);
-  // Arc glints that peel off each emitter and travel out with the sweep.
-  for(let j=0;j<8;j++){
-   const u=(t*1.27+i*.21+j*.125)%1,r=1.45+u*u*10*grow,v=angle-.085*u;
-   flare(x+Math.cos(v)*r,y+Math.sin(v)*r,-u*u*10,.13+.11*(1-u),flame,1-u);
+// The wedges follow the same three strike planes tested by orbit(). The
+// legacy module and save id remain stable for old loadouts.
+export function drawTri({line,flare,tri,put,reduced},c,s,t){
+ const grow=reduced?1:1-(1-unit(t/.22))**3,angle=sweepAngle(c,t);
+ const x=s.x,y=s.y+.14;
+ function cut(X,Y,Z,r,phase,gap,alpha,tilt){
+  for(let arm=0;arm<3;arm++){
+   const start=phase+arm*turn+gap;
+   let prev;
+   for(let j=0;j<=14;j++){
+    const a=start+(turn-2*gap)*j/14,sn=Math.sin(a);
+    const p=[X+r*Math.cos(a),Y+r*.86*sn,Z+r*sn*tilt];
+    if(j)line(...prev,...p,.093,amber,alpha);
+    if(!j||j===14)flare(...p,.17,ember,alpha);
+    prev=p;
+   }
   }
  }
- ring(x,y,.29,1.44,1.14,.057,red,.7,0,48,.94);
+ const heat=1-unit((s.t-(c.fx.at(-1)?.t??-10))/.32);
+ cut(x,y,0,2.56,angle,.16+.12*heat,.64+.24*heat,.19);
+ for(let i=0;i<3;i++){
+  const a=angle+i*turn,dx=Math.cos(a),dy=Math.sin(a);
+  const at=(r,w,h)=>[x+dx*r-dy*w,y+.86*(dy*r+dx*w),.19*dy*r+h];
+  const base=1.45+1.27*grow,tip=at(1.4,0,.04);
+  const left=at(base,-.54*grow,-.13),right=at(base,.54*grow,-.13);
+  const crest=at(base-.33*grow,0,.4),ridge=at(base-.035,0,.1);
+  const back=at(base+.03,0,-.36);
+  const crack=at(1.42+.49*grow,-.023,.18);
+  const razor=put?.('razor',...at(1.52+.62*grow,0,.06),1.02*grow+.05,Math.atan2(.86*dy,dx),.2*dy);
+  if(!razor){
+   // Lava joints between the two dark facets, chipped shoulder and crown.
+   tri(left,back,tip,0x241a20);tri(back,right,tip,0x211a1c);
+   tri(left,tip,crest,0x110d16);tri(crest,tip,right,0x32212b);
+   tri(left,crest,ridge,0x514651);tri(right,crest,ridge,0x342c39);
+   tri(left,ridge,back,0x251925);tri(ridge,back,right,0x17111c);
+   line(...left,...right,.033,0xcb9f89,.76);
+   line(...crest,...right,.038,0xffcc92,.61);
+   line(...left,...tip,.039,0xff6126,.72);
+  line(...crest,...crack,.055,ember,.76);
+  line(...crack,...tip,.092,ember,1);
+  line(...crack,...at(1.45+.63*grow,.16,.135),.033,ember,.92);
+  }
+  flare(...tip,.42,ember,.86);flare(...tip,.16,amber,1);
+  if(!reduced)for(let j=0;j<4;j++){
+   const v=(t*2.5+j*.25+i*.33)%1;
+   const mote=k=>at(base+k*(.28+.1*j),(.24-.15*j)*k,.16+.12*Math.sin(j*7)*k);
+   line(...mote(v),...mote(v+.17),.033,amber,(1-v)*(.58+.42*heat));
+  }
+ }
+ // Compact three-piece fracture at each real strike. No projected beams.
  for(const q of c.fx){
-  const k=unit((s.t-q.t)/.23);
+  const k=unit((s.t-q.t)/.32);
   if(k>=1)continue;
-  const rad=a+q.side*turn;
-  line(x+1.4*Math.cos(rad),y+1.1*Math.sin(rad),.3,q.x,q.y,q.z,.36,0xff123e,1-k,t*5);
-  flare(q.x,q.y,q.z,.97+k,flame,1-k);
+  const a=sweepAngle(c,q.age)+q.side*turn;
+  cut(q.x,q.y,q.z,Math.max(.71,q.r)*(reduced?1:1+.61*k),a,.06+.4*k,1-k,0);
+  flare(q.x,q.y,q.z,.89,ember,.64*(1-k));
  }
 }

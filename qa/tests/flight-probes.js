@@ -2,7 +2,7 @@
 // Insert the probes only into their intercepted response, never the release.
 const base = require('./harness');
 const probes = [
-  ['      get title() { return TITLES[env]; },\n',
+  ['      get title() { return FinalDuels.titles[env] || TITLES[env]; },\n',
 `      _s: () => ({ cx, cy, gx, gy, vx, vy, bank, sx: P0[0], sy: P0[1], rm: RM, shield, protectUntil, env, age: age(), steered, rocks, orbs, shots, foes, G: geo(), chr: CHR, win: WIN, q: q(), art: art().how, bakeMs, bakeHow, bakedQ, open: !!(arena && arena.open), V, beat0, bdur }),
       _foePos: (f, t) => foePos(f, t),
       _foe: (kind, o) => { const F = FOES[kind]; const f = Object.assign({ isFoe: true, kind, n: 777 + foes.length, born: clockNow() - startTime, stay: F.stay, hx: 0, hy: -0.5, ax: 0.4, ay: 0.2, w: 0.9, ph: 0, side: 1, zh: F.z, hp: F.hp, inc: 0, hitT: -9, dead: false, gone: false, chargeAt: 0, fireAt: 0, shots: 0, blink: kind === 'echo', cls: 'viper' }, o || {}); foes.push(f); return f; },
@@ -20,8 +20,12 @@ const probes = [
 `      _classic(v) { classic = !!v; },                     // (the tunnel's own tests fly the old course)
       _geo: () => geo(),                                  // (read-only, for the layout tests)
       _holeR: () => lastRs,                               // (read-only: the black hole's shadow radius last drawn)
-      _span: () => [t0, lastEnd],                         // (read-only: when the last flight started and ended, game time)
+      _span: () => [t0, window.__flightEnd ?? -1e9],      // (read-only: when the last flight started and ended, game time)
+      // Hitting combo 150 no longer opens this route (hyperdrive.spec.js pins that). These suites still
+      // guard its engine, which the boss finales use, so they ask for it here and only here.
+      request() { const id = setInterval(() => { if (active) return clearInterval(id); if (state === 'playing' && !bossActive && !doomMode) { clearInterval(id); start(nowT()); } }, 4); },
 `],
+  ['      active = false; core = null;\n', '      window.__flightEnd = t;\n'],
   ['      drawBoss, mothershipDown, warpHome, drawShip,\n',
 `      _allies: () => allies,                                             // (read-only, for tests)
       _ships: () => ships, _bolts: () => bolts, _galaxy: () => [gx, gy],
@@ -32,6 +36,9 @@ function withProbes(html) {
     if (html.split(anchor).length !== 2) throw new Error('Flight probe anchor drift: ' + anchor);
     html = html.replace(anchor, anchor + extra);
   }
+  const shut = 'const RETIRED_ROUTE_OPEN = false;';
+  if (html.split(shut).length !== 2) throw new Error('Flight probe anchor drift: ' + shut);
+  html = html.replace(shut, 'const RETIRED_ROUTE_OPEN = true;');
   return html;
 }
 const seen = new WeakSet();

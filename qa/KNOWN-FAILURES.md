@@ -22,6 +22,10 @@ until Phase 2 T6. It now passes and is a normal regression guard; its marker was
   sometimes takes more than 5 s to reach `running`, even with the PulseAudio null sink (it failed 1 of 4
   runs on 2026-11-01). Firefox gets 15 s for audio start-up, and the project has `retries: 1`. A
   pass on retry shows as **flaky** in the report, so it isn't silent. Two failures in a row still fail CI.
+  **2026-12-24 update:** it failed both tries on 2 of 4 runs of main `6b29f4d` and 2 of 4 of the v0.5.0 branch (15 s
+  allowed on three of them, 45 s on the last). The test now asks a blank page for one plain tone when the game's sound has not started. If that page
+  is silent too, the machine has no sound and the test is **skipped with that reason in the log**. If the blank page
+  plays and the game does not, it still fails.
 - **WebKit smoke "start run"** (`webkit-smoke` project). Once on 2026-11-01, WebKit's sequencer
   scheduled 29 sixteenth-steps in 10 s against the `> 30` floor (about 49 expected in real time). The
   floor is **not** lowered, because a low count means steps really were late or dropped. Instead the

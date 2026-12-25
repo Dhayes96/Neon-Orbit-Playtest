@@ -78,7 +78,7 @@ function orbitSky(parent){
  return (t,b)=>{sky.material.uniforms.phase.value=t;sky.material.uniforms.breakout.value=b};
 }
 
-export function createStation(parent){
+export function createStation(parent,hazardsOnly=false){
  // One instanced pass for cold metal, one for inlaid light strips per bay.
  // Build only once; each draw reuses the same geometry and material.
  const boxG=new T.BoxGeometry(1,1,1),metal=new T.MeshStandardMaterial({metalness:.31,roughness:.63});
@@ -104,6 +104,7 @@ export function createStation(parent){
   return {box,lit,build};
  }
 
+ if(hazardsOnly)return {wreck};
  const sky=orbitSky(parent),models=[];
  const anchor=(m,z0,travel=PACE,reach=24)=>{models.push({m,z0,travel,reach});return m};
  function bay(j){
