@@ -33,8 +33,14 @@
 #returnBack{position:absolute;z-index:2;bottom:max(14px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right));font:750 14px system-ui;color:#e5ecff;background:#111a29f2;border:1px solid #8d9ab3;border-radius:8px;min-height:44px;padding:6px 12px;cursor:pointer}
 #returnBadge{position:absolute;z-index:2;pointer-events:none;bottom:max(24px,calc(env(safe-area-inset-bottom) + 10px));left:max(14px,env(safe-area-inset-left));font:700 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:#93ffa8;text-shadow:0 1px 5px black}
 #returnBadge[data-spent="true"]{color:#b8d4e0}
-.cinematicText{position:absolute;z-index:3;bottom:max(26%,106px);left:0;right:0;text-align:center;pointer-events:none;font:800 clamp(12px,2.5vw,16px) ui-monospace,monospace;letter-spacing:.23em;color:#f1f9ff;text-shadow:0 0 16px #8bbfff,0 2px 5px black}
-@media(prefers-reduced-motion:reduce){.returnRoom,.returnRoom iframe,.returnRoom .transmission{transition:none}}
+.cinematicText{position:absolute;z-index:3;top:max(17%,92px);left:0;right:0;text-align:center;pointer-events:none;font:800 clamp(12px,2.5vw,16px) ui-monospace,monospace;letter-spacing:.23em;color:#f1f9ff;text-shadow:0 0 16px #8bbfff,0 2px 5px black}
+/* the lettering of a dodge: inked, slanted, thrown on */
+.cinematicText.step{top:max(15.5%,88px);font:italic 1000 clamp(38px,10.5vmin,74px)/.9 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:-.045em;color:#fff;-webkit-text-stroke:.16em #0b0a14;paint-order:stroke fill;text-shadow:.055em .06em 0 #18cfff,-.045em -.035em 0 #ff3fae;transform:rotate(-5deg) skewX(-9deg);animation:slam .17s cubic-bezier(.2,1.5,.4,1)}
+.cinematicText.step.again{font-size:clamp(26px,7vmin,48px)}
+@media(orientation:landscape){.cinematicText.step{top:max(15%,72px);left:50%;right:2%}.cinematicText.step.left{left:2%;right:50%}}
+.warning.aside{opacity:0}
+@keyframes slam{from{transform:rotate(-9deg) skewX(-9deg) scale(1.9);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cinematicText.step{animation:none}.returnRoom,.returnRoom iframe,.returnRoom .transmission{transition:none}}
 
 .controls{grid-template-columns:auto 1fr auto auto}
 .foot{color:#c6dde9}

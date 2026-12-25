@@ -214,3 +214,46 @@ test('graphics settings: old choices carry over, every preset maps to the engine
   assert.deepStrictEqual([own.g.gfx.preset, own.d.mirror, own.d.glow, own.d.aa, own.d.blur], ['custom', 0, 60, 4, true]);
   assert.deepStrictEqual([auto.g.gfx.preset, 'lowGraphics' in auto.g], ['auto', false]);
 });
+
+// ---------------------------------------------------------------- the craft, its powers and its cabin
+test('a Hyperdrive dodge is longer to watch, never longer in the game\'s own time, and the shot it steps out of does not land', async () => {
+  const { triggerCore, stepCore, coreFlightCue } = await load('hyperdrive/core-powers.mjs'), { combat, stepFight } = await load('hyperdrive/dogfight.mjs'), { newFlight } = await load('hyperdrive/flight.mjs');
+  // two rounds, straight at a craft that does not move
+  const run = (reduced, lead, still = false) => {
+    const f = combat(2, [], { enemyCap: 0, realm: 'home' }), s = newFlight(), seen = []; f.enemies.length = 0; f.nextSpawn = 1e9;
+    const round = () => f.bolts.push({ id: f.uid++, x: 0, y: 0, z: -25 * lead, vx: 0, vy: 0, vz: 25, tx: 0, ty: 0, at: s.t, travel: lead });
+    if (!still) triggerCore(f, s, 'phantomStep'); round(); let was = null, sent = 1;
+    for (let i = 0; i < 60 * 6 && (f.core || still) && s.t < 4; i++) {
+      const cue = coreFlightCue(f, s, reduced), own = 1 / 60 * cue.rate, game = own * cue.timeScale, d = f.core?.dash;
+      if (d && f.core.age < d.until) { if (d !== was) { was = d; seen.push({ wall: 0, game: 0 }); } seen.at(-1).wall += 1 / 60; seen.at(-1).game += game; }
+      s.t += game; f.enemies.length = 0; stepFight(f, s, game, false); f.enemies.length = 0; if (f.core) stepCore(f, s, game, own);
+      if (sent === 1 && s.t > 1.4) { sent = 2; round(); }
+    }
+    return { s, seen };
+  };
+  assert.ok(run(false, .5, true).s.hull < 100, 'the same round lands without the power');
+  for (const lead of [.30, .5]) {
+    const film = run(false, lead), calm = run(true, lead);
+    for (const r of [film, calm]) { assert.strictEqual(r.s.hull, 100, 'the round it dodged landed'); assert.strictEqual(r.seen.length, 2); for (const d of r.seen) assert.ok(Math.abs(d.game - .404) < .03, 'game time ' + d.game.toFixed(3)); }
+    assert.ok(film.seen[0].wall > .95 && film.seen[0].wall < 1.35, 'the first is held: ' + film.seen[0].wall.toFixed(2)); assert.ok(film.seen[1].wall < film.seen[0].wall - .2, 'the next is quicker');
+    for (const d of calm.seen) assert.ok(Math.abs(d.wall - .64) < .04, 'reduced motion keeps the short one: ' + d.wall.toFixed(2));
+  }
+});
+test('the cabin is whole at every screen shape, and its cradles are where the cores are hung', async () => {
+  const { cabin, CRADLES } = await load('assets/cabin.mjs'), T = await load('hyperdrive/vendor/three.module.min.js');
+  const seats = src.match(/const seats=\[([^\]]+)\]/); assert.ok(seats, 'the overlay names its seats'); assert.deepStrictEqual(seats[1].split(',').map(Number), CRADLES);
+  for (const [w, h] of [[1280, 720], [390, 844], [844, 390], [1024, 768]]) {
+    const width = Math.min(620, w * .87), height = Math.max(166, Math.min(216, h * .225)), top = Math.round(h - height - Math.max(12, h * .069)), f = h * 1.3025, y0 = (h * .5 - top) * .72 / f, y1 = (h * .5 - top - height) * .62 / f;
+    const g = cabin(T, w, h, { width, height, top, point: (x, y) => [.62 * x / f, y0 + (y1 - y0) * y / height, -.72 + .10 * y / height] }); let tris = 0, grown = 0;
+    g.traverse((o) => { if (!o.geometry) return; const p = o.geometry.attributes.position, i = o.geometry.index; for (const a of Object.values(o.geometry.attributes)) for (let k = 0; k < a.array.length; k++) if (!Number.isFinite(a.array[k])) assert.fail('a point nowhere, at ' + w + 'x' + h); if (i) { tris += i.count / 3; for (let k = 0; k < i.count; k++) if (i.array[k] >= p.count) assert.fail('a loose index'); }
+      // nothing solid stands between the pilot and the window; what is worn at the front stays with the tray
+      if (o.material.name === 'Cabin • alloy') { const tray = !grown++ ? -9 : y0 * (.80 / .72) + .10; for (let k = 0; k < p.count; k++) assert.ok(p.getY(k) < Math.max(.02, tray), 'metal in the window at ' + w + 'x' + h); } });
+    assert.ok(tris > 60000 && tris < 110000, tris + ' triangles'); g.userData.update(1); for (const id of ['stock', 'hellgrid', 'voidblack', 'whitegrid']) g.userData.paint(id); g.userData.cores([[151, 218, 252], null, null, null, null, null, null, [1, 2, 3]]);
+  }
+});
+test('every power has its armour, and a flight without it keeps the drawn look', async () => {
+  const { RIGS, createGear } = await load('titans/gear.mjs'), { powers } = await load('hyperdrive/core-powers.mjs');
+  for (const p of powers) if (p.id !== 'eventHorizon') assert.strictEqual(typeof RIGS[p.id], 'function', p.id);
+  assert.strictEqual(typeof RIGS.sawVolley, 'function'); assert.strictEqual(typeof RIGS.bigBang, 'function');
+  const none = createGear({ renderer: {}, rehearse: async () => {}, slow: true }); none.want('quantize'); assert.strictEqual(none.ready('quantize'), false); none.hide();
+});

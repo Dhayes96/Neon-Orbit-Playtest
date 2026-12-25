@@ -35,17 +35,19 @@ function createTitanStage(){
   let wall=0;
   // The cores and the parts the powers are made of: pictured between songs. Only
   // what is equipped may be finished while one is playing.
-  let asked='';
+  let asked='',cabin=false;
   function shelve(){
     const shelf=window.RVCubex?.trophies;if(!shelf)return;
     const core=(state==='menu'?save.equippedAbility:abilityId)||'none',key=state+core+stage;if(key===asked)return;asked=key;
     shelf.hold||=id=>!window.RVCubex.tempo.curtain&&(state==='playing'||state==='bossBattle'||state==='bossIntro'||state==='bossDefeat'||state==='levelup'&&FirstJump.phase!=='base')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&id===activeBoss?.ability));
     if(window.RVCubex.slow)return;                                    // no graphics chip: the drawn stand-ins play, and only the loadout asks for pictures
+    const gear=window.RVCubex.gear;if(gear){gear.hold=shelf.hold;gear.want(core);if(core==='hexSaw')gear.want('sawVolley');}
     if(core!=='none')shelf.rush(...(shelf.GEAR[core]||[]),core);
     if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');if(stage>10&&stage<=20)shelf.rush('disc');
     if(activeBoss?.ability)shelf.rush(activeBoss.ability);             // its core, before it is torn out
     for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
-    if(state==='menu')shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
+    if(state==='menu'){shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
+      if(!cabin){cabin=true;Promise.all([import('../assets/cabin.mjs'),import('../hyperdrive/stagehand.mjs')]).then(([c,s])=>c.prepare(s.turn)).catch(()=>{})}}   // the inside of the craft, for the first time you sit in it
   }
   // A world is a few megabytes. The first one is fetched once a run is on, or after some quiet seconds in the
   // menu; never while the menu is playing something, nor ahead of time on a slow or metered connection.
@@ -165,7 +167,7 @@ function createTitanStage(){
       if(shown&&past&&run&&!Fleet.active&&!reduced()&&deadAt!==null){
         if(leaveAt===null)leaveAt=t;
         const k=smooth((t-leaveAt)/.7);
-        if(k<1&&window.RVCubex.duel({...past,t,x:tgt.x,y:tgt.y,craft:0,titan:{...past.titan,dead:Math.max(0,t-deadAt)}})){
+        if(k<1&&window.RVCubex.duel({...past,t,x:tgt.x,y:tgt.y,craft:0,power:null,titan:{...past.titan,dead:Math.max(0,t-deadAt)}})){
           drawBackground(t);
           ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1-k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();
           window.RVCubex.opacity(1-k);return true;
@@ -178,7 +180,7 @@ function createTitanStage(){
     const p=portrait(t),po=phantomOffset(t),arena=!!Flight.arena;
     const steer=arena?Flight.helm():null;
     past={id:name(),t,w:W,h:H,x:arena?steer[3]:tgt.x+(po?.[0]||0),y:arena?steer[4]:tgt.y+(po?.[1]||0),craft:targetR*.83*(arena?steer[5]:1),orb:craftIsZero(),
-      bank:arena?(reduced()?0:-steer[2]*.62):!reduced()&&state==='bossBattle'?window.RVTapBank?.sample(t)||0:0,low:lite(),reduced:reduced(),steer,titan:p};
+      bank:arena?(reduced()?0:-steer[2]*.62):!reduced()&&state==='bossBattle'?window.RVTapBank?.sample(t)||0:0,low:lite(),reduced:reduced(),steer,titan:p,power:arena?null:powerState(t)};
     const ok=window.RVCubex.duel(past);
     if(!ok){shown=false;return false;}
     if(!shown){shown=true;revealAt=t;}
@@ -261,7 +263,7 @@ function createTitanStage(){
     let id=owner();if(id&&road&&road!==id&&d&&!d.ready(id)&&d.ready(road))id=road;      // the old road runs on until the new one is there
     if(!id||!run||!d||!d.ready(id)){if(road)window.RVCubex?.opacity(1);road=null;return false;}
     const po=phantomOffset(t),goal=along();if(road!==id){roadDark=!!(hold||out||dim);dim=false;road=id;roadAt=t;nearBy=goal;}nearBy=goal;
-    if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal})){road=null;return false;}
+    if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal,power:powerState(t)})){road=null;return false;}
     veil=smooth((t-roadAt)/(reduced()?.3:roadDark?.9:1.6));const k=veil;window.RVCubex.opacity(k);
     if(k<1){if(roadDark)night();else drawBackground(t);ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();}
     else ctx.clearRect(-40,-40,W+80,H+80);
@@ -281,7 +283,7 @@ function createTitanStage(){
     if(state!=='gameover'||!past||!director()){lingerAt=null;if(past||shown){past=null;shown=false;leaveAt=revealAt=null;window.RVCubex?.opacity(1);}return 0;}
     if(lingerAt===null)lingerAt=now;
     const age=now-lingerAt,k=1-smooth((age-(reduced()?.6:1.5))/(reduced()?.4:1.1)),t=past.t+age;
-    const ok=k>0&&window.RVCubex.duel({...past,t,w:W,h:H,craft:0,steer:null,titan:{...past.titan,flash:0,heat:0,shock:0,finale:false,dead:deadAt===null?null:Math.max(0,t-deadAt)}});
+    const ok=k>0&&window.RVCubex.duel({...past,t,w:W,h:H,craft:0,power:null,steer:null,titan:{...past.titan,flash:0,heat:0,shock:0,finale:false,dead:deadAt===null?null:Math.max(0,t-deadAt)}});
     if(!ok){past=null;shown=false;window.RVCubex.opacity(1);return 0;}
     window.RVCubex.opacity(k);return k;
   }

@@ -17,11 +17,12 @@ async function metals(renderer){
  brushed(4);await turn();brushed(9);await turn();plating(23,{cells:3});await turn();
  }finally{drop()}
  const A=(o,r)=>alloy({envMap:env,fog:false,...o},r);
- return mats={
+ mats={
   steel:A({plate:brushed(4),envMapIntensity:1.0,roughness:.72,metalness:.92},{rim:0xbfe0ff,rimPower:.22,rimWidth:2.6,rimDir:[-.3,.8,.1]}),
   dark:A({plate:brushed(9),envMapIntensity:.85,roughness:.62,metalness:.85},{rim:0x9cc4ff,rimPower:.20,rimWidth:2.6,rimDir:[-.3,.8,.1]}),
   hull:A({plate:plating(23,{cells:3}),envMapIntensity:.9,roughness:1,metalness:.6},{rim:0x9dffb0,rimPower:.2,rimWidth:3,rimDir:[.5,.6,0]}),
   gold:A({plate:brushed(4),color:0xffe2ae,envMapIntensity:1.7,roughness:.46,metalness:.86,emissive:0x8a5210,emissiveIntensity:.42},{rim:0xffe0a0,rimPower:.30,rimWidth:2.4,rimDir:[0,.8,.1]})};
+ for(const q of Object.values(mats))q.userData.shared=true;return mats;
 }
 // ------------------------------------------------------------- shared shapes
 // One of Hexatron's six shields, ground down to a cutting edge.
@@ -164,6 +165,7 @@ const parts={
  orbit:{size:1.14,px:620,build(m){const g=new T.Group(),f=new Forge(1.6),h=new Forge(1.7),L=[];for(let i=0;i<9;i++){const a=PI/2+.16+i*.315,b=a+.285,w=(i%3===1?.115:.080)*(1-.35*Math.abs(i-4)/4);sector(f,.93-w,.93+w,a,b,-.07,.06,7,{bevel:.026,cap:[0xd8a24c,0xb8822e,0xe8b85c][i%3],lip:0xfff0c0,side:0x4a2f0c});sector(h,.93-w*.45,.93+w*.45,a+.05,b-.05,.055,.085,5,{bevel:.010,cap:0x1c0f26,lip:0x7a4aa8,side:0x0a0510});L.push({points:arc(.93,a+.08,b-.08,.094,8),width:1})}
   g.add(f.mesh(m.gold),h.mesh(m.dark),neon(L,{width:.034,core:.34,power:1.05,color:VIOLET}));return g}}};
 
+export {metals,parts,cores,sawBlade};
 // ------------------------------------------------------------ the photograph
 export function createTrophies(renderer,{slow=false}={}){
  const shelf=new Map(),jobs=[],scene=new T.Scene(),cam=new T.PerspectiveCamera(22,1,.1,40);let busy=false,off=false;const making=new Set();

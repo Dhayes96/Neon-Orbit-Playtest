@@ -280,11 +280,11 @@ export function createScene(canvas,lost,baking=false){
   renderer.autoClear=false;
   renderer.setClearColor(0,0);renderer.debug.checkShaderErrors=false;
   const outside=new T.Scene(),inside=new T.Scene();
-  const lens=new T.PerspectiveCamera(42,1,.09,24);
+  const lens=new T.PerspectiveCamera(42,1,.06,24);
   lens.position.set(0,0,2.605);
   let stationMode,eyeFrame,cosmos,hull,landmarkMesh,near,id,width,height,ratio,lastPaint;
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost();});
-  function draw(w,h,dpr,route,t,yaw,pitch,paint,layer='all',image=null,deck=null,mode=''){
+  function draw(w,h,dpr,route,t,yaw,pitch,paint,layer='all',image=null,deck=null,mode='',cores=null){
     const change=w!==width||h!==height||hull?.userData.top!==deck?.top;
     if(change||ratio!==dpr){
       renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
@@ -357,12 +357,13 @@ export function createScene(canvas,lost,baking=false){
       renderer.clearDepth();
       hull.userData.update?.(t);
       if(lastPaint!==paint) {hull.userData.paint?.(paint);lastPaint=paint;}
+      hull.userData.cores?.(cores);
       renderer.render(inside,lens);
     }
   }
   // The cabin and its shaders, before the first time it is seen.
   async function warm(w,h,dpr,deck){
-    await turn();if(!hull||w!==width||h!==height){renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);ratio=dpr;width=w;height=h;release(inside);inside.clear();lens.aspect=w/h;lens.updateProjectionMatrix();await turn();hull=cabin(T,w,h,deck);hull.userData.top=deck.top;inside.add(hull);lastPaint=null}
+    await turn();if(!hull||w!==width||h!==height){renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);ratio=dpr;width=w;height=h;release(inside);inside.clear();lens.aspect=w/h;lens.updateProjectionMatrix();const next=await cabin(T,w,h,deck,turn);if(w===width&&h===height&&!hull?.parent){hull=next;hull.userData.top=deck.top;inside.add(hull);lastPaint=null}else release(next)}
     await turn();await renderer.compileAsync(inside,lens);await turn();
   }
   return {draw,warm,dispose(){release(inside);release(outside);renderer.dispose()}};

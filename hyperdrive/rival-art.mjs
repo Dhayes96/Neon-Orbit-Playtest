@@ -298,6 +298,7 @@ export function combatArt(scene,halo,realm,terra){
   }
   for(const a of f.bolts){
    const y=.65+a.y,z=2.7+a.z;
+   if(a.slug){flare(a.x,y,z-.75,pilots?paint.shot:0xff4823,.95,.9);continue}   // seen for what it is (bullet-time.mjs)
    if(pilots){                                            // a bolt of the realm's own colour, white at the heart
     particle(ordnance,a.x,y,z,.135,.135,.78,0,paint.shot);particle(ordnance,a.x,y+.02,z+.16,.075,.075,.62,0,0xffffff);
     const k=Math.min(s.t-(a.at??s.t),.05);particle(sparks,a.x-k*a.vx,y-k*a.vy,z-k*a.vz-.5,.10,.10,1.0,0,paint.shot);flare(a.x,y,z+.25,paint.shot,1.25,.95);continue;
