@@ -104,6 +104,30 @@ if (!s.includes(`const VERSION = '${CG_VERSION}';`)) throw new Error('[build-cra
 edit('World detail: Light only', '<button data-v="light">Light</button><button data-v="full">Full</button>', '<button data-v="light">Light</button>');
 if (s.includes('data-v="full"')) throw new Error('[build-crazygames] a Full world button is still present');
 
+// CrazyGames gameplay requirements: text must be at least 11 px, and body
+// gets user-select: none with the -webkit-, -moz- and -ms- prefixes
+// (docs.crazygames.com/requirements/gameplay, .../technical). Raise every
+// CSS font size under 11 px to 11 px, in <style> blocks only (scripts are
+// left alone), and add the full user-select rule.
+function fontFloor(css) {
+  let n = 0;
+  const out = css
+    .replace(/(font-size\s*:\s*)(\d+(?:\.\d+)?)px/g, (m, a, v) => (+v < 11 ? (n++, a + '11px') : m))
+    .replace(/(font\s*:\s*(?:[\w-]+\s+){0,3})(\d+(?:\.\d+)?)px/g, (m, a, v) => (+v < 11 ? (n++, a + '11px') : m))
+    .replace(/(clamp\(\s*)(\d+(?:\.\d+)?)px/g, (m, a, v) => (+v < 11 ? (n++, a + '11px') : m));
+  return [out, n];
+}
+{
+  let raised = 0;
+  s = s.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, a, css, b) => { const [o, n] = fontFloor(css); raised += n; return a + o + b; });
+  if (!raised) throw new Error('[build-crazygames] text floor: no small font sizes found; update this script');
+  applied.push(`text at least 11 px (${raised} sizes raised)`);
+  const left = [];
+  for (const m of s.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) for (const f of m[1].matchAll(/(?:font-size\s*:\s*|font\s*:\s*(?:[\w-]+\s+){0,3}|clamp\(\s*)(\d+(?:\.\d+)?)px/g)) if (+f[1] < 11) left.push(f[0]);
+  if (left.length) throw new Error('[build-crazygames] text under 11 px left: ' + left.slice(0, 5).join(', '));
+}
+edit('body user-select with every prefix', '</head>', '<style>/* CrazyGames: no selection or magnifier menus */ body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }</style>\n</head>');
+
 // Only shipped runtime roots and named art/audio files; never include test
 // or design folders in an arcade portal package.
 mkdirSync(OUT_DIR, { recursive: true });
@@ -144,6 +168,11 @@ function addFile(full){
     }
     data = Buffer.from(t, 'utf8');
     fileEdited.add(name);
+  }
+  if (/\.html$/.test(name)) {   // sub-pages get the same 11 px text floor
+    let raised = 0;
+    const t = data.toString('utf8').replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, a, css, b) => { const [o, n] = fontFloor(css); raised += n; return a + o + b; });
+    if (raised) { data = Buffer.from(t, 'utf8'); applied.push(`${name}: text at least 11 px (${raised} sizes raised)`); fileEdited.add(name); }
   }
   writeFileSync(to, data);
   entries.push([name, data]);
