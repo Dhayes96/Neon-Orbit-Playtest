@@ -257,3 +257,15 @@ test('every power has its armour, and a flight without it keeps the drawn look',
   assert.strictEqual(typeof RIGS.sawVolley, 'function'); assert.strictEqual(typeof RIGS.bigBang, 'function');
   const none = createGear({ renderer: {}, rehearse: async () => {}, slow: true }); none.want('quantize'); assert.strictEqual(none.ready('quantize'), false); none.hide();
 });
+test('the antigravity steam: full on a real graphics chip, a third of it on low, none baked into the flat picture', async () => {
+  const any = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : () => any, set: () => true });
+  const had = [globalThis.document, globalThis.window]; globalThis.document = { createElement: () => ({ getContext: () => any }) }; globalThis.window = globalThis;
+  try {
+    const { createSaucer } = await load('hyperdrive/saucer.mjs'), { ship, animate } = createSaucer(), [steam, motes] = ship.userData.mist, s = steam.geometry.attributes.s.array;
+    globalThis.RVField = { plain: false }; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible, steam.geometry.instanceCount], [true, true, 44]);
+    globalThis.RVField = { plain: true }; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible, steam.geometry.instanceCount], [true, false, 18]);
+    ship.userData.dry = true; animate(false, 0.4, 0, 0, 1); assert.deepStrictEqual([steam.visible, motes.visible], [false, false]);
+    // however few are drawn, they are spread evenly round the rim and over their lives
+    for (const n of [18, 44]) for (const k of [0, 1]) { const q = [0, 0, 0, 0]; for (let i = 0; i < n; i++) q[Math.min(3, Math.floor(s[i * 4 + k] * 4))]++; assert.ok(Math.min(...q) >= n / 4 - 2.6, q.join()); }
+  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.RVField; }
+});

@@ -166,7 +166,7 @@ function shell(prof,S=72){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g;
 }
 const FIELDV='varying vec2 q;varying vec3 nn,vv;void main(){q=uv;vec4 m=modelViewMatrix*vec4(position,1.);nn=normalMatrix*normal;vv=-m.xyz;gl_Position=projectionMatrix*m;}';
-const glowing=(fragmentShader,uniforms)=>new T.ShaderMaterial({vertexShader:FIELDV,fragmentShader:NOISE+fragmentShader,uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,toneMapped:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor});
+const glowing=(fragmentShader,uniforms,vertexShader=FIELDV)=>new T.ShaderMaterial({vertexShader,fragmentShader:NOISE+fragmentShader,uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,toneMapped:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor});
 const VAPOUR=`varying vec2 q;varying vec3 nn,vv;uniform float t,drive,beat,k,way;uniform vec3 plasma;
  void main(){float v=q.y,face=abs(dot(normalize(nn),normalize(vv)));float a=q.x*9.+way*t*.16,run=v*2.6-t*(.34+.30*drive);
   float w=vn(vec2(a*1.+run*.4,run),9.);float n=vn(vec2(a+w*1.6,run*1.3+w),9.)*.55+vn(vec2(a*2.+w*2.,run*2.4),18.)*.30+vn(vec2(a*4.,run*5.),36.)*.17;
@@ -179,6 +179,33 @@ const ARCS=`varying vec2 q;uniform float t,beat,k;
 const RIPPLE=`varying vec2 q;varying vec3 nn,vv;uniform float t,drive,beat,k;uniform vec3 plasma;
  void main(){float v=q.y,w=fract(v*2.4-t*.42),l=exp(-pow((w-.5)*7.,2.));float a=vn(vec2(q.x*14.+t*.3,v*3.-t*.5),14.);float d=(.55*l*(.45+a)+.30*exp(-v*4.5))*pow(1.-v,1.6)*smoothstep(0.,.05,v)*k*(1.+beat);
   vec3 c=mix(vec3(.20,.85,1.),vec3(.45,.22,1.),v);gl_FragColor=vec4(c*d,0.);}`;
+// Steam: soft cold billows that spill over the rim, sink, curl under and thin out. One draw; the
+// puffs carry their own lives, so nothing is moved by hand. In flight they are torn away aft.
+const PUFFS=44,MOTES=38;
+function crowd(n,seed){
+ const g=new T.InstancedBufferGeometry(),s=new Float32Array(n*4);let k=seed;const r=()=>{k=(k*16807)%2147483647;return k/2147483647};
+ for(let i=0;i<n;i++)s.set([(i*.7548777+.02*r())%1,(i*.5698403+.02*r())%1,.75+.5*r(),r()],i*4)      // any first part of the crowd is spread as evenly as all of it;
+ g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);g.setAttribute('s',new T.InstancedBufferAttribute(s,4));g.instanceCount=n;return g;
+}
+const blown=`mat3(viewMatrix)*aft*size*drive*(1.-still)`;
+const STEAMV=`attribute vec4 s;varying vec2 q,o,h;varying vec3 w;uniform float t,drive,still,beat;uniform vec3 aft;
+ void main(){float u=fract(s.x+t*.17*s.z),a=s.y*6.2831853+t*.16+u*(.5+.5*s.w),r=1.40+.50*sin(u*2.5)+.12*(s.w-.5),y=-.10-.98*pow(u,1.35)+.10*sin(u*3.14);
+  vec4 m=modelViewMatrix*vec4(r*sin(a),y,r*cos(a),1.);float size=length(modelViewMatrix[0].xyz);m.xyz+=${blown}*u*(.6+2.6*u);
+  float g=(.19+.66*pow(u,.8))*(.75+.5*s.w)*size,f=s.w*6.28+t*.35*(s.w-.5)+u*1.2;q=position.xy;o=vec2(q.x*cos(f)-q.y*sin(f),q.x*sin(f)+q.y*cos(f))*1.55+s.w*31.;h=vec2(-sin(f),cos(f))*.24;
+  m.xy+=q*g;w=vec3(u,smoothstep(0.,.10,u)*pow(1.-u,1.15)*(.74+.26*step(0.,-cos(a))),s.w);gl_Position=projectionMatrix*m;}`;
+// each billow is lit by the ring it came off: bright where it faces up, dusk underneath
+const STEAM=`varying vec2 q,o,h;varying vec3 w;uniform float t,drive,beat,k;uniform vec3 plasma;
+ float bil(vec2 p){return vn(p+vec2(0.,t*.10),64.)*.60+vn(p*2.1-vec2(t*.13,0.),64.)*.28;}
+ void main(){float d=length(q),e=1.-smoothstep(.60,1.,d);if(e<=0.)discard;float n0=bil(o),n=n0+vn(o*4.7+vec2(t*.2,3.),64.)*.15,b=smoothstep(.96,.16,d+(n-.52)*1.35)*e;if(b<.004)discard;
+  float lit=clamp(.46+(n0-bil(o+h))*2.6+.30*q.y,0.,1.25);vec3 cold=mix(vec3(.70,.96,1.),vec3(.40,.60,1.),smoothstep(.10,.70,w.x)),dusk=mix(vec3(.05,.16,.34),plasma*.22+vec3(.06,.04,.24),smoothstep(.15,.9,w.x));
+  vec3 c=mix(dusk,cold,lit*(1.-.45*w.x))*(1.+.55*beat*(1.-w.x));b*=w.y*k;gl_FragColor=vec4(c*b,b*.52);}`;
+// What the field picks up: dust and grit that ought to be on the ground, on its way up.
+const MOTEV=`attribute vec4 s;varying vec2 q;varying vec3 w;uniform float t,drive,still;uniform vec3 aft;
+ void main(){float u=fract(s.x+t*(.10+.09*s.w)),a=s.y*6.2831853+t*(.22+.2*s.z)+u*2.4,r=mix(2.05,1.28,u*u*(3.-2.*u))*(.55+.5*fract(s.w*7.3)),y=mix(-2.05,-.30,u);
+  vec4 m=modelViewMatrix*vec4(r*sin(a),y,r*cos(a),1.);float size=length(modelViewMatrix[0].xyz);m.xyz+=${blown}*u*2.2;
+  q=position.xy;float g=(.016+.026*fract(s.w*3.7))*size;m.xy+=q*vec2(1.,1.+1.6*(1.-u))*g;w=vec3(u,sin(u*3.14159)*(.55+.45*sin(t*(3.+5.*s.w)+s.x*40.)),s.w);gl_Position=projectionMatrix*m;}`;
+const MOTE=`varying vec2 q;varying vec3 w;uniform float beat,k;uniform vec3 plasma;
+ void main(){float d=length(q),b=(exp(-d*d*9.)*1.4+.5*(1.-smoothstep(0.,1.,d)))*max(0.,w.y)*k*(1.+.6*beat)*(1.-smoothstep(.85,1.,d));vec3 c=mix(vec3(.36,.86,1.),plasma*.8+vec3(.15,.12,.5),step(.72,w.z));gl_FragColor=vec4((c+vec3(.5)*exp(-d*d*22.))*b,0.);}`;
 // The three wakes aft. They fold away when the craft holds its ground.
 function wakes(U){
  const mesh=new T.BufferGeometry(),pos=[],uv=[],indices=[],kind=[];
@@ -205,6 +232,7 @@ function build(){
  return kit={U,hull:[hullMesh(),solid(HULLF)],dome:[shell(dome,72),solid(DOMEF,HULLV.replace('attribute float zone;','').replace('z=zone;','z=0.;'))],ring:[ringMesh(),solid(RINGF,HULLV.replace('q=uv;','q=vec2(0.);'))],
   veil:[shell([[1.46,-.115],[1.62,-.150],[1.80,-.230],[1.95,-.350],[2.03,-.520],[2.01,-.720],[1.88,-.930],[1.64,-1.12]]),veil],
   under:[shell([[.42,-.450],[.74,-.500],[1.06,-.570],[1.34,-.690],[1.52,-.860],[1.58,-1.06],[1.50,-1.27]]),under],
+  steam:[crowd(PUFFS,7),glowing(STEAM,P(1.45),STEAMV)],motes:[crowd(MOTES,19),glowing(MOTE,P(1.),MOTEV)],
   arcs:[shell([[1.590,.045],[1.625,.02],[1.665,-.01],[1.702,-.015]],96),glowing(ARCS,P(.85))],
   ripple:[shell([[.26,-.47],[.70,-.60],[1.20,-.72],[1.70,-.82],[2.20,-.90],[2.60,-.95]],56),glowing(RIPPLE,P(.55))],wake:wakes(U)};
 }
@@ -216,8 +244,9 @@ export function createSaucer(){
  aim(add(K.hull,body));aim(add(K.dome,body));const ring=aim(add(K.ring,body));
  const wake=new T.Mesh(K.wake.geometry,K.wake.material);wake.renderOrder=9;glow.add(wake);
  const veil=add(K.veil,glow),under=add(K.under,glow),ripple=add(K.ripple,glow),arcs=add(K.arcs,glow);
- [ripple,under,veil,arcs].forEach((o,i)=>{o.renderOrder=6+i*.1;o.frustumCulled=false});
- ship.add(body,glow);ship.userData={body,glow,ring};
+ const steam=add(K.steam,glow),motes=add(K.motes,glow);
+ [ripple,under,veil,steam,motes,arcs].forEach((o,i)=>{o.renderOrder=6+i*.1;o.frustumCulled=false});
+ ship.add(body,glow);ship.userData={body,glow,ring,mist:[steam,motes]};
  // The ring answers late: it keeps the attitude the hull had a moment ago.
  const lag=new T.Quaternion(),now=new T.Quaternion(),q=new T.Quaternion(),spin=new T.Quaternion(),Y=new T.Vector3(0,1,0);let last=0,fresh=true;
  // `still` folds the three wakes away: a craft that holds its ground leaves none.
@@ -228,7 +257,7 @@ export function createSaucer(){
   now.copy(ship.quaternion);if(fresh||dt<0||dt>.5){lag.copy(now);fresh=false}else lag.slerp(now,1-Math.exp(-dt*5.5));
   // half as much again the other way, so a bank reads in the ring before the hull
   q.copy(now).invert().multiply(lag);ring.quaternion.copy(reduced?q.identity():q).multiply(spin.setFromAxisAngle(Y,reduced?.35:-t*.42));arcs.quaternion.copy(q);
-  veil.visible=under.visible=ripple.visible=!f?.plain;
+  veil.visible=under.visible=ripple.visible=!f?.plain;steam.visible=!ship.userData.dry;motes.visible=!f?.plain&&steam.visible;K.steam[0].instanceCount=f?.plain?18:PUFFS;
  }
  return {ship,animate};
 }

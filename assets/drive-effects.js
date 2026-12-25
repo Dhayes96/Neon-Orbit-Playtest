@@ -33,6 +33,37 @@
     }
     c.restore();
   }
+  // The antigravity steam of the 3D craft (hyperdrive/saucer.mjs), for skies that are painted:
+  // a few soft billows, made once per paint, spilling over the rim and thinning out below it.
+  const DUSK={hellgrid:'255,150,60',voidblack:'104,96,255',whitegrid:'150,214,255'},clouds=new Map();
+  function billows(paint){
+    let q=clouds.get(paint);if(q)return q;q=[];let k=11;const rnd=()=>{k=(k*16807)%2147483647;return k/2147483647};
+    const low=DUSK[paint]||'136,84,255';
+    for(let n=0;n<4;n++){
+      const e=document.createElement('canvas');e.width=e.height=112;const g=e.getContext('2d');
+      for(let i=0;i<34;i++){
+        const a=rnd()*tau,d=Math.sqrt(rnd())*30,x=56+cos(a)*d,y=56+sin(a)*d*.86,r=9+rnd()*17,up=sat(.5-(y-56)/52),f=g.createRadialGradient(x,y,0,x,y,r),col=i%3?(up>.5?'196,238,255':'104,150,255'):low;
+        f.addColorStop(0,'rgba('+col+','+(.17+.30*up)+')');f.addColorStop(1,'rgba('+col+',0)');g.fillStyle=f;g.fillRect(x-r,y-r,2*r,2*r);
+      }
+      q.push(e);
+    }
+    clouds.set(paint,q);return q;
+  }
+  function steam(c,x,y,r,t,side,{beat=0,moving=true,paint='stock',plain=false,alpha=1}={}){
+    const q=billows(paint),N=plain?13:22,u1=r/1.59,s=moving?t%600:0;c.save();c.globalCompositeOperation='source-over';
+    for(let i=0;i<N;i++){
+      const w=(i*.7548)%1,u=((i+.5*w)/N+s*.17*(.75+.5*((i*.569)%1)))%1,a=((i*.61803)%1)*tau+s*.16+u*(.5+.5*w),z=cos(a);
+      if((z<0?-1:1)!==side)continue;
+      const R=1.40+.50*sin(u*2.5)+.12*(w-.5),h=-.10-.98*Math.pow(u,1.35)+.10*sin(u*3.14),g=(.30+.92*Math.pow(u,.8))*(.75+.5*w)*u1,al=Math.min(1,u*10)*Math.pow(1-u,.95)*alpha*(1+.4*beat)*(side<0?1:.85);
+      if(al<.02)continue;
+      c.globalAlpha=Math.min(1,al);c.save();c.translate(x+R*sin(a)*u1,y-h*u1*.985+R*z*u1*.17);c.rotate((w-.5)*1.5+(u-.5)*.7);c.drawImage(q[i%4],-g,-g,g*2,g*2);c.restore();
+    }
+    if(side>0&&!plain){                                    // grit that has let go of the ground
+      c.globalCompositeOperation='lighter';
+      for(let i=0;i<14;i++){const w=(i*.7548)%1,u=(i/14+s*(.10+.09*w))%1,a=((i*.61803)%1)*tau+s*(.22+.2*w)+u*2.4,R=(2.05-.77*u*u*(3-2*u))*(.55+.5*((w*7.3)%1)),h=-2.05+1.75*u,b=sin(u*Math.PI)*(.55+.45*sin(s*(3+5*w)+i*40))*alpha;if(b<=.03)continue;const e=(.013+.017*((w*3.7)%1))*u1;c.globalAlpha=Math.min(1,b);c.fillStyle=w>.72?'#d58cff':'#a8f0ff';c.beginPath();c.ellipse(x+R*sin(a)*u1,y-h*u1*.985+R*cos(a)*u1*.17,e,e*(1.3+1.2*(1-u)),0,0,tau);c.fill()}
+    }
+    c.restore();
+  }
   // The parts the powers are made of are photographs of the bosses' own: see
   // titans/trophies.mjs. Each painter below keeps a drawn stand-in for a
   // browser that has none.
@@ -507,5 +538,5 @@
     }
     c.restore();
   }
-  window.RVDrive={panel,manga,focus,word,reach:thrown,ray,spectrum,cube,block,slash,bolt,cage,loose,disc,lamps,wedge,split,pieces,basalt,saw,grid,prism,phantom,escort,tide,arch,clear(){cuts.length=0}};
+  window.RVDrive={steam,panel,manga,focus,word,reach:thrown,ray,spectrum,cube,block,slash,bolt,cage,loose,disc,lamps,wedge,split,pieces,basalt,saw,grid,prism,phantom,escort,tide,arch,clear(){cuts.length=0}};
 })();

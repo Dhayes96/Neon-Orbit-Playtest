@@ -21598,6 +21598,8 @@ void main(){
         if(bank){ctx.translate(x,dyP);ctx.rotate(-bank);ctx.translate(-x,-dyP);}
       }
       const solid = hover ? window.RVCubex?.portrait : null;
+      const mist = side => window.RVDrive?.steam(ctx, x, dyP, rx * .953, t, side, { beat: p, moving: motion && BossArrival.motion(), paint: window.RVPaint, plain: Q === 0, alpha: 1 - dim * .3 });
+      if (solid) mist(-1);                                   // the far half of its steam, behind the hull
       if (solid) {
         // The real craft, solid on every sky. The additive hull below let bright
         // worlds show straight through it.
@@ -21606,7 +21608,7 @@ void main(){
         ctx.drawImage(solid.hull, x - w / 2, dyP - h / 2, w, h);
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .7 + engine * .3;
         ctx.drawImage(bossActive && solid.lamps ? solid.lamps : solid.lights, x - w / 2, dyP - h / 2, w, h);   // no wake while it holds its ground in a boss fight
-        ctx.restore();
+        ctx.restore(); mist(1);
       } else {
       // Landing-page flare: shallow lavender around the rim, with a cooler
       // edge behind it. It follows the hull, never the anchored timing ring.
