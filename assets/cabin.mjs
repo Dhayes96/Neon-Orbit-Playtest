@@ -362,15 +362,23 @@ function* forward(w,h,deck){
     for(const [cx,cy,a0,run,dx,dy]of[[sx,-sy,-PI/2,2*sy,0,1],[sx,sy,0,2*sx,-1,0],[-sx,sy,PI/2,2*sy,0,-1],[-sx,-sy,PI,2*sx,1,0]]){
       if(q<=arc){const a=a0+q/arc*PI/2;return [cx+R*cos(a),cy+R*sin(a)]}q-=arc;const a=a0+PI/2;if(q<=run)return [cx+R*cos(a)+dx*q,cy+R*sin(a)+dy*q];q-=run}
     return [sx,-sy-R]};
-  const k=min(1,width/420);
+  // how thick the frame is, and never thicker than a phone held upright has room for
+  const k=min(1,width/420,max(.42,(w/2-6-width/2)/37));
   s.grow(N,rim.length,(u,j)=>{const [x,y]=loop(u,rim[j][0]*k),q=clamp((y+hh)/height);return on(x,y+hh,rim[j][1]*(j>9?1-.4*q:1))},j=>j===4||j===5?[shine(ROSE,.8),[.5,0,0,.4]]:j<3?[STEEL,CHROME]:j>8?[NIGHT,[.4,.8,.2,0]]:[INK,GLOSS],{ring:true,crease:.90});
   yield;
-  // cheeks: the tray is carried by two curved arms out of the wall
+  // cheeks: two curved arms out of the wall carry the tray. They hold it from behind, under the lip of the
+  // frame; where there is no room beside it they come up from below instead.
+  const beside=w/2-(hw+37*k)>58;
   const half=Math.atan2(point(hw+30*k,0)[0],-o[2]),reach=half+.135;
   for(const e of[-1,1]){
     const A=(r,a,y)=>pos(r,e*a,y),P=(x,y,z)=>on(e*(hw+x*k),y,z);
-    s.horn([P(20,height*.16,-.004),P(44,height*.10,.004),A(.735,half+.075,-.128),A(.800,reach+.03,-.140),A(.872,reach+.085,-.150)],u=>.0135*(1-.18*u)*(.75+.25*k),u=>[INK.map(q=>q*(1+.0*u)),GLOSS],{steps:26,sides:12});
-    s.horn([P(18,height*.80,-.012),P(46,height*.74,-.006),A(.690,half+.085,-.186),A(.770,reach+.05,-.206),A(.846,reach+.09,-.222)],u=>.0100*(.75+.25*k),()=>[BONE,SHELL],{steps:24,sides:10});
+    if(beside){
+      s.horn([P(16,height*.24,-.034),P(47,height*.17,-.022),A(.735,half+.085,-.128),A(.800,reach+.03,-.140),A(.872,reach+.085,-.150)],u=>.0135*(1-.18*u)*(.75+.25*k),()=>[INK,GLOSS],{steps:26,sides:12});
+      s.horn([P(14,height*.82,-.036),P(46,height*.76,-.026),A(.690,half+.085,-.186),A(.770,reach+.05,-.206),A(.846,reach+.09,-.222)],u=>.0100*(.75+.25*k),()=>[BONE,SHELL],{steps:24,sides:10});
+    }else{
+      const [bx,by,bz]=P(-hw*.40,height,0),leg=(d,r,mat,z=0)=>s.horn([[bx-e*d,by+.050,bz-.070-z],[bx-e*d,by+.004,bz-.086-z],[(bx-e*d)*.985,mix(by,FLOOR,.34),-.742-z],[(bx-e*d)*.955,mix(by,FLOOR,.72),-.782-z],[(bx-e*d)*.93,FLOOR-.012,-.812-z]],r,()=>mat,{steps:44,sides:12});
+      leg(0,u=>.0125*(1+.35*u*u),[INK,GLOSS]);leg(.026,u=>.0050*(1+.2*u),[STEEL,CHROME],.004);
+    }
     // the orb, and the hand-worn cup under it
     const c=A(.682,reach,-.1165),R=.0235,put=(d,b,y)=>[c[0]+d*sin(b),c[1]+y,c[2]-d*cos(b)],cup=[[.012,-.052],[.0150,-.046],[.0140,-.038],[.0220,-.031],[.0325,-.0265],[.0350,-.0225],[.0338,-.0195],[.0300,-.0215],[.0270,-.0245]];
     s.grow(40,cup.length,(u,j)=>put(cup[j][0],u*TAU,cup[j][1]),j=>j===6?[shine(CYAN,1.0),LIT]:[j<3?INK:STEEL,j<3?GLOSS:CHROME],{ring:true,crease:.85});

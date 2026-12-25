@@ -4655,7 +4655,7 @@ function cockpitPlane(w,h,yaw,pitch,baked){
  const panel=document.getElementById('rvIrisPanel'),bridge=panel.parentNode;
  const full=panel.classList.contains('has-core')&&bridge.dataset.station!=='route';
   const minimum=h<521?119:full?(h<=710?204:w<=450?214:226):(h<710?120:132)+(panel.classList.contains('core-rig')?52:0);
- const width=Math.min(620,w*.87),height=Math.max(minimum,Math.min(216,h*.225));
+ const width=Math.min(620,w*.87),room=bridge.dataset.station==='pause'&&!full&&!panel.classList.contains('core-rig')?148:216,height=Math.max(minimum,Math.min(room,h*.225));
  const safe=parseFloat(getComputedStyle(bridge).getPropertyValue('padding-bottom'))||0;
  const top=Math.round(h-height-Math.max(safe+12,h*.069));
  const f=h*1.3025;
