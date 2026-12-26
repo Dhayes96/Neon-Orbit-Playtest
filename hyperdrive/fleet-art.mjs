@@ -89,7 +89,8 @@ function membrane(){
  const mesh=new T.Mesh(new T.SphereGeometry(1,32,18),mat);
  mesh.renderOrder=8;return mesh;
 }
-function fighter({line,flare,tri},c,s,t,index,u){
+const LEVEL=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0,0,-1),new T.Vector3(-1,0,0),new T.Vector3(0,1,0))),AXIS=new T.Vector3(0,0,1),CLS=['viper','raptor','hammer'];
+function fighter({line,flare,tri,wing},c,s,t,index,u){
  const side=Math.sign(index),i=Math.abs(index)-1,colors=wings[i];
  const entry=1-smooth(t,i*.07,.54+i*.07),away=smooth(u,.64+i*.025,.89+i*.02);
  const x=s.x+side*(2.18+i*1.12+entry*1.8+away*4+.17*Math.sin(t*3.13+i));
@@ -99,7 +100,9 @@ function fighter({line,flare,tri},c,s,t,index,u){
  const zoom=1+i*.09;
  const p=(a,b,d)=>[x+zoom*(a*Math.cos(bank)-b*Math.sin(bank)),y+zoom*(b*Math.cos(bank)+a*Math.sin(bank)+.17*d),z+zoom*d];
  const nose=p(0,.06,i===1?-1.54:-1.07),fin=p(0,.34,.19),tail=p(0,.01,.76);
- for(const j of [-1,1]){
+ const recent=c.fx.filter(q=>q.side===index).at(-1),charge=recent?1-unit((t-(recent.age??0))/.16):0;
+ if(wing)wing.push({cls:CLS[i],sq:i,x,y,z,q:new T.Quaternion().setFromAxisAngle(AXIS,bank).multiply(LEVEL),s:1.22*zoom,a:1,charge});
+ if(!wing)for(const j of [-1,1]){
   const B=p(j*.28,.01,.19),C=p(j*.21,0,.76),wing=p(j*.81,-.03,[.76,-.58,.09][i]);
   const tip=p(j*.92,-.08,[.95,-.21,.55][i]),edge=p(j*.27,.01,[-.29,.55,-.24][i]);
   tri(nose,B,fin,j<0?0x99bed0:0x435572);tri(fin,B,C,0x586981);tri(fin,C,tail,j<0?0x2b3551:0x253243);
@@ -113,7 +116,7 @@ function fighter({line,flare,tri},c,s,t,index,u){
   flare(...engine,.33,colors[2]);line(...engine,...p(j*.24,.03,1.42+entry*2),.13,colors[2],.74);
   if(i===2)line(...p(j*.81,-.01,.45),...p(j*.81,-.01,-.58),.079,ice);
  }
- flare(...p(0,.36,.07),.19,ice);
+ if(!wing)flare(...p(0,.36,.07),.19,ice);
  for(const shot of c.fx){
   const k=unit((t-(shot.age??0))/.22);
   if(shot.side!==index||k>=1)continue;

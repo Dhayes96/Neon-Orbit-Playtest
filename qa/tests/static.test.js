@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const src = fs.readFileSync(require('path').resolve(process.env.GAME_DIR || require('path').resolve(__dirname, '../..'), 'index.html'), 'utf8');
 
+const ABILITY_IDS = ['quantize', 'hexSaw', 'triLaser', 'prismGuard', 'eventHorizon', 'phantomStep', 'bigBang', 'starWarrior'];
 test('Conductor.swing() returns the same swing the sequencer uses (not the never-assigned music.active.prof)', () => {
   const m = src.match(/swing\(\)\s*\{[\s\S]*?\n    \}/);
   assert.ok(m, 'Conductor.swing() not found');
@@ -67,6 +68,8 @@ test('every local file the page and its modules name is shipped', () => {
   for (const m of looks.matchAll(/sky:'(\w+)'/g)) need('worlds', 'sky-' + m[1] + '.webp');
   for (const m of looks.matchAll(/\['(\w+)',-?\d+,-?\d+,-\d+/g)) need('worlds', 'orb-' + m[1] + '.webp');
   for (const m of (looks + paint).matchAll(/(?:tex:|stone:|dust:|deckTex:|\|\|)'(rock|dust|stone|slab|panel|ice|snow)'/g)) for (const half of ['-a', '-n']) need('worlds', 'scan-' + m[1] + half + '.jpg');
+  for (const m of text['hyperdrive/deep.mjs'].matchAll(/\['(\w+)',-?\d/g)) need('worlds', 'orb-' + m[1] + '.webp');           // the galaxies and clouds of open space
+  need('worlds', 'sky-deep.webp'); for (const id of ['deep', 'visitor', 'metronox', 'kagero', 'nullstar', 'mothership']) need('assets/space', id + '.webp');
   assert.deepStrictEqual(missing, []);
 });
 
@@ -76,9 +79,9 @@ test('live analytics keep their consent-safe allow-list and the public save key 
   assert.ok(src.includes("const SAVE_KEY = 'rhythmVoidSave.v1';") && src.includes("const OLD_SAVE_KEY = 'neonOrbitSave.v1';"));
 });
 
-test('every 3D boss module exports a builder and the stage knows all nine', () => {
+test('every 3D boss module exports a builder and the stage knows all ten', () => {
   const stage = text['titans/stage.mjs'];
-  for (const [id, file] of Object.entries({ triarch: 'triarch', vantaPrism: 'prism', eclipseSovereign: 'eclipse', cyberDragon: 'voraxis', ufo: 'visitor', archon: 'archon', mothership: 'mothership', metronox: 'metronox', nullstar: 'nullstar' })) {
+  for (const [id, file] of Object.entries({ triarch: 'triarch', vantaPrism: 'prism', eclipseSovereign: 'eclipse', cyberDragon: 'voraxis', ufo: 'visitor', archon: 'archon', mothership: 'mothership', metronox: 'metronox', kagero: 'kagero', nullstar: 'nullstar' })) {
     assert.ok(new RegExp(id + ":\\(\\)=>import\\('\\./" + file + "\\.mjs'\\)").test(stage), id);
     assert.ok(/export async function create\(/.test(text[`titans/${file}.mjs`]), file);
   }
@@ -213,4 +216,120 @@ test('graphics settings: old choices carry over, every preset maps to the engine
   assert.deepStrictEqual([ultra.g.lowGraphics, ultra.g.spaceQuality, ultra.d.res], [false, 'ultra', 1.5]);
   assert.deepStrictEqual([own.g.gfx.preset, own.d.mirror, own.d.glow, own.d.aa, own.d.blur], ['custom', 0, 60, 4, true]);
   assert.deepStrictEqual([auto.g.gfx.preset, 'lowGraphics' in auto.g], ['auto', false]);
+});
+
+// ---------------------------------------------------------------- the craft, its powers and its cabin
+test('a Hyperdrive dodge is longer to watch, never longer in the game\'s own time, and the shot it steps out of does not land', async () => {
+  const { triggerCore, stepCore, coreFlightCue } = await load('hyperdrive/core-powers.mjs'), { combat, stepFight } = await load('hyperdrive/dogfight.mjs'), { newFlight } = await load('hyperdrive/flight.mjs');
+  // two rounds, straight at a craft that does not move
+  const run = (reduced, lead, still = false) => {
+    const f = combat(2, [], { enemyCap: 0, realm: 'home' }), s = newFlight(), seen = []; f.enemies.length = 0; f.nextSpawn = 1e9;
+    const round = () => f.bolts.push({ id: f.uid++, x: 0, y: 0, z: -25 * lead, vx: 0, vy: 0, vz: 25, tx: 0, ty: 0, at: s.t, travel: lead });
+    if (!still) triggerCore(f, s, 'phantomStep'); round(); let was = null, sent = 1;
+    for (let i = 0; i < 60 * 6 && (f.core || still) && s.t < 4; i++) {
+      const cue = coreFlightCue(f, s, reduced), own = 1 / 60 * cue.rate, game = own * cue.timeScale, d = f.core?.dash;
+      if (d && f.core.age < d.until) { if (d !== was) { was = d; seen.push({ wall: 0, game: 0 }); } seen.at(-1).wall += 1 / 60; seen.at(-1).game += game; }
+      s.t += game; f.enemies.length = 0; stepFight(f, s, game, false); f.enemies.length = 0; if (f.core) stepCore(f, s, game, own);
+      if (sent === 1 && s.t > 1.4) { sent = 2; round(); }
+    }
+    return { s, seen };
+  };
+  assert.ok(run(false, .5, true).s.hull < 100, 'the same round lands without the power');
+  for (const lead of [.30, .5]) {
+    const film = run(false, lead), calm = run(true, lead);
+    for (const r of [film, calm]) { assert.strictEqual(r.s.hull, 100, 'the round it dodged landed'); assert.strictEqual(r.seen.length, 2); for (const d of r.seen) assert.ok(Math.abs(d.game - .404) < .03, 'game time ' + d.game.toFixed(3)); }
+    assert.ok(film.seen[0].wall > .95 && film.seen[0].wall < 1.35, 'the first is held: ' + film.seen[0].wall.toFixed(2)); assert.ok(film.seen[1].wall < film.seen[0].wall - .2, 'the next is quicker');
+    for (const d of calm.seen) assert.ok(Math.abs(d.wall - .64) < .04, 'reduced motion keeps the short one: ' + d.wall.toFixed(2));
+  }
+});
+test('the cabin is whole at every screen shape, and its cradles are where the cores are hung', async () => {
+  const { cabin, CRADLES } = await load('assets/cabin.mjs'), { LIVERY } = await load('hyperdrive/livery.mjs'), T = await load('hyperdrive/vendor/three.module.min.js');
+  const seats = src.match(/const seats=\[([^\]]+)\]/); assert.ok(seats, 'the overlay names its seats'); assert.deepStrictEqual(seats[1].split(',').map(Number), CRADLES);
+  for (const [w, h] of [[1280, 720], [390, 844], [844, 390], [1024, 768]]) {
+    const width = Math.min(620, w * .87), height = Math.max(166, Math.min(216, h * .225)), top = Math.round(h - height - Math.max(12, h * .069)), f = h * 1.3025, y0 = (h * .5 - top) * .72 / f, y1 = (h * .5 - top - height) * .62 / f;
+    const g = cabin(T, w, h, { width, height, top, point: (x, y) => [.62 * x / f, y0 + (y1 - y0) * y / height, -.72 + .10 * y / height] }); let tris = 0, grown = 0;
+    g.traverse((o) => { if (!o.geometry) return; const p = o.geometry.attributes.position, i = o.geometry.index; for (const a of Object.values(o.geometry.attributes)) for (let k = 0; k < a.array.length; k++) if (!Number.isFinite(a.array[k])) assert.fail('a point nowhere, at ' + w + 'x' + h); if (i) { tris += i.count / 3; for (let k = 0; k < i.count; k++) if (i.array[k] >= p.count) assert.fail('a loose index'); }
+      // nothing solid stands between the pilot and the window; what is worn at the front stays with the tray
+      if (o.material.name === 'Cabin • alloy') { const tray = !grown++ ? -9 : y0 * (.80 / .72) + .10; for (let k = 0; k < p.count; k++) assert.ok(p.getY(k) < Math.max(.02, tray), 'metal in the window at ' + w + 'x' + h); } });
+    assert.ok(tris > 60000 && tris < 110000, tris + ' triangles'); g.userData.update(1); for (const id of [null, ...Object.keys(LIVERY)]) g.userData.dress(null, id, 9); g.userData.dress('hexSaw', 'triLaser', .6); g.userData.cores([[151, 218, 252], null, null, null, null, null, null, [1, 2, 3]]);
+  }
+});
+test('every power has its armour, and a flight without it keeps the drawn look', async () => {
+  const { RIGS, createGear } = await load('titans/gear.mjs'), { powers } = await load('hyperdrive/core-powers.mjs');
+  for (const p of powers) if (p.id !== 'eventHorizon') assert.strictEqual(typeof RIGS[p.id], 'function', p.id);
+  assert.strictEqual(typeof RIGS.sawVolley, 'function'); assert.strictEqual(typeof RIGS.bigBang, 'function');
+  const none = createGear({ renderer: {}, rehearse: async () => {}, slow: true }); none.want('quantize'); assert.strictEqual(none.ready('quantize'), false); none.hide();
+});
+test('the UFO is hull, glass and lamps, with nothing drifting round it', async () => {
+  const any = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : () => any, set: () => true });
+  const had = [globalThis.document, globalThis.window]; globalThis.document = { createElement: () => ({ getContext: () => any }) }; globalThis.window = globalThis;
+  try {
+    const { createSaucer } = await load('hyperdrive/saucer.mjs'), { ship, animate } = createSaucer(), { body, glow } = ship.userData, parts = [];
+    ship.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) parts.push(o); });
+    assert.deepStrictEqual([ship.children, parts.length, parts.some((o) => o.isPoints)], [[body, glow], 2, false]);
+    // the hull lights keep the song's beat, and hold still for reduced motion
+    const beat = body.children[0].material.uniforms.beat;
+    globalThis.musicBeatFloat = () => 12; animate(false, 0.4); assert.strictEqual(beat.value, 1);
+    globalThis.musicBeatFloat = () => 12.5; animate(false, 0.4); assert.strictEqual(beat.value, 0.25);
+    animate(true, 0.4); assert.strictEqual(beat.value, 0);
+  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.musicBeatFloat; }
+});
+test('every core has a livery, only Tempest carries steam, and it wears the core like the rest', async () => {
+  const any = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : () => any, set: () => true });
+  const had = [globalThis.document, globalThis.window]; globalThis.document = { createElement: () => ({ getContext: () => any }) }; globalThis.window = globalThis;
+  try {
+    const { LIVERY } = await load('hyperdrive/livery.mjs'), { cores } = await load('titans/trophies.mjs'), { createSaucer } = await load('hyperdrive/saucer.mjs');
+    assert.deepStrictEqual(Object.keys(LIVERY).sort(), Object.keys(cores).filter((id) => ABILITY_IDS.includes(id)).sort()); assert.deepStrictEqual(Object.keys(LIVERY).sort(), [...ABILITY_IDS].sort());
+    const parts = (look, core) => { globalThis.craftFinish = () => look; globalThis.shipCore = () => core; const { ship, animate } = createSaucer(); animate(false, 0.4); let n = 0, loose = 0; ship.traverse((o) => { if (o.visible && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { n++; loose += +!!o.isPoints; } }); return { ship, animate, n, loose }; };
+    for (const look of [0, 1, 2, 3]) for (const core of ['none', 'triLaser']) assert.strictEqual(parts(look, core).n, 2, 'finish ' + look);
+    assert.ok(parts(4, 'triLaser').n > 2, 'the last one brings its weather');
+  } finally { [globalThis.document, globalThis.window] = had; delete globalThis.craftFinish; delete globalThis.shipCore; }
+});
+test('a core goes into the drive: it leaves its place, ends in the seat, and the colour goes out once', async () => {
+  const { plan, story, when, LENGTH, BEATS, SEAT } = await load('assets/drive-bay.mjs');
+  assert.ok(LENGTH.quick < LENGTH.full * .6, 'a swap in the middle of a run is the short one'); assert.ok(LENGTH.full < 7.5);
+  const flat = (o, n = []) => { for (const v of Object.values(o)) if (typeof v === 'number') n.push(v); else if (v && typeof v === 'object') flat(v, n); return n; };
+  for (const kind of ['full', 'quick']) for (const tall of [false, true]) {
+    const from = [-.6, -.022, -.527], seen = []; let front = -2, out = 0, lit = [], up = false;
+    for (let t = 0; t <= LENGTH[kind] + 1e-9; t += 1 / 60) {
+      const s = story(kind, t), p = plan(s, { from, look: [.3, -.2], tall }); assert.ok(flat(p).every(Number.isFinite), kind + ' ' + t.toFixed(2)); seen.push(p);
+      if (p.phase === 'in' && s < BEATS.home) { assert.ok(p.front >= front - 1e-9, 'the colour never goes back'); front = p.front; } else if (p.phase === 'out') out++;
+      // a flash is a rise past half strength of what a flash can be; never more than three in any second
+      const on = p.flash > .18; if (on && !up) lit.push(t); up = on;
+    }
+    assert.ok(out / 60 > 1.2, 'you see it from outside'); for (const t of lit) assert.ok(lit.filter((x) => x >= t && x < t + 1).length <= 3, 'too many flashes in a second');
+    const a = seen[0].core.at, z = plan(BEATS.engage, { from }).core.at; for (let i = 0; i < 3; i++) { assert.ok(Math.abs(a[i] - from[i]) < .04); assert.ok(Math.abs(z[i] - SEAT[i]) < .02); }
+    for (const [i, k] of ['lift', 'over', 'seated', 'engage', 'out', 'home', 'end'].entries()) { const t = when(kind, k); assert.ok(Math.abs(story(kind, t) - BEATS[k]) < .02, k + ' ' + t); if (i) assert.ok(t > when(kind, 'lift')); }
+  }
+});
+test('switching cores in the cockpit never makes or loses charge', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), cut = (a, b) => { const i = page.indexOf(a), j = page.indexOf(b, i); assert.ok(i > 0 && j > i, a); return page.slice(i, j); };
+  const run = new Function(`let abilityId='quantize',abHeld=0,abStagesLeft=4,abReady=false,abActive=false,abUsedThisRun=false,abUsesLeft,abBossDmgLeft,abUntil,abHoldStart,abHoldProgress,abFlash,abLoopTimer,riftOpen=false;
+    const T={quantize:{stages:4},hexSaw:{stages:5},triLaser:{stages:6},eventHorizon:{stages:7}},save={},owned=new Set(['quantize','hexSaw','triLaser','eventHorizon']);
+    const entitledCore=id=>owned.has(id),tuningFor=id=>T[id]||null,abTuning=()=>tuningFor(abilityId),riftEarned=()=>riftOpen,persist=()=>{},updateAbilityHud=()=>{},Fleet={prewarm(){}},Duel={keep(){}},showToast=()=>{},tone=()=>{},theme={},ABILITIES=new Proxy({},{get:()=>({name:''})}),bossActive=false,state='levelup',$=()=>null;
+    ${cut('  function swapCore(id){', '  // Original beatless pad.')}
+    ${cut('  function tickAbilityStages(fromBoss) {', '  // betweenStages:')}
+    return {swapCore,clear:n=>{while(n--)tickAbilityStages()},spend(){abReady=false;abHeld=0;abStagesLeft=abTuning().stages},busy(v){abActive=v},rift(){riftOpen=true},save,get now(){return [abilityId,abStagesLeft,abReady]}};`);
+  const g = run();
+  g.clear(3); assert.deepStrictEqual(g.now, ['quantize', 1, false]);
+  assert.ok(g.swapCore('triLaser')); assert.deepStrictEqual(g.now, ['triLaser', 3, false]); assert.strictEqual(g.save.equippedAbility, 'triLaser');
+  for (const id of ['hexSaw', 'quantize', 'hexSaw', 'triLaser', 'quantize']) g.swapCore(id);
+  assert.deepStrictEqual(g.now, ['quantize', 1, false], 'going round the cabin changes nothing');
+  g.clear(1); assert.deepStrictEqual(g.now, ['quantize', 0, true]);
+  g.swapCore('hexSaw'); assert.deepStrictEqual(g.now, ['hexSaw', 1, false]); g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 0, true]);
+  g.spend(); g.swapCore('triLaser'); assert.deepStrictEqual(g.now, ['triLaser', 6, false], 'one spent core empties them all');
+  g.busy(true); assert.strictEqual(g.swapCore('quantize'), false); g.busy(false);
+  assert.strictEqual(g.swapCore('bigBang'), false, 'a core that has not been won'); assert.strictEqual(g.swapCore('triLaser'), false);
+  g.clear(6); assert.deepStrictEqual(g.now, ['triLaser', 0, true]);
+  g.spend(); g.rift(); g.swapCore('eventHorizon'); assert.deepStrictEqual(g.now, ['eventHorizon', 7, false], 'the Eclipse core is a power like the rest: Rift Break is no part of it');
+  g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 4, false]);
+});
+test('waiting for shaders always ends, even when a material is thrown away meanwhile', async () => {
+  const { patient } = await import(pathToFileURL(path.join(ROOT, 'hyperdrive/stagehand.mjs')).href);
+  for (const parallel of [null, {}]) {
+    const a = {}, b = {}, known = new Map([[a, { currentProgram: { isReady: () => known.get(b) === undefined } }], [b, { currentProgram: { isReady: () => false } }]]);
+    const r = patient({ compile: () => new Set([a, b]), properties: { get: (m) => known.get(m) || {} }, extensions: { get: () => parallel } });
+    setTimeout(() => known.delete(b), 25);
+    assert.strictEqual(await Promise.race([r.compileAsync('scene'), new Promise((no) => setTimeout(() => no('hung'), 1500))]), 'scene');
+  }
 });

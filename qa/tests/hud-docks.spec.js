@@ -227,8 +227,6 @@ test('Pause: one touchend + its synthetic click arm Main Menu once (no instant q
 });
 
 test('Pause: Main Menu mid boss fight, with Supernova and a power running, clears all of it', async ({ page }) => {
-  // Rift Break's Eclipse core is no longer a boss combat power. Exercise an
-  // actual channel when checking that leaving the fight clears it.
   const errors = await boot(page, { save: { ...SAVE, equippedAbility: 'triLaser' } });
   await page.evaluate(() => startGame(false));
   await page.waitForFunction(() => state === 'playing');

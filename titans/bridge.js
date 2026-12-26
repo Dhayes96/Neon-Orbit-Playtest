@@ -4,7 +4,7 @@
 function createTitanStage(){
   'use strict';
   const FLAT=()=>false;
-  const giants=new Set(['triarch','vantaPrism','eclipseSovereign','cyberDragon','ufo','archon','mothership','metronox','nullstar']);
+  const giants=new Set(['triarch','vantaPrism','eclipseSovereign','cyberDragon','ufo','archon','mothership','metronox','nullstar','kagero']);
   const quietQuery=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
   const reduced=()=>save.settings.spaceMotion===false||!!quietQuery?.matches;
   const lite=()=>SpaceFX.low||save.settings.spaceQuality==='lite';
@@ -18,34 +18,32 @@ function createTitanStage(){
   function on(){const id=name(),d=director();return !!(id&&d&&d.ready(id));}
   const solo=()=>on()&&!FirstJump.spatial;
 
-  // Beyond the campaign, and in the secret realms, the stages run through the
-  // world of whoever waits at the end of them.
+  // In the secret realms the stages run through the world of whoever waits at the end of them.
   let road=null,roadAt=null,nearBy=0;
   function owner(){
     if(FirstJump.spatial||Fleet.active||Hyper.active||Flight.arena||FlightBridge.open)return null;
-    if(doomMode&&doomCfg)return doomCfg.boss().id;
-    if(runWasDaily||stage<=50)return null;
-    return stage<=60?'mothership':stage<=80?'metronox':'nullstar';
+    return doomMode&&doomCfg?doomCfg.boss().id:null;                 // the campaign has its own roads (hyperdrive/cubex.mjs)
   }
-  function along(){
-    if(doomMode&&doomCfg)return clamp((stage-1)/Math.max(1,doomCfg.stages-1));
-    return stage<=60?(stage-51)/9:stage<=70?(stage-61)/9:stage<=80?(stage-71)/9:(stage-81)/19;
-  }
+  const along=()=>doomMode&&doomCfg?clamp((stage-1)/Math.max(1,doomCfg.stages-1)):1;
   // Which giant is coming next. Built in slices, long before its entrance.
   let wall=0;
   // The cores and the parts the powers are made of: pictured between songs. Only
   // what is equipped may be finished while one is playing.
-  let asked='';
+  let asked='',cabin=false;
   function shelve(){
     const shelf=window.RVCubex?.trophies;if(!shelf)return;
     const core=(state==='menu'?save.equippedAbility:abilityId)||'none',key=state+core+stage;if(key===asked)return;asked=key;
-    shelf.hold||=id=>!window.RVCubex.tempo.curtain&&(state==='playing'||state==='bossBattle'||state==='bossIntro'||state==='bossDefeat'||state==='levelup'&&FirstJump.phase!=='base')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&id===activeBoss?.ability));
+    shelf.hold||=id=>!window.RVCubex.tempo.curtain&&(state==='playing'||state==='bossBattle'||state==='bossIntro'||state==='bossDefeat'||state==='levelup'&&FirstJump.phase!=='base')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&(id===activeBoss?.ability||id==='overclock'&&activeBoss?.id==='metronox')));
     if(window.RVCubex.slow)return;                                    // no graphics chip: the drawn stand-ins play, and only the loadout asks for pictures
+    const gear=window.RVCubex.gear;if(gear){gear.hold=shelf.hold;gear.want(core);if(core==='hexSaw')gear.want('sawVolley');}
+    if(core==='phantomStep'&&save.bossUnlocks.kagero===true)window.RVCubex.blade?.want(()=>shelf.hold('phantomStep'));
     if(core!=='none')shelf.rush(...(shelf.GEAR[core]||[]),core);
     if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');if(stage>10&&stage<=20)shelf.rush('disc');
+    if(activeBoss?.id==='metronox')shelf.rush('overclock');
     if(activeBoss?.ability)shelf.rush(activeBoss.ability);             // its core, before it is torn out
     for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
-    if(state==='menu')shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
+    if(state==='menu'){shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
+      if(!cabin){cabin=true;Promise.all([import('../assets/cabin.mjs'),import('../hyperdrive/stagehand.mjs')]).then(([c,s])=>c.prepare(s.turn)).catch(()=>{})}}   // the inside of the craft, for the first time you sit in it
   }
   // A world is a few megabytes. The first one is fetched once a run is on, or after some quiet seconds in the
   // menu; never while the menu is playing something, nor ahead of time on a slow or metered connection.
@@ -72,12 +70,10 @@ function createTitanStage(){
       else if(Fleet.active)next='mothership';
       else if(state==='playing'||state==='levelup'){
         const gate=Math.ceil(stage/10)*10,def=BOSSES[gate];
-        if(def&&giants.has(def.id)&&!bossDefeatedStagesThisRun.has(gate)&&(stage>50?gate-stage<=8:runWasDaily&&gate-stage<=4))next=def.id;
+        if(def&&giants.has(def.id)&&!bossDefeatedStagesThisRun.has(gate)&&runWasDaily&&gate-stage<=4)next=def.id;
       }
     }
     if(!next&&(state==='playing'||state==='levelup'))next=owner();
-    // the next road is built while the gate that leads to it is still falling, or behind the choice it brings
-    if((state==='bossDefeat'||state==='paused'||state==='levelup')&&!doomMode&&!runWasDaily&&stage>=50&&stage%10===0&&bossDefeatedStagesThisRun.has(stage))next=stage<60?'mothership':stage<80?'metronox':'nullstar';
     if(next)d.prepare(next,lite());
   }
 
@@ -130,6 +126,7 @@ function createTitanStage(){
       if(a.kind==='broadside'&&a.locked)for(let i=0;i<a.strikes.length;i++){const s=t-a.strikes[i].at;if(s>=-.12&&s<.25){x.gun={i:(i+(a.side?1:0)*2)%4,k:s<0?.4:1-s/.25};break;}}
     }
     if(a&&id==='metronox'){x.slow=a.kind==='slow';x.quick=a.kind==='quick';}
+    Duel.extra(t,x);
     gazeX+=(look-gazeX)*(motion?1-Math.exp(-dt*7):1);
     const lay=dodge&&!arena?dodge.lay:null,max=Math.max(1,bossMaxHealth);
     // The picture swells a little as a strike gathers. The aim point never moves.
@@ -151,6 +148,7 @@ function createTitanStage(){
     else if(s.id==='hexatron'){const a=hit(.05),b=hit(.33);o.y=.11*(a+b);o.zoom=1+.07*(a+b);o.turn=.05*(b-a);}                          // stamps, twice
     else if(s.id==='triarch'){o.zoom=1+.075*env*smooth(k/.7);o.heat=.42*env*smooth((k-.28)/.4);o.look=-.8*(1-smooth(k/.45));}          // turns to you, leans in, and its blades warm
     else if(s.id==='vantaPrism'){const n=Math.floor(k*s.dur*15),j=Math.sin(n*127.1)*43758.5,q=j-Math.floor(j),bad=k<.2||k>.60&&k<.74;o.x=bad?(q-.5)*.13:0;o.heat=bad?.35*q:.08*env;o.look=(q-.5)*(bad?1.2:.1);} // skips
+    else if(s.id==='kagero'){o.y=.07*env*smooth(k/.5);o.heat=.30*env*smooth((k-.55)/.3);o.zoom=1+.05*env*smooth(k);o.look=0;}                  // bows, and does not take its eyes off you
     else if(s.id==='eclipseSovereign'){o.open=1-.22*env*smooth(k/.5);o.zoom=1+.03*env;o.look=0;}                                      // narrows its eye
     return o;
   }
@@ -165,7 +163,7 @@ function createTitanStage(){
       if(shown&&past&&run&&!Fleet.active&&!reduced()&&deadAt!==null){
         if(leaveAt===null)leaveAt=t;
         const k=smooth((t-leaveAt)/.7);
-        if(k<1&&window.RVCubex.duel({...past,t,x:tgt.x,y:tgt.y,craft:0,titan:{...past.titan,dead:Math.max(0,t-deadAt)}})){
+        if(k<1&&window.RVCubex.duel({...past,t,x:tgt.x,y:tgt.y,craft:0,power:null,titan:{...past.titan,dead:Math.max(0,t-deadAt)}})){
           drawBackground(t);
           ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1-k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();
           window.RVCubex.opacity(1-k);return true;
@@ -178,7 +176,7 @@ function createTitanStage(){
     const p=portrait(t),po=phantomOffset(t),arena=!!Flight.arena;
     const steer=arena?Flight.helm():null;
     past={id:name(),t,w:W,h:H,x:arena?steer[3]:tgt.x+(po?.[0]||0),y:arena?steer[4]:tgt.y+(po?.[1]||0),craft:targetR*.83*(arena?steer[5]:1),orb:craftIsZero(),
-      bank:arena?(reduced()?0:-steer[2]*.62):!reduced()&&state==='bossBattle'?window.RVTapBank?.sample(t)||0:0,low:lite(),reduced:reduced(),steer,titan:p};
+      bank:arena?(reduced()?0:-steer[2]*.62):!reduced()&&state==='bossBattle'?window.RVTapBank?.sample(t)||0:0,low:lite(),reduced:reduced(),steer,titan:p,power:arena?null:powerState(t),blade:arena?null:Duel.blade(t),ink:reduced()?null:Duel.ink(t)};
     const ok=window.RVCubex.duel(past);
     if(!ok){shown=false;return false;}
     if(!shown){shown=true;revealAt=t;}
@@ -214,10 +212,10 @@ function createTitanStage(){
     const id=doomMode&&doomCfg?owner():null,c=window.RVCubex;dim=!!(id&&c?.ready&&(state==='playing'||state==='levelup'||state==='bossIntro')&&director()?.coming(id));
     if(dim)night();return dim;
   }
-  // The cockpit window past Stage 50: the hall outside. True when it can be seen, null while it is still
+  // The cockpit window in a secret realm: the hall outside. True when it can be seen, null while it is still
   // on its way (then the window is dark, never some other place), false when this machine draws it flat.
   function moor(t){
-    const c=window.RVCubex,d=director(),id=runWasDaily||stage<=50?null:owner();
+    const c=window.RVCubex,d=director(),id=owner();
     if(!c?.ready||!d||!id)return false;
     if(c.hall)return true;
     if(d.ready(id)&&c.vista({id,t,w:W,h:H,x:tgt.x,y:tgt.y,craft:0,orb:true,bank:0,low:lite(),reduced:reduced(),near:bossActive?1:along()}))return true;
@@ -261,7 +259,7 @@ function createTitanStage(){
     let id=owner();if(id&&road&&road!==id&&d&&!d.ready(id)&&d.ready(road))id=road;      // the old road runs on until the new one is there
     if(!id||!run||!d||!d.ready(id)){if(road)window.RVCubex?.opacity(1);road=null;return false;}
     const po=phantomOffset(t),goal=along();if(road!==id){roadDark=!!(hold||out||dim);dim=false;road=id;roadAt=t;nearBy=goal;}nearBy=goal;
-    if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal})){road=null;return false;}
+    if(!window.RVCubex.vista({id,t,w:W,h:H,x:tgt.x+(po?.[0]||0),y:tgt.y+(po?.[1]||0),craft:targetR*.83,orb:craftIsZero(),bank:reduced()?0:window.RVTapBank?.sample(t)||0,low:lite(),reduced:reduced(),near:goal,power:powerState(t)})){road=null;return false;}
     veil=smooth((t-roadAt)/(reduced()?.3:roadDark?.9:1.6));const k=veil;window.RVCubex.opacity(k);
     if(k<1){if(roadDark)night();else drawBackground(t);ctx.save();ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=k;ctx.fillStyle='#000';ctx.fillRect(-40,-40,W+80,H+80);ctx.restore();}
     else ctx.clearRect(-40,-40,W+80,H+80);
@@ -281,7 +279,7 @@ function createTitanStage(){
     if(state!=='gameover'||!past||!director()){lingerAt=null;if(past||shown){past=null;shown=false;leaveAt=revealAt=null;window.RVCubex?.opacity(1);}return 0;}
     if(lingerAt===null)lingerAt=now;
     const age=now-lingerAt,k=1-smooth((age-(reduced()?.6:1.5))/(reduced()?.4:1.1)),t=past.t+age;
-    const ok=k>0&&window.RVCubex.duel({...past,t,w:W,h:H,craft:0,steer:null,titan:{...past.titan,flash:0,heat:0,shock:0,finale:false,dead:deadAt===null?null:Math.max(0,t-deadAt)}});
+    const ok=k>0&&window.RVCubex.duel({...past,t,w:W,h:H,craft:0,power:null,steer:null,titan:{...past.titan,flash:0,heat:0,shock:0,finale:false,dead:deadAt===null?null:Math.max(0,t-deadAt)}});
     if(!ok){past=null;shown=false;window.RVCubex.opacity(1);return 0;}
     window.RVCubex.opacity(k);return k;
   }

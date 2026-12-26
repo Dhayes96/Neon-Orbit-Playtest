@@ -66,16 +66,29 @@ const TEMPER={
  hexatron:{pace:1.08,bolt:.95,hp:0,drone:28,jink:.30,ace:2},
  triarch:{pace:1.16,bolt:.90,hp:1,drone:29,jink:.27,ace:4},
  vantaPrism:{pace:1.22,bolt:.87,hp:1,drone:30,jink:.24,ace:6},
- eclipseSovereign:{pace:1.30,bolt:.83,hp:1,drone:32,jink:.21,ace:8}
+ eclipseSovereign:{pace:1.30,bolt:.83,hp:1,drone:32,jink:.21,ace:8},
+ metronox:{pace:1.30,bolt:.85,hp:1,drone:30,jink:.22,ace:8},
+ kagero:{pace:1.14,bolt:.92,hp:0,drone:31,jink:.24,ace:8},
+ nullstar:{pace:1.38,bolt:.81,hp:1,drone:32,jink:.19,ace:11},
+ mothership:{pace:1.44,bolt:.79,hp:2,drone:34,jink:.19,ace:13}
 };
 const SCRIPT={
  home:[[.4,'pair',0,.6],[2.3,'vee',-1.2,.6],[4.7,'line',1.4,-.4,3],[6.1,'vee',1.5,-.5],[8.5,'pincer',0,.8],[10.4,'lance',-.8,1],[12.0,'wall',0,0,4],[13.4,'vee',.4,.9],[15.7,'ace',0,1],[18.0,'line',-2.2,.6,3],[19.9,'pincer',0,-.7],[21.6,'wall',.6,.3,4]],
  hexatron:[[.4,'line',0,.4,3],[1.8,'vee',1.3,.7],[4.2,'ring',0,0,5],[5.8,'pincer',0,.9],[7.6,'lance',1.4,.4],[9.2,'wall',-1,.2,4],[10.5,'vee',-1.4,.9],[12.9,'ring',.8,.3,5],[14.6,'pair',0,-.8],[16.0,'ace',0,1.1],[18.2,'ring',-.6,0,5],[20.2,'wall',1.2,.4,4],[21.8,'line',0,0,4]],
  triarch:[[.4,'pincer',0,.7],[2.2,'lance',-1.5,.5],[3.6,'vee',1.2,.9],[6.0,'pair',0,-.6],[7.4,'lance',1.3,.9],[8.7,'line',-1.8,-.4,4],[10.1,'vee',-.9,1],[12.4,'pincer',0,.2],[13.8,'ring',0,.2,5],[15.5,'ace',0,1],[17.6,'pincer',0,-.6],[19.6,'wall',0,.3,4],[21.4,'pair',0,.8]],
  vantaPrism:[[.4,'vee',0,.8],[2.7,'ring',-1,.2,5],[4.2,'lance',1.2,.8],[5.5,'pincer',0,-.5],[7.2,'vee',-1.4,.6],[9.4,'wall',.8,0,4],[10.6,'pair',0,1.1],[12.0,'lance',-1.3,.4],[13.3,'ring',1,.4,6],[15.2,'ace',0,1.1],[17.3,'line',2,.5,4],[19.0,'pincer',0,.7],[20.8,'ring',0,0,6]],
- eclipseSovereign:[[.3,'pincer',0,.8],[1.9,'vee',1.4,.7],[4.1,'lance',-1.3,1],[5.3,'ring',0,.1,6],[6.9,'vee',-1.3,-.3],[9.0,'pincer',0,-.7],[10.3,'lance',1.4,.5],[11.6,'wall',0,.2,5],[12.9,'pair',0,.9],[14.6,'ace',0,1.1],[16.6,'pincer',0,.3],[18.4,'line',-1.6,.2,5],[20.0,'ring',.6,.3,6],[21.7,'pair',0,-.4]]
+ eclipseSovereign:[[.3,'pincer',0,.8],[1.9,'vee',1.4,.7],[4.1,'lance',-1.3,1],[5.3,'ring',0,.1,6],[6.9,'vee',-1.3,-.3],[9.0,'pincer',0,-.7],[10.3,'lance',1.4,.5],[11.6,'wall',0,.2,5],[12.9,'pair',0,.9],[14.6,'ace',0,1.1],[16.6,'pincer',0,.3],[18.4,'line',-1.6,.2,5],[20.0,'ring',.6,.3,6],[21.7,'pair',0,-.4]],
+ // clockwork: rings that turn a step at a time, and volleys on the count
+ metronox:[[.3,'tick',0,.2,6],[1.9,'vee',1.2,.8],[4.0,'pair',0,-.5],[5.4,'tick',-.8,.2,6],[7.0,'lance',1.3,.9],[8.3,'vee',-1.3,.5],[10.4,'wall',0,.2,4],[11.6,'tick',.8,.1,6],[13.0,'pincer',0,.6],[14.7,'ace',0,1.1],[16.8,'tick',0,.2,6],[18.4,'lance',-1.2,.8],[19.8,'vee',1.0,.4],[21.7,'line',0,.2,4]],
+ // the drowned: they are in one lane, and then they are in another
+ kagero:[[.3,'step',0,.6],[2.0,'vee',-1.2,.8],[4.1,'line',1.4,.2,4],[5.4,'step',0,-.4],[7.0,'lance',1.3,.9],[8.2,'pincer',0,.5],[9.9,'step',0,.9],[11.4,'wall',0,.2,4],[12.6,'vee',1.2,-.2],[14.7,'ace',0,1.1],[16.7,'step',0,.3],[18.2,'pincer',0,-.6],[19.8,'step',0,.8],[21.4,'line',-1.0,.3,5]],
+ // whatever comes, comes in on a spiral
+ nullstar:[[.3,'spiral',0,.2,6],[2.0,'vee',1.3,.7],[4.1,'lance',-1.2,1],[5.4,'spiral',.6,0,6],[7.0,'pincer',0,.7],[8.7,'vee',-1.2,-.2],[10.8,'spiral',-.4,.3,6],[12.3,'lance',1.3,.6],[13.5,'pair',0,.8],[14.9,'ace',0,1.1],[16.9,'spiral',0,.2,6],[18.5,'pincer',0,-.6],[20.0,'spiral',.5,.2,6],[21.7,'pair',0,-.4]],
+ // the Fleet: line abreast, one gun after the other
+ mothership:[[.3,'abreast',0,.9],[2.3,'vee',1.3,.6],[4.3,'wall',0,.2,5],[5.6,'pincer',0,.8],[7.2,'abreast',0,-.5],[9.2,'lance',-1.3,1],[10.4,'ring',0,.1,6],[11.8,'vee',-1.2,.6],[13.8,'pair',0,1],[15.1,'ace',0,1.1],[17.1,'abreast',0,.8],[19.0,'wall',.5,.3,5],[20.2,'pincer',0,-.5],[21.8,'line',0,.2,5]]
 };
-const VOLLEYS={home:['twin','fan','slash','fan'],hexatron:['fan','cross','spine','twin'],triarch:['twin','slash','backslash','fan'],vantaPrism:['spine','cross','fan','halo'],eclipseSovereign:['slash','halo','backslash','cross']};
+const VOLLEYS={home:['twin','fan','slash','fan'],hexatron:['fan','cross','spine','twin'],triarch:['twin','slash','backslash','fan'],vantaPrism:['spine','cross','fan','halo'],eclipseSovereign:['slash','halo','backslash','cross'],
+ metronox:['spine','halo','twin','cross'],kagero:['slash','backslash','slash','cross'],nullstar:['halo','spine','halo','fan'],mothership:['twin','fan','cross','fan']};
 function squadrons(realm){
  const q=TEMPER[realm],out=[],v=VOLLEYS[realm];let k=0;
  const add=(at,cls,x,y,o={})=>out.push({at,cls,x,y,side:Math.sign(x)||(out.length%2?1:-1),path:'hold',...o});
@@ -85,6 +98,8 @@ function squadrons(realm){
    add(at,'lead',x,y,{seq:[[1.25*d,shot],[2.25*d,'twin'],[3.2*d,v[(k+1)%4]]]});
    for(const s of[-1,1])add(at+.24+(s>0?.16:0),'wing',x+s*2.7,y-s*1.25,{seq:[[1.5*d+(s>0?.34:0),'dart'],[2.55*d+(s>0?.3:0),'dart']],ram:s===(k%2?1:-1)});
   }else if(kind==='pair')for(const s of[-1,1])add(at+(s>0?.2:0),'wing',s*2.5,y+s*.55,{path:'swap',seq:[[1.05*d+(s>0?.3:0),'dart'],[1.95*d+(s>0?.3:0),k>4?'twin':'dart']],ram:k>3&&s>0});
+  else if(kind==='step')for(const s of[-1,1])add(at+(s>0?.16:0),'wing',s*2.6,y+s*.5,{path:'step',seq:[[1.0*d+(s>0?.42:0),'dart'],[2.0*d+(s>0?.55:0),s>0?shot:'dart']],ram:k>4&&s<0});
+  else if(kind==='abreast')for(let i=0;i<4;i++)add(at+i*.10,'wing',(i-1.5)*2.35,y+(i%2?.35:-.35),{path:'hold',seq:[[1.15*d+i*.24,'dart'],[2.35*d+(3-i)*.24,'dart']],ram:i===(k%4)});
   else if(kind==='pincer')for(const s of[-1,1])for(let i=0;i<2;i++)add(at+i*.42+(s>0?.22:0),'wing',s*4,y+(i?-1.5:.9)*s,{path:'sweep',side:s,seq:[[.95+i*.05,'dart'],[1.35+i*.05,'dart'],[1.75+i*.05,'dart']]});
   else if(kind==='lance')add(at,'lead',x,y,{path:'post',seq:[[1.75*d+.25,'lance'],[3.2*d+.25,'lance']]});
   else if(kind==='ace')add(at,'ace',x,y,{path:'ace',seq:null});
@@ -326,9 +341,12 @@ function steer(f,e,a,dt,s){
  const late=a-c.stay;
  if(e.cls==='drone'){
   // They spin up out of the haze, close on the pilot, and commit at the mark.
-  z=-86+f.temper.drone*a;
-  if(e.path==='ring'){const w=e.u.a0+t*1.5;x=e.u.cx+Math.cos(w)*2.15*(1-.35*smooth(a/3));y=e.u.cy+Math.sin(w)*1.6*(1-.35*smooth(a/3))}
-  if(s&&z<-15){const k=dt*(e.path==='ring'?1.1:1.7);if(e.path==='ring'){e.u.cx+=limit(s.x-e.u.cx,1)*k;e.u.cy+=limit(s.y-e.u.cy,1)*k}else{e.baseX+=limit(s.x-e.baseX,1.2)*k*(1+(e.id%3)*.25);e.baseY+=limit(s.y-e.baseY,1)*k}}
+  z=-86+f.temper.drone*a;const round=e.path==='ring'||e.path==='tick'||e.path==='spiral';
+  if(round){
+   // a clock's ring moves on the step; a spiral starts wide, and winds in
+   const q=t*2.6,i=Math.floor(q),coil=e.path==='spiral'?1-smooth(a/2.35):0,w=e.path==='tick'?e.u.a0+(i+smooth((q-i)*3.2))*.5236:e.u.a0+(e.path==='spiral'?5.2*coil+t*1.7:t*1.5),r=(1-.35*smooth(a/3))*(1+1.7*coil);
+   x=e.u.cx+Math.cos(w)*2.15*r;y=e.u.cy+Math.sin(w)*1.6*r}
+  if(s&&z<-15){const k=dt*(round?1.1:1.7);if(round){e.u.cx+=limit(s.x-e.u.cx,1)*k;e.u.cy+=limit(s.y-e.u.cy,1)*k}else{e.baseX+=limit(s.x-e.baseX,1.2)*k*(1+(e.id%3)*.25);e.baseY+=limit(s.y-e.baseY,1)*k}}
   else if(s&&!e.marked){e.marked=true;e.markX=x;e.markY=y;f.dives++}
   if(e.marked){x=e.markX;y=e.markY;e.dive=smooth((z+15)/13)}
  }else if(e.path==='sweep'){
@@ -339,7 +357,10 @@ function steer(f,e,a,dt,s){
   x=2.9*Math.sin(a*.95+.6)*smooth(a/1.6);y=.75+1.15*Math.sin(a*1.9+.3);z=c.hold+1.6*Math.sin(a*.7);
  }else{
   // Leads step from lane to lane between volleys; wings weave, or trade places.
-  if(e.path==='swap'){const w=smooth((a-1.35)/.62)-smooth((a-2.45)/.62);x=e.baseX*(1-2*w);y=e.baseY+Math.sin(w*Math.PI)*side*.9}
+  if(e.path==='step'){
+   // gone from one lane and there in the next, with nothing in between but where it was
+   const w=smooth((a-1.42)/.09)-smooth((a-2.30)/.09)+smooth((a-3.05)/.09);x=e.baseX*(1-2*w);y=e.baseY*(1-w)+(e.baseY*-.4+side*.6)*w;e.step=[1.42,2.30,3.05].reduce((m,q)=>a>q&&a<q+.42?1-(a-q)/.42:m,0);e.stepX=a>3.05?e.baseX:a>2.30?-e.baseX:e.baseX;if(e.step<=0)e.step=0}
+  else if(e.path==='swap'){const w=smooth((a-1.35)/.62)-smooth((a-2.45)/.62);x=e.baseX*(1-2*w);y=e.baseY+Math.sin(w*Math.PI)*side*.9}
   else if(e.cls==='lead'){x=e.baseX-side*1.9*smooth((a-(e.path==='post'?2.35:1.55))/.5)+side*2.4*smooth((a-2.6)/.5)*(e.path==='post'?0:1);y=e.baseY+.28*Math.sin(a*2.2)}
   else{x=e.baseX+.85*Math.sin(a*2.4+e.id);y=e.baseY+.5*Math.sin(a*3+e.id*2)}
  }
@@ -372,7 +393,7 @@ function open_fire(f,e,s){
  const x=limit(s.x+limit((s.v||0)*lead,1.6),5),y=limit(s.y+limit((s.vy||0)*lead,1.25),4);
  if(kind==='lance'){f.beams.push({id:f.uid++,e,x:e.lockX??x,y:e.lockY??y,at:t,until:t+.36});f.lances++;f.volleys++;f.lastBolt=t}
  else{
-  const z=e.z+.6;for(const [dx,dy]of VOLLEY[kind])f.bolts.push({id:f.uid++,x:e.x,y:e.y,z,vx:(x+dx-e.x)/travel,vy:(y+dy-e.y)/travel,vz:-z/travel,tx:x+dx,ty:y+dy,at:t,travel});
+  const z=e.z+.6;for(const [dx,dy]of VOLLEY[kind])f.bolts.push({id:f.uid++,x:e.x,y:e.y,z,vx:(x+dx-e.x)/travel,vy:(y+dy-e.y)/travel,vz:-z/travel,tx:x+dx,ty:y+dy,at:t,travel,turn:kind==='slash'?.58:kind==='backslash'?-.58:kind==='spine'?1.57:kind==='dart'?(e.id%2?.7:-.7):0});
   f.rounds+=VOLLEY[kind].length;f.volleys++;f.lastBolt=t;
  }
  e.lockX=e.lockY=undefined;e.charge=0;e.fired=true;

@@ -101,19 +101,18 @@ test('The Severance: one timeline, honest cores, and an ending that keeps the la
   const s = await page.evaluate(() => ({
     hails: [10, 20, 30, 40, 50].map((n) => [BOSSES[n].subtitle, BOSSES[n].hail]),
     all: document.getElementById('sg').textContent + [10, 20, 30, 40, 50].map((n) => BOSSES[n].hail).join(' '),
-    end: document.getElementById('rvSovereignWin').textContent, late: [BOSSES[70].introLine, BOSSES[100].introLine],
+    end: document.getElementById('rvSovereignWin').textContent, late: [60, 70, 80, 90].map((n) => BOSSES[n].id), door: BOSS_STAGES.at(-1),
     cores: ['quantize', 'hexSaw', 'triLaser', 'prismGuard', 'eventHorizon'].map((id) => ({ id, text: ABILITIES[id].flavor + ' ' + ABILITIES[id].desc, t: ABILITY_TUNING[id] })), hold: ABILITY_HOLD_MS }));
   for (const [sub, said] of s.hails) { expect(sub.length).toBeGreaterThan(5); expect(said.length).toBeGreaterThan(5); expect(said.length).toBeLessThan(44); }
-  expect(s.all + s.end).not.toMatch(/voraxis|visitor|archon|metronox|nullstar|project zero|mothership|star-eater/i);
+  expect(s.all + s.end).not.toMatch(/voraxis|visitor|archon|metronox|kagero|nullstar|project zero|mothership|star-eater/i);
   // the alarm was the first public warning, never the first anyone knew
   expect(s.all).not.toMatch(/first alarm/i); expect(s.all).toMatch(/one hour before the public alarm/);
   expect(s.end).toMatch(/Forty worlds are back/); expect(s.end).toMatch(/forty-first gate stays sealed/); expect(s.end).toMatch(/None of the forty sent it/);
-  expect(s.late).toEqual(['THE CLOCK STRIKES SEVENTY', 'THE SONG HAS AN END']);       // the endgame is not decided here
+  expect(s.late).toEqual(['metronox', 'kagero', 'nullstar', 'mothership']); expect(s.door, 'nobody stands at 100').toBe(90);
   // what a core promises is what its numbers do
   expect(s.hold).toBe(500);
   for (const c of s.cores) {
     expect(c.text, c.id).toMatch(/for half a second/);
-    if (c.id === 'eventHorizon') continue;
     expect(c.text, c.id).toMatch(new RegExp(`${c.t.dur} seconds`)); expect(c.text, c.id).toMatch(new RegExp(`every ${c.t.stages} stages`));
     if (c.t.uses < 999) expect(c.text, c.id).toMatch(new RegExp(`${c.t.uses} (cuts|rings)`));
   }

@@ -1,6 +1,6 @@
 import {movies} from './core-cinema.mjs';
 import * as T from './vendor/three.module.min.js';
-import {drawTri,lightBatch,sawPosition,TAU,unit} from './tri-laser.mjs';
+import {drawTri,lightBatch,sawPosition,sweepAngle,TAU,unit} from './tri-laser.mjs';
 
 // Faceted solids share one stream: saw teeth, crystal faces and escort hulls.
 // These are real depth-tested surfaces. The separate light pass rides on top.
@@ -90,7 +90,7 @@ function saw({line,ring,flare,tri,put,reduced},c,s,t){
   }
  }
 }
-function grid({line,flare,tri,put,reduced},c,s,t){
+function grid({line,flare,tri,put,reduced,worn},c,s,t){
  function box(x,y,z,r,alpha,scope=false){
   for(let j=0;j<4;j++){
    const dx=j<2?1:-1,dy=j%2?1:-1,X=x+dx*r,Y=y+dy*r;
@@ -120,7 +120,7 @@ function grid({line,flare,tri,put,reduced},c,s,t){
    }
   }
  }
- box(s.x,s.y,-.3,1.78,.8);
+ if(!worn)box(s.x,s.y,-.3,1.78,.8);
  for(const m of c.marks)box(m.o.x,m.o.y,m.o.z,(m.o.r||1)*(2.05-unit((s.t-m.at)*5.2)),1,true);
  for(const o of c.fx){
   const u=unit((s.t-o.t)/.29);if(u>=1)continue;
@@ -160,17 +160,36 @@ function prism({line,flare,tri,put,reduced},c,s,t){
  }
 }
 
+// How each rig is worn in flight, where the way ahead has to stay open.
+const under=new T.Vector3();
+const WORN={
+ quantize:{set(p){p.size=.82}},
+ prismGuard:{set(p){p.size=.66}},
+ starWarrior:{set(p,c,s,t,reduced,centre){p.free=centre;p.wing=[]}},
+ triLaser:{set(p,c,s,t){p.turn=sweepAngle(c,t)-Math.PI/2;p.size=1.04}},
+ hexSaw:{rig:'sawVolley',set(p,c,s,t,reduced,centre){p.free=centre;const lit=1-unit((t-1.25)/.45);
+  p.blades=[-1,0,1].map(j=>{const q=sawPosition(c,t,j),hot=c.fx.filter(o=>o.side===j).at(-1),d=reduced?0:t;return {x:q.x,y:q.y,z:q.z,r:.55+1.25*unit(t*4),from:-.4,tip:-.62+.10*Math.sin(d*5+j),lean:.16*j,spin:(j?1:-1)*d*13,k:lit*unit(t*9),heat:hot?1-unit((s.t-hot.t)/.28):0}})}},
+ phantomStep:{set(p,c,s,t,reduced,centre){p.flat=under.set(centre.x+s.x,centre.y+s.y-.10,centre.z);p.size=.80;if(c.dash)p.dodge={since:t-c.dash.at,dx:c.dash.side,dy:0}}}
+};
 const draw={triLaser:drawTri,hexSaw:saw,quantize:grid,prismGuard:prism};
-export function coreArt(scene,cam,ship){
+export function coreArt(scene,cam,ship,armour=null){
  const group=new T.Group();scene.add(group);group.position.set(0,.65,2.7);group.visible=false;
  const lights=lightBatch(group),bodies=solids(group),parts=gear(group),fx={...lights,tri:bodies.tri,put:parts.put};
- const cinema=movies(group,ship);
+ const cinema=movies(group,ship),centre=new T.Vector3(0,.65,2.7);let dress=null;
  function frame(f,s,playing,reduced=false){
-  fx.reduced=reduced;
+  fx.reduced=reduced;fx.wide=cam.aspect>1.07;fx.worn=false;
   const c=f.core;
-  group.visible=!!(playing&&c&&c.age<c.dur);
+  group.visible=!!(playing&&c&&c.age<c.dur);dress=null;
   if(!group.visible){parts.end(1);cinema.frame(f,s,false,fx);return}
-  const t=c.age,fade=unit((c.dur-t)*5.6);
+  const t=c.age,fade=unit((c.dur-t)*5.6),kit=armour&&WORN[c.id],rig=kit&&(kit.rig||c.id);
+  if(rig){armour.want(rig);if(armour.ready(rig))fx.worn=true}
+  if(fx.worn){
+   // what the rig needs to know: the same words the road uses (see powerState in index.html)
+   const last=c.fx.at(-1),since=Math.min(last?t-(last.age??t):9,c.id==='prismGuard'&&c.flash>c.at?s.t-c.flash:9),b=(c.at+t)*2.15;
+   const p={id:rig,t:c.at+t,age:t,left:c.dur-t,beat:b%1,step:Math.floor(b),since,hit:Math.exp(-since*7)};kit.set?.(p,c,s,t,reduced,centre);
+   dress=()=>armour.pose(scene.parent,cam,ship,p,reduced);fx.wing=p.wing;
+  }else fx.wing=null;
+  fx.put=fx.worn?()=>true:parts.put;
   lights.begin(fade);
   if(t<.43&&!reduced&&c.id!=='triLaser'){
    const u=t/.43,r=1.15+4*u;
@@ -179,6 +198,6 @@ export function coreArt(scene,cam,ship){
   cinema.frame(f,s,true,fx);draw[c.id]?.(fx,c,s,t);
   parts.end(fade);bodies.end(fade*(c.id==='prismGuard'?.84:.96));lights.end();
  }
- frame.render=cinema.render;
+ frame.render=(renderer,world,eye,plain)=>cinema.render(renderer,world,eye,look=>{if(dress)dress();else armour?.hide();plain(look)});
  return frame;
 }
