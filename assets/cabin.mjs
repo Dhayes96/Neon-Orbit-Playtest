@@ -114,7 +114,7 @@ const alloy=U=>new T.ShaderMaterial({name:'Cabin • alloy',side:T.DoubleSide,to
     float nv=max(dot(N,V),.03);vec3 R=reflect(-V,N),F0=mix(vec3(.045),base,f.y),F=F0+(max(vec3(1.-q),F0)-F0)*pow(1.-nv,5.);
     vec3 film=.5+.5*cos(TURN*(nv*1.25+g.x*.35+P.y*3.+a*.35+vec3(.0,.33,.67)));F*=mix(vec3(1.),.30+1.45*film,f.z);
     vec3 lit=see(P,R,q*q)*F+base*wash(P,N)*(1.-.72*f.y)+glow*1.6;
-    {float w=crest(P);if(w>.003){dye=1.;vec3 k=tint(vec3(1.,.15,.3));lit+=k*k*(.30+1.2*q)*w+base*k*w*3.+vec3(.5)*pow(w,14.);}}
+    {float w=crest(P);if(w>.003){dye=1.;vec3 k=tint(vec3(1.,.15,.3));lit+=k*k*(.22+.80*q)*w+base*k*w*2.+vec3(.22)*pow(w,14.);}}
     gl_FragColor=vec4(develop(lit),1.);
   }`});
 // The tube. Glass outside, the ship's own fire inside, and now and then an arc.
@@ -132,7 +132,7 @@ const tube=U=>new T.ShaderMaterial({name:'Cabin • plasma in glass',side:T.Fron
     // an arc that jumps from collar to collar
     float cell=floor(v.x*24.),x=fract(v.x*24.),tick=floor(t*1.7+cell*.37),on=step(.83,fract(sin(cell*12.9898+tick*78.233)*43758.5453))*pow(1.-fract(t*1.7+cell*.37),2.),w=.5+(texture2D(noiseField,vec2(x*.8+tick*.31,tick*.17)).x-.5)*1.1*sin(x*3.1416);
     a+=vec3(.75,.80,.95)*on*(exp(-abs(v.y-w)*55.)+.25*exp(-abs(v.y-w)*12.));
-    a=tint(a);a*=(.34+.78*nv)*mix(.12,1.,dim);{float w=crest(P);dye=1.;a+=(tint(vec3(1.,.2,.4))*1.2+vec3(.7)*pow(w,4.))*w;place(P);}a+=tint(vec3(.80,.05,.40))*dim*pow(b,3.)*.45;
+    a=tint(a);a*=(.34+.78*nv)*mix(.12,1.,dim);{float w=crest(P);dye=1.;a+=(tint(vec3(1.,.2,.4))*.72+vec3(.24)*pow(w,4.))*w;place(P);}a+=tint(vec3(.80,.05,.40))*dim*pow(b,3.)*.45;
     // light lying on the outside of the glass
     vec3 g=see(P,reflect(-V,N),.12)*(.04+.5*pow(b,4.));float up=dot(N,normalize(vec3(-P.x,1.35,-P.z)));a+=vec3(1.)*(smoothstep(.965,.992,up)*.42+smoothstep(.80,.90,up)*.03);
     gl_FragColor=vec4(a+g,1.);
@@ -175,7 +175,7 @@ const drive=U=>new T.ShaderMaterial({name:'Cabin • the drive',toneMapped:false
         leaf+=trim(vec3(.05,.62,.85))*smoothstep(.0045,.0012,edge)*step(.002,open)*1.6+see(P,reflect(V,normalize(vec3(sin(a)*.12*(s-.5),1.,-cos(a)*.12*(s-.5)))),.10)*.10*step(.01,open+.02);
         c=mix(mix(vec3(.006,.007,.010),leaf,max(.35,open)),c,smoothstep(.0,.0015,-edge));}
       c=mix(c,vec3(.020,.024,.034)+trim(vec3(.02,.46,.66))*.5*rev,smoothstep(.004,.0025,abs(r0-.2265)));}
-    {float w=crest(P);if(w>.003){dye=1.;vec3 k=tint(vec3(1.,.15,.3));c+=k*k*w*1.8+vec3(1.1)*pow(w,10.);}}
+    {float w=crest(P);if(w>.003){dye=1.;vec3 k=tint(vec3(1.,.15,.3));c+=k*k*w*1.2+vec3(.5)*pow(w,10.);}}
     gl_FragColor=vec4(develop(c),1.);
   }`});
 // Alien instruments, under black glass set into the console.

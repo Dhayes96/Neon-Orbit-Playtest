@@ -28,7 +28,7 @@ export function plan(s,{from=[0,.02,-.7],first=.060,look=[0,0],tall=false}={}){
   // the core: up out of its place, over in an arc, a breath above the hatch, and down
   const go=ease(B.lift,B.over-.10,s),down=ease(B.over+.08,B.seated-.04,s),arc=sin(PI*go),lift=back(0,B.lift,s)*.035;
   const top=HOVER,x=mix(from[0],top[0],go),z=mix(from[2],top[2],go)-.10*arc,y=mix(from[1]+lift,top[1],go)+.085*arc;
-  p.core={at:[mix(x,SEAT[0],down),mix(y,SEAT[1],down)-.006*exp(-max(0,s-B.seated)*9)*cos((s-B.seated)*40)*+(s>B.seated),mix(z,SEAT[2],down)],turn:0,size:mix(first,.100,go),heat:.35*ease(0,B.lift,s)+.9*ease(B.seated,B.engage,s)**2+1.6*exp(-max(0,s-B.engage)*2.2)*+(s>=B.engage)};
+  p.core={at:[mix(x,SEAT[0],down),mix(y,SEAT[1],down)-.006*exp(-max(0,s-B.seated)*9)*cos((s-B.seated)*40)*+(s>B.seated),mix(z,SEAT[2],down)],turn:0,size:mix(first,.100,go),heat:.35*ease(0,B.lift,s)+.9*ease(B.seated,B.engage,s)**2+1.05*exp(-max(0,s-B.engage)*2.0)*+(s>=B.engage)};
   p.hatch=ease(.62,1.32,s);p.rise=back(.86,1.62,s);p.claw=1-out(B.seated-.16,B.seated,s);
   // rings: a slow turn while they wait, then up to speed, then a steady hum
   const w=max(0,s-B.seated+.05);p.spin=.55*s+3.4*w*w*(w<1?1:0)+(w>=1?3.4+6.2*(w-1):0);
@@ -36,8 +36,8 @@ export function plan(s,{from=[0,.02,-.7],first=.060,look=[0,0],tall=false}={}){
   p.dim=1-.74*ease(B.seated-.15,B.engage-.12,s)*(s<B.engage?1:exp(-(s-B.engage)*7));if(s>=B.engage)p.dim=min(1,p.dim+.0)+.16*exp(-(s-B.engage)*3)*ease(B.engage+.25,B.engage+.5,s);
   p.front=s<B.engage?-1:.10+2.0*out(B.engage-.02,B.engage+1.12,s)*.92;if(s>=B.out)p.front=9;
   p.bolts=ease(B.seated,B.seated+.12,s)*(s<B.engage?.35+.65*ease(B.seated,B.engage,s):exp(-(s-B.engage)*3.2));
-  p.beam=s<B.engage?.10*ease(B.over-.2,B.seated,s):(.35+.95*exp(-(s-B.engage)*1.5))*(1-ease(B.out-.1,B.out,s));
-  p.ring=s>=B.engage?clamp((s-B.engage)/.75):0;p.flash=.50*exp(-abs(s-B.engage)*(s<B.engage?22:9));
+  p.beam=s<B.engage?.10*ease(B.over-.2,B.seated,s):(.24+.40*exp(-(s-B.engage)*1.3))*(1-ease(B.out-.1,B.out,s));
+  p.ring=s>=B.engage?clamp((s-B.engage)/.75):0;p.flash=.20*exp(-abs(s-B.engage)*(s<B.engage?22:7));
   // the lens leaves your head, comes round over the hatch, creeps in while it charges, and is thrown back
   const u=ease(.12,1.35,s),R=tall?[.36,.300,.700]:[.330,.175,.500],a=.36*ease(B.over,B.engage,s)+.30*out(B.engage,B.out,s),near=1-.13*ease(B.seated,B.engage,s)+.30*out(B.engage,B.engage+.8,s)*(tall?.35:1);
   const cx=R[0]*cos(a)-R[2]*sin(a),cz=R[0]*sin(a)+R[2]*cos(a),jolt=(exp(-max(0,s-B.seated)*11)*+(s>=B.seated)*.35+exp(-max(0,s-B.engage)*5)*+(s>=B.engage))*.010;
@@ -46,8 +46,8 @@ export function plan(s,{from=[0,.02,-.7],first=.060,look=[0,0],tall=false}={}){
   p.core.turn=Math.atan2(p.lens.at[0]-p.core.at[0],p.lens.at[2]-p.core.at[2]+.12*down)*(1-down)+Math.atan2(cx,cz)*down+.42*sin(PI*go)+.20*sin((s-B.seated)*2.4)*down+(s>B.engage?TAU*ease(B.engage,B.out+.3,s):0);
   // outside
   const o=clamp((s-B.out)/(B.home-B.out)),q=s-B.out;p.u=o;
-  if(p.phase==='out'){const f=1-(1-o)**2.2;p.ship={front:.05+2.75*ease(.10,1.02,q),wake:ease(.80,1.25,q),bank:.16-.26*ease(.2,1.9,q),lift:.05*sin(q*1.7)-.05+.10*exp(-abs(q-.92)*4),yaw:.55-1.05*f,dist:mix(2.35,tall?6.6:5.2,ease(0,1.35,q))-.25*ease(1.3,2.5,q),high:mix(1.25,.62,ease(.1,1.7,q)),aim:mix(.34,tall?-.10:-.37,ease(0,1.3,q))};p.flash=.65*exp(-q*9)+.22*exp(-abs(q-.92)*7);p.beam=0}
-  if(s>=B.home)p.flash=.45*exp(-(s-B.home)*7);
+  if(p.phase==='out'){const f=1-(1-o)**2.2;p.ship={front:.05+2.75*ease(.10,1.02,q),wake:ease(.80,1.25,q),bank:.16-.26*ease(.2,1.9,q),lift:.05*sin(q*1.7)-.05+.10*exp(-abs(q-.92)*4),yaw:.55-1.05*f,dist:mix(2.35,tall?6.6:5.2,ease(0,1.35,q))-.25*ease(1.3,2.5,q),high:mix(1.25,.62,ease(.1,1.7,q)),aim:mix(.34,tall?-.10:-.37,ease(0,1.3,q))};p.flash=.20*exp(-q*6)+.12*exp(-abs(q-.92)*7);p.beam=0}
+  if(s>=B.home)p.flash=.20*exp(-(s-B.home)*6);
   p.back=ease(B.home,B.end,s);p.bars=ease(.05,.5,s)*(1-ease(B.home-.1,B.home+.2,s));
   p.word=ease(B.out+.55,B.out+.85,s)*(1-ease(B.home-.35,B.home-.05,s));
   return p;
@@ -116,9 +116,9 @@ export function bay(metal){
       for(let i=0;i<3;i++){const b=i/3*TAU,r=.101,open=.92*p.claw;const m=claws[i];m.visible=p.rise>0;M.makeRotationY(-b);m.matrix.makeTranslation(0,y-.146,-r).multiply(new T.Matrix4().makeRotationX(-open+.02));m.matrix.premultiply(M);m.matrixWorldNeedsUpdate=true}
       const free=1-.55*exp(-p.spin*.2);for(const [i,m]of rings.entries()){m.visible=p.rise>.02;const a=p.spin*[1,-1.27,1.62][i];set(m,0,y,0,[.95,-.55,1.35][i]*free+a*[.62,.40,.5][i],a*.55,[.3,1.0,-.6][i]*free+a*[.2,.7,.44][i],'ZXY',mix(.55,1,clamp(p.rise)))}
       hand.position.set(...c);hand.scale.setScalar(p.core.size);hand.rotation.set(.12*sin(p.s*1.4),p.core.turn,0);hand.visible=!!held;
-      const n=mix(.17,.155,p.rise);beam.position.y=-.34;beam.scale.set(.30,1.5,.30);beam.material.uniforms.k.value=p.beam*1.15;beam.visible=p.beam>.01;
-      heartbeam.position.y=-.34;heartbeam.scale.set(.052,1.6,.052);heartbeam.material.uniforms.k.value=p.s>=BEATS.engage?p.beam*1.2:0;heartbeam.visible=heartbeam.material.uniforms.k.value>.01;
-      wave.visible=p.ring>0&&p.ring<1;wave.position.set(0,SEAT[1],0);wave.scale.setScalar(.12+1.15*out(0,1,p.ring));wave.material.uniforms.k.value=(1-p.ring)**1.4*1.1;
+      const n=mix(.17,.155,p.rise);beam.position.y=-.34;beam.scale.set(.30,1.5,.30);beam.material.uniforms.k.value=p.beam*.86;beam.visible=p.beam>.01;
+      heartbeam.position.y=-.34;heartbeam.scale.set(.052,1.6,.052);heartbeam.material.uniforms.k.value=p.s>=BEATS.engage?p.beam*1.02:0;heartbeam.visible=heartbeam.material.uniforms.k.value>.01;
+      wave.visible=p.ring>0&&p.ring<1;wave.position.set(0,SEAT[1],0);wave.scale.setScalar(.12+1.15*out(0,1,p.ring));wave.material.uniforms.k.value=(1-p.ring)**1.4*.72;
       bolts.visible=p.bolts>.02;bolts.material.uniforms.k.value=p.bolts;bolts.material.uniforms.core.value.set(...c);
       flare.position.set(...c);flare.scale.setScalar(.13+.15*p.core.heat);flare.material.uniforms.tint.value.copy(U.hue.value).lerp(new T.Color(1,1,1),.25);flare.power(p.core.heat*.36);
       return n;

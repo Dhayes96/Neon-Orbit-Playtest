@@ -269,7 +269,7 @@ const HULLF=`
       }
     }
     // the front of the wave itself, bright enough to hide the change
-    if(crest>.002){turned=1.;c+=glass(vec3(.37,.05,1.))*(1.1*crest+1.6*pow(crest,5.))+vec3(1.6)*pow(crest,16.);}
+    if(crest>.002){turned=1.;c+=glass(vec3(.37,.05,1.))*(.95*crest+1.15*pow(crest,5.))+vec3(.95)*pow(crest,16.);}
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
