@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {unit,TAU} from './tri-laser.mjs';
 import {fleetScene} from './fleet-art.mjs';
+import {bulletTime} from './bullet-time.mjs';
 const smooth=(x,a=0,b=1)=>{const k=unit((x-a)/(b-a));return k*k*(3-2*k)};
 const vertexShader=`
 varying vec2 v;
@@ -113,44 +114,22 @@ function horizons({line,flare},c,s){
   flare(X,Y,Z,.15+.09*(j%3),0xffb563,k*.86);
  }
 }
-// Ghost hulls come from the existing six-pose history. Keep the lane
-// cue live and local even in Reduced Motion, where there is no afterimage.
-function phantom({line,flare,reduced},c,s,d){
- const t=c.age,side=d.side,power=Math.max(d.open,d.dodge);
- const x=s.x,y=s.y,z=.2;
- if(!reduced)for(let j=c.history.length-1;j>=1;j-=2){
-  const old=c.history[j],h=.18+j*.19,r=1.54-j*.081,k=.62-j*.06;
-  const cx=old.x-side*j*(.35+power*.08),cy=old.y+j*.056;
-  for(let n=0;n<3;n++){
-   const R=r*[1,.4,.68][n],height=[.21,.28,.15][n];
-   let X,Y,Z;
-   for(let i=0;i<=24;i++){
-    const a=i*TAU/24,dx=R*Math.cos(a);
-    const px=cx+dx,py=cy+[0,.35,-.13][n]+dx*old.roll+Math.sin(a)*height,pz=h+.48*R*Math.sin(a);
-    if(i)line(X,Y,Z,px,py,pz,n?.057:.097,0x47cdff,k*(n?.69:.96));
-    X=px;Y=py;Z=pz;
-   }
-  }
-  flare(cx,cy,h,r,0x2fb4ff,k*.47,.3);
+// The lane that is open, for as long as the power lasts. It stays live and local
+// in Reduced Motion, where nothing else of a dodge is shown.
+function phantom({line,flare,reduced},c,s,d,worn){
+ const t=c.age,side=d.side,power=Math.max(d.open,d.dodge),x=s.x,y=s.y,z=.2;
+ if(!worn){
+  const tick=(a,r)=>[x-side*Math.cos(a)*r,y+Math.sin(a)*r,z],start=-1.28,step=2.56/24;
+  for(let j=0;j<=24;j++){const a=start+step*j;if(j)line(...tick(a-step,1.96),...tick(a,1.96),.051,0xf4ac6a,.67);line(...tick(a,2),...tick(a,j%4===0?2.34:2.14),.064,0xffc77a,.85)}
+  flare(...tick(reduced?0:start+2.56*((t*.62)%1),1.96),.27,0xffdfa1,.84);
  }
- const tick=(a,r)=>[x-side*Math.cos(a)*r,y+Math.sin(a)*r,z];
- const start=-1.28,step=2.56/24;
- for(let j=0;j<=24;j++){
-  const a=start+step*j;
-  if(j)line(...tick(a-step,1.96),...tick(a,1.96),.051,0xf4ac6a,.67);
-  line(...tick(a,2),...tick(a,j%4===0?2.34:2.14),.064,0xffc77a,.85);
- }
- flare(...tick(reduced?0:start+2.56*((t*.62)%1),1.96),.27,0xffdfa1,.84);
  if(power>.01){
-  const X=d.dodge?c.dash.x:x+side*1.28,Y=d.dodge?c.dash.y:y+.4;
-  for(let j=0;j<3;j++)for(const k of [-1,1]){
-   const a=X+side*j*.33;
-   line(a,Y+.34*k,.28,a+side*.3,Y,.31,.104,0x71ddff,power);
-  }
+  const X=d.dodge?c.dash.x:x+side*1.28,Y=d.dodge?c.dash.y:y+.4,k=power*(d.dodge&&!reduced?.35:1);
+  for(let j=0;j<3;j++)for(const q of [-1,1]){const a=X+side*(j*.36+(reduced?0:.10*((t*3)%1)));line(a,Y+.36*q,.28,a+side*.32,Y,.31,.12,0x71ddff,k*(1-.24*j))}
  }
 }
 export function movies(group,ship){
- const fleet=fleetScene(group),lens=lensPass();
+ const fleet=fleetScene(group),lens=lensPass(),bullet=ship?bulletTime(group):null;
  let c=null,s=null,reduced=false;
  const d={open:0,dodge:0,side:1};
  const camP=new T.Vector3(),camQ=new T.Quaternion(),pos=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3();
@@ -158,6 +137,7 @@ export function movies(group,ship){
  function frame(f,state,playing,fx){
   c=playing?f.core:null;s=state;reduced=fx.reduced;
   fleet.reset();
+  if(c?.id!=='phantomStep'||reduced)bullet?.clear();
   if(!c)return;
   const u=c.age/c.dur;
   if(!reduced&&c.id==='eventHorizon')horizons(fx,c,s);
@@ -167,12 +147,12 @@ export function movies(group,ship){
    d.open=(1-smooth(c.age,.42,.97))*smooth(c.age,0,.15);
    d.dodge=dash?Math.sin(Math.PI*unit((c.age-dash.at)/(dash.until-dash.at))):0;
    d.side=d.dodge>.001?dash.side:s.x>0?-1:1;
-   phantom(fx,c,s,d);
+   phantom(fx,c,s,d,fx.worn);if(!reduced)bullet?.frame(f,c,s,fx.wide);
   }
  }
  // plain: the lens the rest of the run is seen through
  function render(renderer,scene,cam,plain=()=>renderer.render(scene,cam)){
-  if(!ship||!c||!['starWarrior','eventHorizon'].includes(c.id))return plain();
+  if(!ship||!c||!['starWarrior','eventHorizon','phantomStep'].includes(c.id))return plain();
   camP.copy(cam.position);camQ.copy(cam.quaternion);
   pos.copy(ship.position);rot.copy(ship.quaternion);scale.copy(ship.scale);
   const u=c.age/c.dur;
@@ -187,7 +167,8 @@ export function movies(group,ship){
     cam.position.z+=1.33*pull;cam.position.x*=1-.88*pull;
     cam.lookAt(look);cam.quaternion.slerp(camQ,1-pull*.88);cam.rotateZ(-.08*pull);
    }else if(c.id==='starWarrior')fleet.pose(cam,ship,c,s,u,reduced);
-   if(c.id==='starWarrior')plain();else lens(renderer,scene,cam,c,reduced);
+   if(c.id==='phantomStep')plain(reduced?null:bullet.shoot(cam,ship,s,c));
+   else if(c.id==='starWarrior')plain();else lens(renderer,scene,cam,c,reduced);
   }finally{
    cam.position.copy(camP);cam.quaternion.copy(camQ);cam.updateMatrixWorld();
    ship.position.copy(pos);ship.quaternion.copy(rot);ship.scale.copy(scale);ship.updateMatrixWorld();

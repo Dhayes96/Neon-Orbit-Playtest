@@ -8,20 +8,23 @@ const LIME=0xb4ff2a,CYAN=0x2ff0ff,EMBER=0xff5a20,VIOLET=0xb070ff,SUN=0xffc45a,IC
 const M=(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(s,s,s));
 const polar=(r,a)=>[Math.cos(a)*r,Math.sin(a)*r];
 const ccw=p=>T.ShapeUtils.area(p.map(q=>new T.Vector2(...q)))>0?p:[...p].reverse();
-let env=null,mats=null;
+// One set of metals for every picture of the shop they are photographed in: the game's own lens, and
+// the cabin, where a core is held in the hand.
+const sets=new Map();
 async function metals(renderer){
- if(mats)return mats;
+ if(sets.has(renderer))return sets.get(renderer);
  const drop=await grow([['n',256,4,6,4],['n',256,64,3,6],['n',256,4,6,9],['n',256,64,3,11],['n',512,8,6,26],['n',512,64,3,32]]);
- try{
- env||=studio(renderer,{sky:0x3a4866,ground:0x1c1420,power:1.0,blur:.03,panels:[[0xf4f8ff,7,[-.5,1,.6],4,2.6],[0xffffff,4,[.8,.7,.5],2,4],[0x86b8ff,3.4,[-1,-.1,.1],1.6,6],[0xffb27a,2.8,[.9,-.5,.2],3,4],[0xffffff,1.3,[0,.2,1],6,.7]]}).texture;await turn();
+ let env,mats;try{
+ env=studio(renderer,{sky:0x3a4866,ground:0x1c1420,power:1.0,blur:.03,panels:[[0xf4f8ff,7,[-.5,1,.6],4,2.6],[0xffffff,4,[.8,.7,.5],2,4],[0x86b8ff,3.4,[-1,-.1,.1],1.6,6],[0xffb27a,2.8,[.9,-.5,.2],3,4],[0xffffff,1.3,[0,.2,1],6,.7]]}).texture;await turn();
  brushed(4);await turn();brushed(9);await turn();plating(23,{cells:3});await turn();
  }finally{drop()}
  const A=(o,r)=>alloy({envMap:env,fog:false,...o},r);
- return mats={
+ mats={
   steel:A({plate:brushed(4),envMapIntensity:1.0,roughness:.72,metalness:.92},{rim:0xbfe0ff,rimPower:.22,rimWidth:2.6,rimDir:[-.3,.8,.1]}),
   dark:A({plate:brushed(9),envMapIntensity:.85,roughness:.62,metalness:.85},{rim:0x9cc4ff,rimPower:.20,rimWidth:2.6,rimDir:[-.3,.8,.1]}),
   hull:A({plate:plating(23,{cells:3}),envMapIntensity:.9,roughness:1,metalness:.6},{rim:0x9dffb0,rimPower:.2,rimWidth:3,rimDir:[.5,.6,0]}),
   gold:A({plate:brushed(4),color:0xffe2ae,envMapIntensity:1.7,roughness:.46,metalness:.86,emissive:0x8a5210,emissiveIntensity:.42},{rim:0xffe0a0,rimPower:.30,rimWidth:2.4,rimDir:[0,.8,.1]})};
+ for(const q of Object.values(mats))q.userData.shared=true;Object.defineProperty(mats,'env',{value:env});sets.set(renderer,mats);return mats;
 }
 // ------------------------------------------------------------- shared shapes
 // One of Hexatron's six shields, ground down to a cutting edge.
@@ -72,7 +75,7 @@ const cores={
  // Three of Triarch's razors round the ember they were fed from.
  triLaser:{color:EMBER,async build(m){
   const {blade}=await import('./triarch.mjs'),g=new T.Group(),f=new Forge(1.6),L=[];
-  for(let i=0;i<3;i++){const a=PI/2+i*TAU/3,b=blade(env),h=new T.Group();h.rotation.z=a-PI/2;b.position.set(0,.17,0);b.scale.setScalar(.90);h.add(b);g.add(h);
+  for(let i=0;i<3;i++){const a=PI/2+i*TAU/3,b=blade(m.env),h=new T.Group();h.rotation.z=a-PI/2;b.position.set(0,.17,0);b.scale.setScalar(.90);h.add(b);g.add(h);
    f.at(...polar(.22,a+PI/3),0,0,0,a+PI/3-PI/2);f.box(0,0,0,.30,.15,.24,{bevel:.034,cap:0x5b4a4a,lip:0xc09a8a,side:0x1c1315});f.at();L.push({points:[V(...polar(.12,a+PI/3-.6),.13),V(...polar(.29,a+PI/3),.13),V(...polar(.12,a+PI/3+.6),.13)],width:.8})}
   f.extrude(ngon(6,.25),-.14,.11,{bevel:.04,cap:0x2a1c1e,lip:0xa0685a,side:0x140c0e});
   const e=new T.Mesh(new T.IcosahedronGeometry(.17,1),new T.MeshBasicMaterial({color:0xffa030,toneMapped:false}));e.position.z=.10;e.scale.z=.6;
@@ -90,7 +93,7 @@ const cores={
  // The Sovereign's eye. It has not looked away yet.
  eventHorizon:{color:SUN,async build(m){
   const {eyeball,bezel,band}=await import('./eclipse.mjs'),g=new T.Group(),R=.58/.93,s=new T.Group();s.scale.setScalar(R);
-  const ball=new T.Mesh(new T.SphereGeometry(.92,48,32),alloy({roughness:.34,metalness:.7,envMap:env,envMapIntensity:.8,color:0x1a1024,fog:false},{rim:0xa050ff,rimPower:.7,rimWidth:2.6,rimDir:[0,.3,.1]}));const e=eyeball(),u=e.material.uniforms;if(u.wake)u.wake.value=1.1;if(u.pupil)u.pupil.value=1;
+  const ball=new T.Mesh(new T.SphereGeometry(.92,48,32),alloy({roughness:.34,metalness:.7,envMap:m.env,envMapIntensity:.8,color:0x1a1024,fog:false},{rim:0xa050ff,rimPower:.7,rimWidth:2.6,rimDir:[0,.3,.1]}));const e=eyeball(),u=e.material.uniforms;if(u.wake)u.wake.value=1.1;if(u.pupil)u.pupil.value=1;
   s.add(ball,e,bezel(m.gold));g.add(s);
   const a=band(.90,.25,2.5,.075,.045,m.gold,{taper:.7}),b=band(.90,3.3,5.6,.075,.045,m.gold,{taper:.7}),q=new T.Group();q.add(a,b);q.rotation.set(1.12,0,.34);g.add(q);const c=band(.78,-1.3,1.9,.045,.030,m.gold,{taper:.7}),w=new T.Group();w.add(c);w.rotation.set(1.42,0,-.62);g.add(w);
   const o=halo(0xa040ff,1.9,.42);o.position.z=-.5;g.add(o);g.rotation.set(.06,-.24,0);return g}},
@@ -104,7 +107,7 @@ const cores={
   g.add(f.mesh(m.gold),h.mesh(m.steel),k.mesh(m.gold),neon([{points:arc(.435,PI*.5-2.05,PI*.5-.15,.085),width:1.4},{points:arc(.435,PI*.5+.1,PI*.5+3.7,.085),width:.5}],{width:.040,core:.36,power:1.1,color:ICE}));const o=halo(ICE,.5,.7);o.position.z=.30;g.add(o);g.rotation.set(-.24,.46,.10);return g}},
  // A star with Nullstar's blades still closed round it.
  bigBang:{color:DAWN,async build(m){
-  const [{glass,blade},{spiral}]=await Promise.all([import('./forms/blackstar.mjs'),import('./nullstar.mjs')]),K=glass(env),g=new T.Group(),f=new Forge(1.5);
+  const [{glass,blade},{spiral}]=await Promise.all([import('./forms/blackstar.mjs'),import('./nullstar.mjs')]),K=glass(m.env),g=new T.Group(),f=new Forge(1.5);
   f.frame(ngon(16,.56,PI/16),ngon(16,.45,PI/16),-.07,.06,{bevel:.022,cap:0x2a3150,lip:0xa8bcec,side:0x12162a,wall:0x0a0c18});for(let i=0;i<8;i++){const a=i*PI/4+PI/8;f.at(...polar(.505,a),.05,0,0,a);f.box(0,0,0,.09,.13,.06,{bevel:.014,side:0x12162a,cap:0x3a4364,lip:0x9fb6e8})}f.at();g.add(f.mesh(K.plate));
   for(let i=0;i<8;i++){const b=blade(K,{L:i%2?.30:.42,w:i%2?.072:.090,red:false}),a=PI/2+i*PI/4;b.position.set(...polar(.55,a),0);b.rotation.z=a-PI/2;b.edge.power(1);g.add(b)}
   const s=spiral({arms:2,tint:[.62,.74,1],core:[1,.88,.60],twist:4.6,size:.62,order:3});s.position.z=.05;s.material.uniforms.power.value=1.9;s.material.uniforms.time.value=2;g.add(s);
@@ -134,7 +137,7 @@ const parts={
  saw:{size:1.12,px:640,build:m=>sawBlade(m,{r0:.62,r1:.90,teeth:5,tooth:.15})},
  disc:{size:1.14,px:420,build:m=>sawBlade(m,{hub:true,eyes:false,r0:.50,r1:.88,teeth:4,tooth:.19})},
  // Triarch's razor, point along +x.
- razor:{w:1.06,h:.46,px:520,async build(){const {blade}=await import('./triarch.mjs'),g=new T.Group(),b=blade(env);b.position.set(-.98,0,0);b.rotation.set(0,.42,-PI/2,'ZYX');b.scale.setScalar(2.32);g.add(b);const o=halo(0xff5020,.7,.5);o.position.set(-.94,0,.3);g.add(o);return g}},
+ razor:{w:1.06,h:.46,px:520,async build(m){const {blade}=await import('./triarch.mjs'),g=new T.Group(),b=blade(m.env);b.position.set(-.98,0,0);b.rotation.set(0,.42,-PI/2,'ZYX');b.scale.setScalar(2.32);g.add(b);const o=halo(0xff5020,.7,.5);o.position.set(-.94,0,.3);g.add(o);return g}},
  // One corner of Cubex's armour: the top-left one.
  corner:{size:.62,px:300,build(m){const g=new T.Group(),f=new Forge(1.7),h=new Forge(1.7),L=[],Q=[[-.50,.50],[-.50,-.42],[-.36,-.52],[-.24,-.42],[-.24,.06],[-.06,.24],[.42,.24],[.52,.36],[.42,.50]];
   f.extrude(ccw(Q),-.13,.10,{bevel:.05,backBevel:.03,cap:0x57616d,lip:0xc6d4e0,side:0x12161b});h.extrude(ccw([[-.44,.44],[-.44,.02],[-.31,-.06],[-.31,.12],[-.12,.31],[.06,.31],[-.02,.44]]),.09,.135,{bevel:.018,cap:0x14191e,lip:0x6d7a86,side:0x07090b});
@@ -152,8 +155,8 @@ const parts={
   g.add(f.mesh(m.gold),h.mesh(m.dark),neon([{points:arc(.672,0,TAU,.03,96),width:1}],{width:.030,core:.36,power:1,color:ICE}));return g}},
  hand:{w:.16,h:.56,px:300,build(m){const g=new T.Group(),k=new Forge(1.7);k.extrude(ccw([[-.062,-.48],[.062,-.48],[.042,.14],[.095,.24],[0,.52],[-.095,.24],[-.042,.14]]),-.03,.05,{bevel:.020,backBevel:.01,cap:0xffe0a6,lip:0xffffff,side:0x6a4a20});g.add(k.mesh(m.gold),neon([{points:[V(0,-.36,.056),V(0,.10,.056)],width:1},{points:[V(-.03,.25,.056),V(0,.40,.056),V(.03,.25,.056)],width:.8}],{width:.026,core:.36,power:1.1,color:ICE}));return g}},
  // One of Nullstar's blades, point up; and the ring it left.
- fang:{w:.24,h:.62,px:380,async build(){const {glass,blade}=await import('./forms/blackstar.mjs'),b=blade(glass(env),{L:1.10,w:.155,red:false}),g=new T.Group();b.position.y=-.52;b.edge.power(1.1);g.add(b);g.add(neon([{points:[V(0,-.34,.13),V(0,.20,.09),V(0,.48,.02)],width:1,color:0xffd890}],{width:.030,core:.34,power:1.1}));g.rotation.y=.30;return g}},
- girdle:{size:1.08,px:560,async build(){const {glass}=await import('./forms/blackstar.mjs'),K=glass(env),g=new T.Group(),f=new Forge(1.5);f.frame(ngon(24,1.0,PI/24),ngon(24,.86,PI/24),-.07,.06,{bevel:.030,cap:0x222946,lip:0x9fb6e8,side:0x12162a,wall:0x0a0c18});for(let i=0;i<8;i++){const a=i*PI/4+PI/8;f.at(...polar(.93,a),.05,0,0,a);f.box(0,0,0,.13,.20,.08,{bevel:.020,side:0x12162a,cap:0x3a4364,lip:0xb8ccf8})}f.at();g.add(f.mesh(K.plate),neon([{points:arc(.850,0,TAU,.05,96),width:1,color:0xbfd8ff},...Array.from({length:8},(_,i)=>({points:arc(.955,i*PI/4+PI/8+.12,i*PI/4+PI/8+PI/4-.12,.065,10),width:.6,color:0xffd890}))],{width:.030,core:.36,power:1.1}));return g}},
+ fang:{w:.24,h:.62,px:380,async build(m){const {glass,blade}=await import('./forms/blackstar.mjs'),b=blade(glass(m.env),{L:1.10,w:.155,red:false}),g=new T.Group();b.position.y=-.52;b.edge.power(1.1);g.add(b);g.add(neon([{points:[V(0,-.34,.13),V(0,.20,.09),V(0,.48,.02)],width:1,color:0xffd890}],{width:.030,core:.34,power:1.1}));g.rotation.y=.30;return g}},
+ girdle:{size:1.08,px:560,async build(m){const {glass}=await import('./forms/blackstar.mjs'),K=glass(m.env),g=new T.Group(),f=new Forge(1.5);f.frame(ngon(24,1.0,PI/24),ngon(24,.86,PI/24),-.07,.06,{bevel:.030,cap:0x222946,lip:0x9fb6e8,side:0x12162a,wall:0x0a0c18});for(let i=0;i<8;i++){const a=i*PI/4+PI/8;f.at(...polar(.93,a),.05,0,0,a);f.box(0,0,0,.13,.20,.08,{bevel:.020,side:0x12162a,cap:0x3a4364,lip:0xb8ccf8})}f.at();g.add(f.mesh(K.plate),neon([{points:arc(.850,0,TAU,.05,96),width:1,color:0xbfd8ff},...Array.from({length:8},(_,i)=>({points:arc(.955,i*PI/4+PI/8+.12,i*PI/4+PI/8+PI/4-.12,.065,10),width:.6,color:0xffd890}))],{width:.030,core:.36,power:1.1}));return g}},
  // A segment of the Mothership's hangar collar, centred on straight up.
  collar:{w:.72,h:.26,px:460,build(m){const g=new T.Group(),f=new Forge(2.2),h=new Forge(2.2),L=[],R=1.12,o=-R+.03,Y=p=>p.map(([x,y])=>[x,y+o]),S=(F,a,b,c,d,z0,z1,q)=>{F.at(0,o,0);sector(F,a,b,PI/2+c,PI/2+d,z0,z1,Math.max(2,Math.round((d-c)*14)),q);F.at()};void Y;
   S(f,R-.085,R+.085,-.50,.50,-.09,.06,{bevel:.026,cap:0x6e7866,lip:0xd4e2be,side:0x1a2016});for(let i=0;i<5;i++)S(f,R+.02,R+.115,-.46+i*.19,-.46+i*.19+.15,.03,.105,{bevel:.018,cap:[0x8b957e,0x59624f][i%2],lip:0xe6f0d0,side:0x1a2016});S(h,R-.060,R-.015,-.44,.44,.05,.085,{bevel:.010,cap:0x10150d,lip:0x5a6a44,side:0x070a05});
@@ -164,6 +167,8 @@ const parts={
  orbit:{size:1.14,px:620,build(m){const g=new T.Group(),f=new Forge(1.6),h=new Forge(1.7),L=[];for(let i=0;i<9;i++){const a=PI/2+.16+i*.315,b=a+.285,w=(i%3===1?.115:.080)*(1-.35*Math.abs(i-4)/4);sector(f,.93-w,.93+w,a,b,-.07,.06,7,{bevel:.026,cap:[0xd8a24c,0xb8822e,0xe8b85c][i%3],lip:0xfff0c0,side:0x4a2f0c});sector(h,.93-w*.45,.93+w*.45,a+.05,b-.05,.055,.085,5,{bevel:.010,cap:0x1c0f26,lip:0x7a4aa8,side:0x0a0510});L.push({points:arc(.93,a+.08,b-.08,.094,8),width:1})}
   g.add(f.mesh(m.gold),h.mesh(m.dark),neon(L,{width:.034,core:.34,power:1.05,color:VIOLET}));return g}}};
 
+export {metals,parts,cores,sawBlade};
+export const forgetMetals=renderer=>sets.delete(renderer);
 // ------------------------------------------------------------ the photograph
 export function createTrophies(renderer,{slow=false}={}){
  const shelf=new Map(),jobs=[],scene=new T.Scene(),cam=new T.PerspectiveCamera(22,1,.1,40);let busy=false,off=false;const making=new Set();
@@ -180,7 +185,7 @@ export function createTrophies(renderer,{slow=false}={}){
   for(let y=0;y<py;y++)for(let x=0;x<px;x++){const i=4*((py-1-y)*px+x),j=4*(y*px+x),A=Math.max(255-b[i]+a[i],255-b[i+1]+a[i+1],255-b[i+2]+a[i+2]),q=Math.min(255,A);o[j+3]=q;if(q)for(let k=0;k<3;k++)o[j+k]=Math.min(255,a[i+k]*255/q)}
   g.putImageData(img,0,0);return c;
  }
- const free=root=>root.traverse(o=>{o.geometry?.dispose();for(const x of[o.material].flat())if(x&&!Object.values(mats).includes(x))x.dispose()});
+ const free=root=>root.traverse(o=>{o.geometry?.dispose();for(const x of[o.material].flat())if(x&&!x.userData.shared)x.dispose()});
  const pause=()=>slow?new Promise(go=>setTimeout(go,30)):turn();
  // Nothing is photographed while a song is being played, not even the rest of a
  // roll already begun. A picture the song itself needs goes first.
