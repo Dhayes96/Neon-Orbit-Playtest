@@ -14,12 +14,13 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { boot, writeResult } = require('./flight-probes');
+const { patient } = require('./harness');
 
 const BOSSES = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, kagero: true, nullstar: true };
 
 async function start(page, ability, unlocks) {
   const errors = await boot(page, { save: { level: 60, equippedAbility: ability, bossUnlocks: unlocks } });
-  await page.evaluate(() => startGame(false));
+  await patient(page); await page.evaluate(() => startGame(false));
   await page.waitForFunction(() => state === 'playing');
   await page.evaluate(() => {
     const qa = window.__fl = { toasts: [], auto: true };
@@ -40,7 +41,7 @@ async function start(page, ability, unlocks) {
 const gameT = (page) => page.evaluate(() => clockNow() - startTime);
 
 test('Stage 90 pulls the craft to the Alien Fleet: two waves of escorts, then the Mothership as the last boss; its fall wins STAR-FLEET COMMAND', async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(420000);
   const errors = await start(page, 'bigBang', BOSSES);
   expect(await page.evaluate(() => ABILITIES.bigBang.name)).toBe('The Fold');
   await page.waitForTimeout(2500);
@@ -76,7 +77,7 @@ test('Stage 90 pulls the craft to the Alien Fleet: two waves of escorts, then th
     eqSaved: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).equippedAbility,
     label: bossRewardLabelEl.textContent, banner: bossRewardValueEl.textContent, ability: abilityId
   }));
-  await page.waitForFunction(() => Fleet.phase === 'off', null, { timeout: 45000 });
+  await page.waitForFunction(() => Fleet.phase === 'off', null, { timeout: 120000 });      // (no dock here: this is the way there without 3D)
   await page.waitForTimeout(300);
   const home = await page.evaluate(() => ({
     state, ability: abilityId, name: ABILITIES[abilityId].name, hud: bossHud.classList.contains('show'), chipHidden: stageChip.classList.contains('boss-hidden'),

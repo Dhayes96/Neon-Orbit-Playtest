@@ -127,4 +127,28 @@ function writeResult(name, obj) {
   const dir = path.join(__dirname, '..', 'results'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify(obj, null, 2));
 }
-module.exports = { boot, installProbes, startBot, stats, pct, writeResult };
+// A guardian is beaten: the ship docks, what was won goes into it, and the pilot sends it on to the next realm.
+async function jump(page, next, timeout = 150000) {
+  await page.waitForFunction(() => { const b = document.getElementById('rvRouteConfirm'); return state === 'paused' && document.getElementById('rvBridge').classList.contains('show') && b && !b.hidden && !b.disabled && !IrisBridge.installing; }, null, { timeout });
+  const cabin = await page.evaluate(() => ({ title: document.getElementById('rvBridgeTitle').textContent, voice: document.getElementById('rvCoreVoice').textContent, core: FirstJump.reward || null, prize: FirstJump.prize || null }));
+  // pressed again if the first press came a moment too early, as anyone would
+  try {
+    await page.waitForFunction((n) => {
+      const b = document.getElementById('rvRouteConfirm'), here = state === 'paused' && document.getElementById('rvBridge').classList.contains('show');
+      if (here && !b.hidden && !b.disabled && !IrisBridge.installing && !(window.__pressed > performance.now() - 1500)) { window.__pressed = performance.now(); b.click(); }
+      return state === 'playing' && stage === n && ['base', 'arrival'].includes(FirstJump.phase);
+    }, next, { timeout, polling: 100 });
+  } catch (e) {
+    throw Error(e.message.split('\n')[0] + ' :: ' + await page.evaluate(() => JSON.stringify({ state, stage, jump: FirstJump.phase, why: pauseInfo && pauseInfo.reason, count: pauseInfo && !!pauseInfo.countdownStart, installing: !!IrisBridge.installing, off: document.getElementById('rvRouteConfirm').disabled, audio: audioCtx && audioCtx.state, up: window.RVCubex && RVCubex.up })).catch(() => 'page gone'));
+  }
+  return cabin;
+}
+// A machine that draws 3D on its processor can freeze for seconds; the game then pauses itself, and a player presses Resume.
+const patient = (page) => page.evaluate(() => {
+  window.__pauses = [];
+  setInterval(() => {
+    if (state !== 'paused' || !pauseInfo || pauseInfo.countdownStart || !['freeze', 'audio'].includes(pauseInfo.reason)) return;
+    window.__pauses.push(pauseInfo.reason); requestResume();
+  }, 200);
+});
+module.exports = { boot, installProbes, startBot, stats, pct, writeResult, jump, patient };

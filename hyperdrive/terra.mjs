@@ -331,10 +331,18 @@ export function createTerra(look){
 }
 // The painted heaven. It stays centred on the eye.
 export function createSky(look){
- const g=new T.Group(),dome=new T.Mesh(new T.SphereGeometry(19800,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:{sky:{value:picture('sky-'+look.sky,{srgb:true})},k:{value:look.skyGain||1},tone:{value:new T.Color(...(look.skyTone||[1,1,1]))}},
+ const g=new T.Group(),dome=new T.Mesh(new T.SphereGeometry(19800,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:{sky:{value:picture('sky-'+look.sky,{srgb:true})},k:{value:look.skyGain||1},tone:{value:new T.Color(...(look.skyTone||[1,1,1]))},there:{value:0},...(look.later?{skyB:{value:picture('sky-'+look.later.sky,{srgb:true})},kB:{value:look.later.gain||1},toneB:{value:new T.Color(...look.later.tone)}}:{})},defines:look.later?{LATER:1}:{},
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D sky;uniform float k;uniform vec3 tone;varying vec3 d;void main(){vec3 q=normalize(d);vec2 p=vec2(atan(q.x,-q.z)*.15915494+.5,1.-acos(clamp(q.y,-1.,1.))*.31830989);vec2 e=vec2(fract(p.x+.5)-.5,p.y);vec2 dx=dFdx(p),dy=dFdy(p),ex=dFdx(e),ey=dFdy(e);if(abs(ex.x)<abs(dx.x))dx=ex;if(abs(ey.x)<abs(dy.x))dy=ey;
-   vec3 c=textureGrad(sky,p,dx,dy).rgb*k*tone;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)/700.,1.);
+  fragmentShader:`uniform sampler2D sky;uniform float k,there;uniform vec3 tone;varying vec3 d;
+#ifdef LATER
+uniform sampler2D skyB;uniform float kB;uniform vec3 toneB;
+#endif
+void main(){vec3 q=normalize(d);vec2 p=vec2(atan(q.x,-q.z)*.15915494+.5,1.-acos(clamp(q.y,-1.,1.))*.31830989);vec2 e=vec2(fract(p.x+.5)-.5,p.y);vec2 dx=dFdx(p),dy=dFdy(p),ex=dFdx(e),ey=dFdy(e);if(abs(ex.x)<abs(dx.x))dx=ex;if(abs(ey.x)<abs(dy.x))dy=ey;
+   vec3 c=textureGrad(sky,p,dx,dy).rgb*k*tone;
+#ifdef LATER
+if(there>0.)c=mix(c,textureGrad(skyB,p,dx,dy).rgb*kB*toneB,there);
+#endif
+float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)/700.,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`}));
@@ -382,6 +390,13 @@ export function motes(root,terra,{count=500,box=[70,40,130],drift=[0,.6,0],sway=
   }`});
  const o=new T.Points(g,m);o.frustumCulled=false;o.renderOrder=20;root.add(o);return o;
 }
+// A place with no land in it. It too is only shown when all of it can be.
+export function clear(whole){
+ const state={group:whole,chunks:new Map(),meshes:[],ready:false,failed:false,gone:false};
+ state.done=turn().then(()=>Promise.race([Promise.resolve(backstage?.(whole,()=>!state.gone)).catch(()=>{}),new Promise(go=>setTimeout(go,12000))])).then(()=>{state.ready=!state.gone;return state});
+ return state;
+}
+export const dome=(sky,gain)=>createSky({sky,skyGain:gain}).dome;
 // Banks of mist that sit in the land and slide a little.
 export function mist(root,terra,banks,{color=[.5,.55,.7],gain=.5}={}){
  const n=banks.length,g=new T.InstancedBufferGeometry(),q=new T.PlaneGeometry(1,1);g.index=q.index;g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
