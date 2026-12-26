@@ -12,7 +12,7 @@ import {createTrophies} from '../titans/trophies.mjs';
 import {createGear} from '../titans/gear.mjs';
 import {createBlade} from '../titans/blade.mjs';
 import {createGlass,fetchWorld,keepOnly,onArrival,wake as stir} from './terra.mjs';
-import {tempo,turn} from './stagehand.mjs';
+import {patient,tempo,turn} from './stagehand.mjs';
 
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
 const ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
@@ -27,7 +27,7 @@ layer.style.cssText='position:fixed;left:0;top:0;pointer-events:none';
 game.before(layer);
 
 function create(){
- const renderer=new T.WebGLRenderer({canvas:layer,antialias:false,powerPreference:'high-performance'});
+ const renderer=patient(new T.WebGLRenderer({canvas:layer,antialias:false,powerPreference:'high-performance'}));
  renderer.debug.checkShaderErrors=false;   // asking every program whether it is well stops everything until it is
  renderer.outputColorSpace=T.SRGBColorSpace;
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.34;

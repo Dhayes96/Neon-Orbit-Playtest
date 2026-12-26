@@ -103,7 +103,7 @@ test('no WebGL: every boss still arrives, fights and falls with its flat portrai
   const errors = await run(page);
   expect(await page.evaluate(() => !!window.RVCubex?.ready)).toBe(false);
   await bot(page);
-  for (const [id, at] of [['triarch', 30], ['vantaPrism', 40], ['eclipseSovereign', 50], ['metronox', 70]]) {
+  for (const [id, at] of [['triarch', 30], ['vantaPrism', 40], ['eclipseSovereign', 50], ['metronox', 60], ['kagero', 70]]) {
     await page.evaluate((n) => { stage = n; startBossEncounter(n); }, at);
     await page.waitForFunction((id) => state === 'bossBattle' && activeBoss.id === id, id, { timeout: 30000 });
     await page.waitForTimeout(700);

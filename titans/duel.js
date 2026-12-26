@@ -56,7 +56,7 @@ function createDuel(){
     meter.classList.toggle('on',!!(on&&D));meterKey='';
   }
   function add(v){
-    if(!here()||state!=='bossBattle'||D.wait||bossHealth<=0||Flight.arena)return;
+    if(!here()||state!=='bossBattle'||D.wait||bossHealth<=0||Flight.arena||dodge&&dodge.fin==='active')return;      // its last stand is won by surviving it
     D.posture=Math.max(0,Math.min(100,D.posture+v*(runWasDaily||save.difficulty!=='chill'?1:1.25)));D.since=now();
     if(D.posture>=100){
       D.wait='pending';D.broke++;bossHitFlash=1;bossRecoil=1;shake=Math.max(shake,8);buzz([40,30,90]);

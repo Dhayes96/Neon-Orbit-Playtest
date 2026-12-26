@@ -1,6 +1,6 @@
 import * as T from '../hyperdrive/vendor/three.module.min.js';
 import {cabin,CRADLES} from './cabin.mjs';
-import {turn} from '../hyperdrive/stagehand.mjs';
+import {patient,turn} from '../hyperdrive/stagehand.mjs';
 import {landmark} from './landmarks.mjs';
 import {bay,clear,plan,story,when,LENGTH,BEATS} from './drive-bay.mjs';
 import {createSaucer,dress} from '../hyperdrive/saucer.mjs';
@@ -279,7 +279,7 @@ export function createScene(canvas,lost,baking=false){
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,
     powerPreference:'low-power',preserveDrawingBuffer:baking});
   if(!gl)throw new Error('WebGL 2 unavailable');
-  const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
+  const renderer=patient(new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true}));
   renderer.autoClear=false;
   renderer.setClearColor(0,0);renderer.debug.checkShaderErrors=false;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.34;     // for the ship and the cores, as the game's own lens has it

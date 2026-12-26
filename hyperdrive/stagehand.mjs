@@ -89,3 +89,12 @@ export function createStagehand({renderer,cam,rig}){
  }
  return {settle};
 }
+// Waiting for shaders, as three.js does it, but a material that was thrown away in the meantime is not waited for:
+// there it raises an error on a timer and the wait never ends, and with it everything queued behind it.
+export function patient(renderer){
+ renderer.compileAsync=(scene,cam,target=null)=>{
+  const left=renderer.compile(scene,cam,target),{properties,extensions}=renderer;
+  return new Promise(ready=>{const look=()=>{for(const m of [...left]){const p=properties.get(m).currentProgram;if(!p||p.isReady())left.delete(m)}if(left.size)setTimeout(look,10);else ready(scene)};
+   if(extensions.get('KHR_parallel_shader_compile')!==null)look();else setTimeout(look,10)});
+ };return renderer;
+}

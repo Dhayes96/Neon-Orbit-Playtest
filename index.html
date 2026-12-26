@@ -26172,7 +26172,7 @@ void main(){
       if (inRunState()) {
         if (audioCtx.state === 'running') {
           if (!stalled) _runAudioSeen = true;
-          else if (_runAudioSeen && armedBefore) pauseGame('audio');   // clock stopped (Siri)
+          else if (_runAudioSeen && armedBefore && !TitanStage.arriving) pauseGame('audio');   // clock stopped (Siri); before the world is up nothing is in play
         } else if (_runAudioSeen) {
           pauseGame('audio');                                          // state changed (call, BT)
         }

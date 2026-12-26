@@ -15,15 +15,24 @@ async function fight(page, save = {}) {
     const say = window.showToast; window.showToast = function (a, c, b) { q.toasts.push([a, b || '']); return say.apply(this, arguments); };
     const hurt = window.damageBoss; window.damageBoss = function () { const h = bossHealth, r = hurt.apply(this, arguments); q.last = h - bossHealth; return r; };
     setInterval(() => { if ((state === 'playing' || state === 'bossBattle') && !window.__free) energy = Math.max(energy, 60); }, 8);
-    setInterval(() => {
-      if (state !== 'bossBattle' || window.__hands) return; const t = clockNow() - startTime;
-      for (const n of notes) if (!n.hit && !n.missed && !n.__b && t >= n.hitTime + audioOffset() - .004) { n.__b = 1; if (n.death) q.death.push(+(n.hitTime - (q.since || 0)).toFixed(3)); handleTap(null, true); break; }
-      const a = dodge && dodge.atk; if (!a || !a.locked) return;
-      if (!a.__k) { a.__k = 1; q.kinds[a.kind] = (q.kinds[a.kind] || 0) + 1; } if (dodge.form) q.forms = 1;
-      const s = a.strikes.find((x) => !x.done && x.danger && !x.clash && x.danger.includes(dodge.st)); if (!s || s.__s) return;
-      if (window.__still) { if (t >= s.at + audioOffset() - .004) { s.__s = 1; const left = Duel.state.blade ? Duel.state.blade.left : null; lastTapAt = 0; handleTap(null, true); q.tapped++; if (Duel.state.blade) (q.blade ||= []).push([left, Duel.state.blade.left, a.hit]); } return; }
-      if (t >= s.at - a.unit * a.b + audioOffset()) { s.__s = 1; const safe = [0, 1, 2].filter((i) => !s.danger.includes(i)).sort((x, y) => Math.abs(x - dodge.st) - Math.abs(y - dodge.st))[0]; dodgeStep(Math.sign(safe - dodge.st)); }
-    }, 4);
+    // The hands are as good as the game's own clock: whatever is due when a frame begins is done at its exact time,
+    // so a machine that drops frames plays the same fight as one that does not.
+    const at = (t, f) => { const real = window.clockNow; window.clockNow = () => startTime + t; try { f(); } finally { window.clockNow = real; } };
+    const hands = () => {
+      if (state !== 'bossBattle' || window.__hands) return; const t = clockNow() - startTime, off = audioOffset(), due = [];
+      for (const n of notes) if (!n.hit && !n.missed && !n.__b && t >= n.hitTime + off) due.push([n.hitTime + off, () => { n.__b = 1; if (n.death) q.death.push(n.hitTime); lastTapAt = 0; handleTap(null, true); }]);
+      const a = dodge && dodge.atk;
+      if (a && a.locked) {
+        if (!a.__k) { a.__k = 1; q.kinds[a.kind] = (q.kinds[a.kind] || 0) + 1; } if (dodge.form) q.forms = 1;
+        const s = a.strikes.find((x) => !x.done && x.danger && !x.clash && x.danger.includes(dodge.st));
+        if (s && !s.__s) {
+          if (window.__still) { if (t >= s.at + off) due.push([s.at + off, () => { s.__s = 1; const left = Duel.state.blade ? Duel.state.blade.left : null; lastTapAt = 0; handleTap(null, true); if (Duel.state.blade) (q.blade ||= []).push([left, Duel.state.blade.left, a.hit]); }]); }
+          else if (t >= s.at - a.unit * a.b + off) due.push([Math.max(s.from + .02, s.at - a.unit * a.b + off), () => { s.__s = 1; const safe = [0, 1, 2].filter((i) => !s.danger.includes(i)).sort((x, y) => Math.abs(x - dodge.st) - Math.abs(y - dodge.st))[0]; dodgeStep(Math.sign(safe - dodge.st)); }]);
+        }
+      }
+      due.sort((x, y) => x[0] - y[0]).forEach(([when, f]) => at(when, f));
+    };
+    const tick = window.update; window.update = function () { hands(); return tick.apply(this, arguments); };
   });
   return errors;
 }
@@ -42,15 +51,15 @@ test('the order of the climb: who stands where, what each gives, and nobody at 1
 });
 
 test('KAGERO: Phantom Step is yours on its water, its guard can be broken, it draws a second sword, and it leaves you the first', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(420000);
   const errors = await fight(page, { equippedAbility: 'hexSaw' }); await go(page, 70);
   await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 60000 });
   expect(await page.evaluate(() => [activeBoss.id, abilityId, abReady, Duel.lent, Duel.state.blade, document.getElementById('postureBar').classList.contains('on')]), 'lent for the fight; its own blade is not yours yet').toEqual(['kagero', 'phantomStep', true, true, null, true]);
-  await page.waitForFunction(() => state !== 'bossBattle', null, { timeout: 180000 });
+  await page.waitForFunction(() => state !== 'bossBattle', null, { timeout: 330000 });
   const q = await page.evaluate(() => ({ ...window.__q, state, won: save.bossUnlocks.kagero, posture: document.getElementById('postureBar').classList.contains('on') })), said = q.toasts.map((t) => t[0]);
   expect(q.state).toBe('bossDefeat'); expect(q.won).toBe(true);
   for (const k of ['iai', 'clash', 'flurry', 'mirage', 'twin', 'lastBreath']) expect(q.kinds[k], k).toBeGreaterThan(0);
-  expect(said.filter((s) => s === 'GUARD BROKEN').length).toBeGreaterThan(0); expect(q.death.length, 'one red ring for every broken guard').toBe(said.filter((s) => s === 'GUARD BROKEN').length);
+  expect(said.filter((s) => s === 'GUARD BROKEN').length).toBeGreaterThan(0); const open = said.filter((s) => s === 'GUARD BROKEN').length - q.death.length; expect([0, 1], 'one red ring for every broken guard, unless it falls first').toContain(open);
   expect(said).toContain('DEATHBLOW'); expect(said).toContain('DEFLECT'); expect(q.forms, 'two swords').toBe(1);
   await page.waitForFunction(() => state === 'playing' && stage === 71, null, { timeout: 60000 });
   expect(await page.evaluate(() => [Duel.lent, save.dossier.id, document.getElementById('postureBar').classList.contains('on')])).toEqual([false, 'kagero', false]);

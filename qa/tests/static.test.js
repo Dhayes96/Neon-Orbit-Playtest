@@ -322,3 +322,12 @@ test('switching cores in the cockpit never makes or loses charge', () => {
   g.spend(); g.rift(); g.swapCore('eventHorizon'); assert.deepStrictEqual(g.now, ['eventHorizon', 7, false], 'the Eclipse core is a power like the rest: Rift Break is no part of it');
   g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 4, false]);
 });
+test('waiting for shaders always ends, even when a material is thrown away meanwhile', async () => {
+  const { patient } = await import(pathToFileURL(path.join(ROOT, 'hyperdrive/stagehand.mjs')).href);
+  for (const parallel of [null, {}]) {
+    const a = {}, b = {}, known = new Map([[a, { currentProgram: { isReady: () => known.get(b) === undefined } }], [b, { currentProgram: { isReady: () => false } }]]);
+    const r = patient({ compile: () => new Set([a, b]), properties: { get: (m) => known.get(m) || {} }, extensions: { get: () => parallel } });
+    setTimeout(() => known.delete(b), 25);
+    assert.strictEqual(await Promise.race([r.compileAsync('scene'), new Promise((no) => setTimeout(() => no('hung'), 1500))]), 'scene');
+  }
+});
