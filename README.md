@@ -7,7 +7,7 @@ The public browser game. `index.html` is the page; everything else it needs ship
 | `hyperdrive/` | realm landscapes, the playable flights, the craft, and the vendored three.js |
 | `titans/` | the 3D bosses and their arenas (from Triarch on), the camera director and the lens |
 | `assets/` | cockpit, power and fallback boss art, realm skies, music |
-| `rift/` | Rift Break, earned at Stage 50 |
+| `rift/` | Rift Break, earned by reaching Stage 100 |
 | `qa/` | tests; never shipped |
 | `tools/` | the CrazyGames packager |
 
@@ -26,6 +26,9 @@ There is no build step. Modules need a server, so opening the file directly will
 The PR gate in `.github/workflows/qa.yml` lists every suite that must pass.
 
 ## How a boss is drawn
+
+Past Stage 50: 60 Metronox, 70 Kagero, 80 Nullstar, 90 the Mothership, 100 Rift Break. `titans/duel.js` holds Kagero's
+rules and the sword it leaves behind; `titans/dark.js` holds the Eclipse and Nullstar powers.
 
 `titans/bridge.js` reads the fight (where the boss is, its health, how close the next strike is) and hands that to
 `titans/stage.mjs`, which draws it. Nothing in `titans/` owns a clock, a hit, a save or an input, and a boss's 3D

@@ -97,14 +97,13 @@ const cores={
   s.add(ball,e,bezel(m.gold));g.add(s);
   const a=band(.90,.25,2.5,.075,.045,m.gold,{taper:.7}),b=band(.90,3.3,5.6,.075,.045,m.gold,{taper:.7}),q=new T.Group();q.add(a,b);q.rotation.set(1.12,0,.34);g.add(q);const c=band(.78,-1.3,1.9,.045,.030,m.gold,{taper:.7}),w=new T.Group();w.add(c);w.rotation.set(1.42,0,-.62);g.add(w);
   const o=halo(0xa040ff,1.9,.42);o.position.z=-.5;g.add(o);g.rotation.set(.06,-.24,0);return g}},
- // Metronox's escapement, still ticking.
+ // The guard of Kagero's sword, and as much of the blade as was left.
  phantomStep:{color:ICE,async build(m){
-  const {wheel}=await import('./metronox.mjs'),g=new T.Group(),f=new Forge(1.7),h=new Forge(1.7),k=new Forge(1.7);
-  wheel(f,.60,.70,18,.13,.46,.055,{cap:0xb98a4c,side:0x3e2a14,lip:0xffdc9c,spokes:6,skew:.09,bevel:.014,hub:.14});for(let i=0;i<12;i++){const a=i/12*TAU;sector(h,.50,i%3?.545:.585,a-.035,a+.035,.02,.075,2,{bevel:.008,cap:0xe8f4ff,lip:0xffffff,side:0x46525c})}
-  wheel(h,.26,.34,12,.075,.5,.05,{cap:0x8a929e,side:0x2a2f38,lip:0xe2eaf4,skew:.03,bevel:.010});
-  for(const [a,L,w]of[[PI*.5-.15,.60,.052],[PI*.5-2.05,.42,.066]]){k.at(0,0,.12,0,0,a-PI/2);k.extrude(ccw([[-w,-.10],[w,-.10],[w*.62,L*.62],[w*1.25,L*.72],[0,L],[-w*1.25,L*.72],[-w*.62,L*.62]]),-.018,.030,{bevel:.012,cap:0xffe6b4,lip:0xffffff,side:0x6a4a20})}k.at();
-  for(const [r,z,c]of[[.13,.15,0x8a5a2c],[.095,.20,0xe8c488],[.05,.235,0x2ad8ff]])k.rod(V(0,0,0),V(0,0,z),r,28,{r2:r*.94,col:c});
-  g.add(f.mesh(m.gold),h.mesh(m.steel),k.mesh(m.gold),neon([{points:arc(.435,PI*.5-2.05,PI*.5-.15,.085),width:1.4},{points:arc(.435,PI*.5+.1,PI*.5+3.7,.085),width:.5}],{width:.040,core:.36,power:1.1,color:ICE}));const o=halo(ICE,.5,.7);o.position.z=.30;g.add(o);g.rotation.set(-.24,.46,.10);return g}},
+  const {guardGeometry,createKatana,circle,WEAVE}=await import('./katana.mjs'),g=new T.Group(),drop=await grow(WEAVE);let ring;try{ring=circle({red:0xff2a4c,pale:0xffd8e0})}finally{drop()}
+  const guard=new T.Mesh(guardGeometry(.60),m.steel);g.add(guard);
+  const k=await createKatana({env:m.env,metal:m.steel,shine:1.1,letters:9,cut:.0042,tone:0x7c8a9c,ink:0x28d0ff});k.hilt.visible=false;k.light(.46,.62);k.tick(1.1);k.group.scale.set(2.5,1.62,1.9);k.group.position.set(.52,-.62,.15);k.group.rotation.set(-.10,.10,.62);g.add(k.group);
+  ring.u.k.value=1;ring.u.t.value=1;ring.u.power.value=.62;ring.scale.setScalar(.86);ring.position.z=-.16;g.add(ring);
+  const o=halo(ICE,1.1,.34);o.position.set(-.02,.04,.10);g.add(o);g.rotation.set(-.10,.40,0);return g}},
  // A star with Nullstar's blades still closed round it.
  bigBang:{color:DAWN,async build(m){
   const [{glass,blade},{spiral}]=await Promise.all([import('./forms/blackstar.mjs'),import('./nullstar.mjs')]),K=glass(m.env),g=new T.Group(),f=new Forge(1.5);
@@ -147,13 +146,6 @@ const parts={
  ...Object.fromEntries([3,8].map((seed,n)=>['shard'+n,{w:.42,h:.80,px:360,async build(){const {gem}=await import('./prism.mjs'),g=new T.Group(),f=new Forge(1),r=rng(seed),E=[],ring=(y,k)=>Array.from({length:5},(_,i)=>{const a=i/5*TAU+.4+n,q=k*(.8+.4*r());return V(Math.cos(a)*q,y+(r()-.5)*.08,Math.sin(a)*q)}),A=ring(.10,.24),B=ring(-.34,.27),t=V(n?.07:-.05,.74,0),b=V(.02,-.70,0),c=()=>{const k=.5+.8*r();return new T.Color(k*.92,k*.84,k*1.12)};
   for(let i=0;i<5;i++){const j=(i+1)%5;f.tri(A[j],A[i],t,c());f.tri(A[i],A[j],B[i],c());f.tri(B[i],A[j],B[j],c());f.tri(B[i],B[j],b,c());E.push([t,A[i]],[A[i],A[j]],[A[i],B[i]],[B[i],b])}
   const q=gem({mode:'heart'});q.uniforms.charge.value=1;const h=f.mesh(q);h.scale.setScalar(.985);const s=f.mesh(gem({opacity:.26,scale:2}));s.renderOrder=2;g.add(h,s,neon(E.map(p=>({points:p})),{width:.032,core:.34,power:1,color:0xb884ff}));g.rotation.y=.5;return g}}])),
- // Metronox's face without its hands, and the hands.
- dial:{size:1.10,px:640,async build(m){const {wheel}=await import('./metronox.mjs'),g=new T.Group(),f=new Forge(1.7),h=new Forge(1.7);
-  wheel(f,.80,.90,48,.055,.5,.05,{cap:0xb98a4c,side:0x3e2a14,lip:0xffdc9c,skew:.02,bevel:.012});sector(h,.70,.805,0,TAU,-.05,.02,72,{bevel:.012,cap:0x1d1712,lip:0x7a5c36,side:0x0c0908});
-  for(let i=0;i<60;i++){const a=i/60*TAU,k=i%5===0;sector(k?f:h,k?.700:.745,.795,a-(k?.028:.008),a+(k?.028:.008),.015,k?.060:.035,1,{bevel:k?.010:.003,cap:k?0xffe6b4:0x9aa6b4,lip:0xffffff,side:0x4a3418})}
-  for(let i=0;i<4;i++){const a=i*PI/2;f.at(...polar(.90,a),.03,0,0,a-PI/2);f.box(0,0,0,.20,.16,.12,{bevel:.03,cap:0xc89a58,lip:0xffe8b8,side:0x3e2a14});f.at()}
-  g.add(f.mesh(m.gold),h.mesh(m.dark),neon([{points:arc(.672,0,TAU,.03,96),width:1}],{width:.030,core:.36,power:1,color:ICE}));return g}},
- hand:{w:.16,h:.56,px:300,build(m){const g=new T.Group(),k=new Forge(1.7);k.extrude(ccw([[-.062,-.48],[.062,-.48],[.042,.14],[.095,.24],[0,.52],[-.095,.24],[-.042,.14]]),-.03,.05,{bevel:.020,backBevel:.01,cap:0xffe0a6,lip:0xffffff,side:0x6a4a20});g.add(k.mesh(m.gold),neon([{points:[V(0,-.36,.056),V(0,.10,.056)],width:1},{points:[V(-.03,.25,.056),V(0,.40,.056),V(.03,.25,.056)],width:.8}],{width:.026,core:.36,power:1.1,color:ICE}));return g}},
  // One of Nullstar's blades, point up; and the ring it left.
  fang:{w:.24,h:.62,px:380,async build(m){const {glass,blade}=await import('./forms/blackstar.mjs'),b=blade(glass(m.env),{L:1.10,w:.155,red:false}),g=new T.Group();b.position.y=-.52;b.edge.power(1.1);g.add(b);g.add(neon([{points:[V(0,-.34,.13),V(0,.20,.09),V(0,.48,.02)],width:1,color:0xffd890}],{width:.030,core:.34,power:1.1}));g.rotation.y=.30;return g}},
  girdle:{size:1.08,px:560,async build(m){const {glass}=await import('./forms/blackstar.mjs'),K=glass(m.env),g=new T.Group(),f=new Forge(1.5);f.frame(ngon(24,1.0,PI/24),ngon(24,.86,PI/24),-.07,.06,{bevel:.030,cap:0x222946,lip:0x9fb6e8,side:0x12162a,wall:0x0a0c18});for(let i=0;i<8;i++){const a=i*PI/4+PI/8;f.at(...polar(.93,a),.05,0,0,a);f.box(0,0,0,.13,.20,.08,{bevel:.020,side:0x12162a,cap:0x3a4364,lip:0xb8ccf8})}f.at();g.add(f.mesh(K.plate),neon([{points:arc(.850,0,TAU,.05,96),width:1,color:0xbfd8ff},...Array.from({length:8},(_,i)=>({points:arc(.955,i*PI/4+PI/8+.12,i*PI/4+PI/8+PI/4-.12,.065,10),width:.6,color:0xffd890}))],{width:.030,core:.36,power:1.1}));return g}},
@@ -218,7 +210,7 @@ export function createTrophies(renderer,{slow=false}={}){
    await make(jobs.shift());
   }busy=false;
  }
- const GEAR={quantize:['corner'],hexSaw:['saw'],triLaser:['razor'],prismGuard:['shard0','shard1'],eventHorizon:['orbit'],phantomStep:['dial','hand'],bigBang:['girdle','fang'],starWarrior:['collar']};
+ const GEAR={quantize:['corner'],hexSaw:['saw'],triLaser:['razor'],prismGuard:['shard0','shard1'],eventHorizon:['orbit'],phantomStep:[],bigBang:['girdle','fang'],starWarrior:['collar']};
  const api={hold:null,GEAR,
   // ask for something to be ready; the first asked for is the first made
   want(...ids){for(const id of ids){if(!id||shelf.has(id)||making.has(id)||jobs.includes(id)||!(cores[id]||parts[id]))continue;jobs.push(id)}work()},

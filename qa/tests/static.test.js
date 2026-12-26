@@ -77,9 +77,9 @@ test('live analytics keep their consent-safe allow-list and the public save key 
   assert.ok(src.includes("const SAVE_KEY = 'rhythmVoidSave.v1';") && src.includes("const OLD_SAVE_KEY = 'neonOrbitSave.v1';"));
 });
 
-test('every 3D boss module exports a builder and the stage knows all nine', () => {
+test('every 3D boss module exports a builder and the stage knows all ten', () => {
   const stage = text['titans/stage.mjs'];
-  for (const [id, file] of Object.entries({ triarch: 'triarch', vantaPrism: 'prism', eclipseSovereign: 'eclipse', cyberDragon: 'voraxis', ufo: 'visitor', archon: 'archon', mothership: 'mothership', metronox: 'metronox', nullstar: 'nullstar' })) {
+  for (const [id, file] of Object.entries({ triarch: 'triarch', vantaPrism: 'prism', eclipseSovereign: 'eclipse', cyberDragon: 'voraxis', ufo: 'visitor', archon: 'archon', mothership: 'mothership', metronox: 'metronox', kagero: 'kagero', nullstar: 'nullstar' })) {
     assert.ok(new RegExp(id + ":\\(\\)=>import\\('\\./" + file + "\\.mjs'\\)").test(stage), id);
     assert.ok(/export async function create\(/.test(text[`titans/${file}.mjs`]), file);
   }
@@ -319,6 +319,6 @@ test('switching cores in the cockpit never makes or loses charge', () => {
   g.busy(true); assert.strictEqual(g.swapCore('quantize'), false); g.busy(false);
   assert.strictEqual(g.swapCore('bigBang'), false, 'a core that has not been won'); assert.strictEqual(g.swapCore('triLaser'), false);
   g.clear(6); assert.deepStrictEqual(g.now, ['triLaser', 0, true]);
-  g.spend(); g.rift(); g.swapCore('eventHorizon'); assert.deepStrictEqual(g.now, ['eventHorizon', 0, true], 'the Rift stays a permanent destination');
+  g.spend(); g.rift(); g.swapCore('eventHorizon'); assert.deepStrictEqual(g.now, ['eventHorizon', 7, false], 'the Eclipse core is a power like the rest: Rift Break is no part of it');
   g.swapCore('quantize'); assert.deepStrictEqual(g.now, ['quantize', 4, false]);
 });

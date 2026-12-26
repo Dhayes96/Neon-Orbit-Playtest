@@ -57,7 +57,7 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
   const essential = ['index.html','assets/project-zero/footage.mp4','assets/project-zero/poster.jpg','assets/project-zero/score.mp4',
     'assets/void-metal-flight.mp3','assets/rift-v2.webp','hyperdrive/index.html','hyperdrive/vendor/three.module.min.js',
     'rift/index.html','rift/game.js','rift/graveyard3d.mjs',
-    'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/stage.mjs','titans/triarch.mjs',
+    'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/duel.js','titans/dark.js','titans/kagero.mjs','titans/katana.mjs','titans/shore.mjs','titans/blade.mjs','titans/stage.mjs','titans/triarch.mjs',
     'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));

@@ -3,7 +3,7 @@
 // radius of the target. The game is the only clock: everything here is a pure
 // picture of the state it is handed (see `power` in index.html).
 import {turn} from '../hyperdrive/stagehand.mjs';
-import {T,V,PI,TAU,clamp,mix,ease,out,rng,hex,Forge,ngon,sector,neon,halo,rest} from './kit.mjs';
+import {T,V,PI,TAU,clamp,mix,ease,out,rng,hex,Forge,ngon,sector,neon,halo,rest,grow} from './kit.mjs';
 import {metals,parts,sawBlade} from './trophies.mjs';
 
 const LIME=0xb4ff2a,VIOLET=0xb070ff;
@@ -204,21 +204,30 @@ async function spikes(m){
  }};
 }
 // --------------------------------------------------------------- PHANTOM STEP
-// Metronox's dial with you as the hand that will not be read. Every dodge
+// The moon over Kagero's water, cut in two, and its brush circle. Every dodge
 // leaves the moments you skipped hanging in the air, each held for a frame.
 async function phantom(m){
- const {ghost}=await import('../hyperdrive/saucer.mjs');
- const g=new T.Group(),face=new T.Group(),dial=await parts.dial.build(m);await rest();const hands=[parts.hand.build(m),parts.hand.build(m)];
- dial.scale.setScalar(1.86);hands[0].scale.set(1.9,1.75,1.6);hands[1].scale.set(1.5,2.5,1.5);face.add(dial);for(const [i,h]of hands.entries()){const p=new T.Group();h.position.y=.66+.22*i;h.position.z=.06+.05*i;p.add(h);face.add(p);hands[i]=p}
- const hub=new Forge(1.6);hub.rod(V(0,0,-.05),V(0,0,.20),.13,24,{r2:.11,col:0xc89a58});hub.rod(V(0,0,.18),V(0,0,.25),.06,18,{col:glow(0x40e0ff,2)});face.add(hub.mesh(forged(m.gold)));g.add(face);
- const U={t:{value:0},k:{value:0},hit:{value:0}},veil=new T.Mesh(new T.CircleGeometry(1.36,72),sheet(`varying vec3 P;uniform float t,k,hit;void main(){float r=length(P.xy)/1.36,a=atan(P.y,P.x);float ring=0.;for(int i=0;i<3;i++){float u=fract(t*.5+float(i)/3.);ring+=exp(-pow((r-u)*26.,2.))*(1.-u);}float tick=step(.86,cos(a*60.))*smoothstep(.82,.86,r)*smoothstep(1.,.96,r);vec3 c=vec3(.22,.78,1.)*(ring*.20+pow(r,5.)*.22+tick*.35)+vec3(.8,.95,1.)*hit*pow(r,3.)*.35;gl_FragColor=vec4(c*k,.10*k*(1.-r*.4));}`,U));veil.position.z=-.04;veil.renderOrder=4;face.add(veil);
+ const {ghost}=await import('../hyperdrive/saucer.mjs'),{circle,WEAVE}=await import('./katana.mjs'),drop=await grow(WEAVE);
+ const g=new T.Group(),face=new T.Group();let brush;try{brush=circle({red:0xff2448,pale:0xffc8d4})}finally{drop()}await rest();
+ // the moon over its water, and the cut that went through it
+ const U={t:{value:0},k:{value:0},hit:{value:0},gap:{value:0}},moon=new T.Mesh(new T.PlaneGeometry(4.6,4.6),sheet(`varying vec3 P;uniform float t,k,hit,gap;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){vec2 d=normalize(vec2(1.,.62)),m=vec2(-d.y,d.x);float s=dot(P.xy,m),side=s>0.?1.:-1.;vec2 q=P.xy-m*side*gap-d*side*gap*1.7;float cutE=abs(s)-gap;
+   float r=length(q)/1.40;float in1=smoothstep(1.,.985,r)*step(0.,cutE);
+   float sea=n(q*2.1+4.)*.6+n(q*4.7)*.3+n(q*11.)*.1,lamp=smoothstep(-.7,1.25,dot(q/1.40,normalize(vec2(-.55,.85)))+.35*pow(r,3.));
+   vec3 c=mix(vec3(.16,.24,.44),vec3(.78,.90,1.),smoothstep(.30,.72,sea))*in1*(.10+.62*lamp*lamp)*(.42+.58*pow(r,1.6));
+   c+=vec3(.70,.88,1.)*exp(-pow((r-.985)*(r>1.?14.:26.),2.))*step(0.,cutE)*(.35+.75*lamp);
+   c+=vec3(.28,.50,1.)*exp(-max(0.,r-1.)*3.4)*step(1.,r)*.26;
+   float hot=exp(-pow(cutE*(30.-14.*hit),2.))*smoothstep(1.12,.95,length(P.xy)/1.40);c+=mix(vec3(.35,.90,1.),vec3(1.),.5)*hot*(.75+1.8*hit);
+   gl_FragColor=vec4(c*k,clamp(in1*.62,0.,1.)*k);}`,U));moon.renderOrder=4;
+ brush.scale.setScalar(1.66);brush.position.z=.02;brush.renderOrder=5;face.add(moon,brush);g.add(face);
  const past=[0,1,2,3,4].map(()=>{const o=ghost();g.add(o);return o}),TINT=[0xfff0c8,0x46f0ff,0xff4fd0,0x46f0ff,0xff4fd0],HOLD=[1,.95,.82,.62,.40,.20,.08];
  return {group:g,face:true,home:true,pose(s){
-  const {t,age,left,dodge}=s,m=!s.reduced,end=clamp(1-left/.4),grow=spring(clamp(age/.38))*(1-end),q=dodge?dodge.since:9,f=Math.floor(q*24);
-  face.scale.setScalar(Math.max(.001,grow));face.rotation.set(m?-.20+.03*Math.sin(t*.9):0,m?.14*Math.sin(t*.7):0,m?(1-clamp(age/.5))**2*3:0);face.position.z=-.55;
-  // the second hand stops dead on a dodge, then has to catch up
-  const stop=q<.16?t-q:t,tick=Math.floor(stop*2),snap=clamp((stop*2%1)*8);dial.rotation.z=m?-(tick+snap)*TAU/60:0;hands[0].rotation.z=m?-stop*.55:-.6;hands[1].rotation.z=m?-(tick+spring(snap))*TAU/12-(q<.5&&q>.16?(1-(q-.16)/.34)*1.2:0):-2.2;
-  U.t.value=t;U.k.value=ease(.1,.4,age)*(1-end);U.hit.value=q<.3?1-q/.3:0;
+  const {t,age,left,dodge}=s,m=!s.reduced,end=clamp(1-left/.4),size=spring(clamp(age/.38))*(1-end),q=dodge?dodge.since:9,f=Math.floor(q*24);
+  face.scale.setScalar(Math.max(.001,size));face.rotation.set(m?-.08+.03*Math.sin(t*.9):0,m?.10*Math.sin(t*.7):0,0);face.position.z=-.75;
+  // it is whole for a moment, then the cut goes through. Every dodge opens it wider.
+  const cut=ease(.34,.42,age),open=q<.45?(1-q/.45)**2:0;U.t.value=m?t:0;U.k.value=ease(.02,.30,age)*(1-end);U.hit.value=Math.max(open,cut*(1-ease(.42,.85,age)));U.gap.value=(.035*cut+.075*open)*(1-end);
+  const b=brush.u;b.t.value=m?t:0;b.k.value=ease(.10,.55,age);b.power.value=(.46+.5*open)*(1-end);b.hot.value=open*.8;brush.rotation.z=m?t*.22:0;
   past.forEach((o,i)=>{
    if(s.flat)o.show(0);
    else if(q<.34&&dodge){const u=[0,.30,.62,-.34,1.32][i],D=dodge.counter?.95:1.36,x=dodge.dx*D*u,y=dodge.dy*D*u,k=HOLD[Math.min(6,Math.max(0,f-(i===0?0:i===4?0:1)))]*(i===0?1:.72);
@@ -228,21 +237,49 @@ async function phantom(m){
   });
  }};
 }
-// ------------------------------------------------------------------ MILKY WAY
-// What Nullstar was still holding when it broke: a galaxy in the black star's
-// own ring, its blades folded open round it.
-async function galaxy(m){
- const {spiral}=await import('./nullstar.mjs'),g=new T.Group(),o=new T.Group(),ring=await parts.girdle.build(m);await rest();const fangs=[];
- for(let i=0;i<8;i++){const p=new T.Group(),f=await parts.fang.build(m);f.scale.setScalar(i%2?.74:1.05);p.add(f);p.rotation.z=i*PI/4+PI/8;f.position.y=1.28;o.add(p);fangs.push(f)}await rest();
- const a=spiral({arms:2,tint:[.52,.70,1],core:[1,.86,.56],twist:4.8,size:1.12,order:12,fine:1}),b=spiral({arms:3,tint:[1,.42,.80],core:[1,.8,.6],twist:5.6,size:1.0,order:12});
- const star=new T.Mesh(new T.SphereGeometry(.17,28,18),new T.MeshBasicMaterial({color:0xfff6de,toneMapped:false}));const h1=halo(0xffd890,2.4,.9,{order:14}),h2=halo(0xffffff,.95,1,{order:15}),flare=halo(0x9cc4ff,2.6,.6,{x:2.2,y:.10,order:15}),dust=motesRound();
- const tilt=new T.Group();tilt.add(a,b,dust);o.add(ring,tilt,star,h1,h2,flare);g.add(o);
+// --------------------------------------------------------------------- DEVOUR
+// What Nullstar was: a hole with a ring of fire leaning round it, and the star's
+// own blades folded in over the edge like teeth. It opens under the craft.
+async function maw(m){
+ const g=new T.Group(),o=new T.Group();g.add(o);const fangs=[];
+ for(let i=0;i<8;i++){const p=new T.Group(),f=await parts.fang.build(m);f.scale.setScalar(i%2?.62:.92);p.add(f);p.rotation.z=i*PI/4+PI/8;o.add(p);fangs.push(f)}await rest();
+ const U={t:{value:0},k:{value:0},hit:{value:0}},plane=new T.PlaneGeometry(7.4,7.4);
+ // the disc: lapped by itself, brighter where it comes towards you
+ const disc=new T.Mesh(plane,sheet(`varying vec3 P;uniform float t,k,hit;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){float r=length(P.xy)/1.05,a=atan(P.y,P.x);if(r<.92||r>3.4)discard;float w=t*3.4/pow(r,1.5);float s=0.,q=.5;vec2 u=vec2((a+w)*2.2,r*3.6);for(int i=0;i<4;i++){float c=cos(a+w),d=sin(a+w);s+=q*n(vec2(c,d)*pow(2.,float(i))*1.9+r*vec2(3.1,2.3)*pow(1.7,float(i)));q*=.5;}
+   float band=smoothstep(.95,1.12,r)*pow(max(0.,1.-(r-1.)/2.4),1.7),heat=band*(.35+1.7*s*s);heat*=1.+.55*sin(a+.6);heat*=1.+.9*hit;
+   vec3 c=mix(vec3(.42,.14,1.),vec3(1.,.52,.22),smoothstep(2.3,1.25,r));c=mix(c,vec3(1.,.95,.86),smoothstep(.55,1.15,heat));float al=clamp(heat*1.25,0.,1.)*k;gl_FragColor=vec4(c*heat*1.75*k,al*.80);}`,U));
+ const lean=new T.Group();lean.add(disc);lean.rotation.x=-1.24;disc.renderOrder=6;
+ // the hole itself, and the light that never got away from it
+ const hole=new T.Mesh(new T.SphereGeometry(1.0,40,28),new T.MeshBasicMaterial({color:0x000000,fog:false}));hole.scale.z=.30;hole.position.z=-.95;hole.renderOrder=5;
+ const rim=new T.Mesh(plane,sheet(`varying vec3 P;uniform float t,k,hit;void main(){float r=length(P.xy),a=atan(P.y,P.x);float up=.5+.5*sin(a),e=exp(-pow((r-1.030)*(38.-12.*hit),2.)),bow=exp(-pow((r-1.16-.05*up)*(9.5-3.*hit),2.))*(.30+.70*up)*(.72+.28*sin(a*9.+t*2.6)*sin(a*5.-t*1.7)),lo=exp(-pow((r-1.10)*16.,2.))*.35;vec3 c=vec3(1.,.90,.74)*e*(.85+.8*hit)+mix(vec3(1.,.46,.16),vec3(1.,.86,.62),bow)*bow*(1.0+.6*hit)+vec3(.72,.40,1.)*lo;c+=vec3(.34,.14,.70)*exp(-max(0.,r-1.)*1.9)*.42*step(1.,r);gl_FragColor=vec4(c*k,clamp(e,0.,1.)*k*.6);}`,U));rim.position.z=-.62;rim.renderOrder=7;
+ const dust=motesRound();dust.scale.setScalar(2.2);lean.add(dust);o.add(hole,lean,rim);lean.position.z=-.62;
  return {group:g,face:true,home:true,pose(s){
-  const {t,age,left,pulse=0,orb=[0,2.6],shrink=0}=s,m=!s.reduced,k=spring(clamp(age/.5))*(1-shrink*.88);
-  o.position.set(orb[0],orb[1],.2);o.scale.setScalar(Math.max(.001,k)*(1+.08*pulse));ring.rotation.z=m?-t*.35:0;o.rotation.set(m?-.22+.10*Math.sin(t*.6):-.2,m?.22*Math.sin(t*.45):0,m?t*.16:0);
-  tilt.rotation.set(-.62,0,0);a.material.uniforms.time.value=t*2.1;b.material.uniforms.time.value=t*1.3+2;a.material.uniforms.power.value=1.25+.9*pulse;b.material.uniforms.power.value=.45+.5*pulse;
-  star.scale.setScalar(1+.25*pulse+.05*Math.sin(t*9));h1.power((.75+.7*pulse)*(1+shrink));h2.power(.9+pulse);flare.power(.35+.8*pulse+shrink);dust.tick(t);
-  fangs.forEach((f,i)=>{const v=out(.2+i*.03,.6+i*.03,age);f.position.y=mix(.7,1.30,v)+.10*pulse+(m?.03*Math.sin(t*3+i):0);f.rotation.x=(1-v)*1.4})
+  const {t,age,pulse=0,shrink=0,hit=0}=s,m=!s.reduced,k=spring(clamp(age/.5))*(1-shrink*.9);o.scale.setScalar(Math.max(.001,k));U.t.value=m?t:0;U.k.value=ease(0,.3,age);U.hit.value=Math.max(hit,pulse*.8);dust.tick(m?t*2.2:0);
+  lean.rotation.y=m?.12*Math.sin(t*.7):0;
+  fangs.forEach((f,i)=>{const v=out(.10+i*.025,.5+i*.025,age),bite=pulse*.16;f.position.set(0,mix(2.6,1.62,v)-bite+(m?.03*Math.sin(t*2.6+i*1.7):0),-.35);f.rotation.x=mix(1.6,.42,v)+bite*1.6;f.rotation.z=PI});
+ }};
+}
+// ------------------------------------------------------------------- TOTALITY
+// The Sovereign's own eclipse, worn: a black sun behind the craft, its corona
+// longer with everything you feed it, and three bands of the broken crown.
+async function sunless(m){
+ const {band}=await import('./eclipse.mjs'),g=new T.Group();await rest();
+ const U={t:{value:0},k:{value:0},hit:{value:0},light:{value:0}},corona=new T.Mesh(new T.PlaneGeometry(11,11),sheet(`varying vec3 P;uniform float t,k,hit,light;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){float r=length(P.xy)/1.30,a=atan(P.y,P.x);if(r<.97)discard;vec2 c2=vec2(cos(a),sin(a));float s=n(c2*3.1+vec2(t*.12,3.))*.6+n(c2*8.5-vec2(t*.21,1.))*.4,fine=n(c2*26.+vec2(r*.9-t*.7,t*.16));
+   float reach=.16+.34*light+.10*hit,len=reach*(.45+1.9*pow(s,2.2)*(1.+1.3*light));float d=r-1.;
+   float ray=exp(-d/max(.04,len))*(.55+.75*fine),edge=exp(-pow(d*34.,2.))*1.5,glow=exp(-d*2.1)*.20*(1.+light);
+   vec3 c=mix(vec3(1.,.42,.10),vec3(1.,.80,.40),clamp(ray*1.3,0.,1.));c=mix(c,vec3(1.,.97,.88),clamp(ray*1.5-.62+edge,0.,1.));float e=ray*(.85+.7*light+.5*hit)+edge+glow;
+   e*=smoothstep(4.2,2.6,r);gl_FragColor=vec4(c*e*k,clamp(e*.35,0.,.6)*k);}`,U));corona.position.z=-1.0;corona.renderOrder=6;
+ const disc=new T.Mesh(new T.SphereGeometry(1.29,44,30),new T.MeshBasicMaterial({color:0x020104,fog:false}));disc.scale.z=.22;disc.position.z=-1.05;disc.renderOrder=5;
+ const bands=[[1.62,.1,2.2,.12],[1.86,2.5,4.7,.10],[1.74,4.95,6.1,.11]].map(([r,a,b,w],i)=>{const q=band(r,a,b,w,.055,m.gold,{taper:.7}),p=new T.Group(),z=new T.Group();q.rotation.x=PI/2;z.add(q);p.add(z);p.rotation.set([.16,-.20,.10][i],[.12,.16,-.22][i],0);g.add(p);return z});await rest();
+ g.add(disc,corona);
+ return {group:g,face:true,home:true,pose(s){
+  const {t,age,left,light=0,kick=0,hit=0}=s,m=!s.reduced,end=ease(.35,0,left),k=ease(0,.55,age)*(1-end);U.t.value=m?t:0;U.k.value=k;U.hit.value=Math.max(kick,hit*.4);U.light.value=light;
+  const over=1-ease(0,.6,age);disc.position.x=-3.6*over*over;disc.visible=k>.01;disc.scale.setScalar(1+.12*end);disc.scale.z=.22;
+  bands.forEach((b,i)=>{const v=out(.15+i*.10,.65+i*.10,age)*(1-end);b.rotation.z=(m?t*[.34,-.26,.20][i]:0)+(1-v)*2.4;b.scale.setScalar(mix(2.1,1+.05*kick,v));b.visible=v>.02});
  }};
 }
 const motesRound=()=>{const n=140,r=rng(3),p=[],k=[];for(let i=0;i<n;i++){const a=r()*TAU,d=.25+.85*Math.sqrt(r());p.push(Math.cos(a)*d,Math.sin(a)*d,(r()-.5)*.16);k.push(r(),r())}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('k',new T.Float32BufferAttribute(k,2));
@@ -299,7 +336,7 @@ async function collar(m){
   const count={};for(const k of made.values())k.g.visible=false;for(const w of s.wing||[]){const key=w.cls+(w.sq%3),n=count[key]=(count[key]??-1)+1;let k=made.get(key+':'+n);if(!k){k=fighter(w.cls,w.sq,m,hull);g.add(k.g);made.set(key+':'+n,k)}k.fly(w,t)}
  }};
 }
-const RIGS={quantize:cage,hexSaw:saw,sawVolley:volley,triLaser:spikes,prismGuard:crystal,phantomStep:phantom,bigBang:galaxy,starWarrior:collar};
+const RIGS={quantize:cage,hexSaw:saw,sawVolley:volley,triLaser:spikes,prismGuard:crystal,phantomStep:phantom,bigBang:maw,eventHorizon:sunless,starWarrior:collar};
 export {RIGS};
 // ---------------------------------------------------------------- key drawings
 // Three poses of the craft, close to, flattened to four tones and inked. They

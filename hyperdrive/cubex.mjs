@@ -10,6 +10,7 @@ import {preload as armPilots} from './rivals.mjs';
 import {createDirector} from '../titans/stage.mjs';
 import {createTrophies} from '../titans/trophies.mjs';
 import {createGear} from '../titans/gear.mjs';
+import {createBlade} from '../titans/blade.mjs';
 import {createGlass,fetchWorld,keepOnly,onArrival,wake as stir} from './terra.mjs';
 import {tempo,turn} from './stagehand.mjs';
 
@@ -41,7 +42,7 @@ function create(){
  // Boss arenas tint this one rig. Its resting values are restored every frame.
  const resting=[hemi,...lamps].map(l=>[l.color.clone(),l.groundColor?.clone(),l.intensity,l.position.clone()]);
  const rig={scene,hemi,lamps,rest(){[hemi,...lamps].forEach((l,i)=>{const [c,g,p,at]=resting[i];l.color.copy(c);if(g)l.groundColor.copy(g);l.intensity=p;l.position.copy(at)})}};
- let titans=null,gear=null,giant=null,held=false,gloom=0;
+ let titans=null,gear=null,blade=null,drawn=null,cut=null,giant=null,held=false,gloom=0;
  let body=null,realm='',renderRealm=null,worn=null;
  const {ship,animate}=createSaucer();scene.add(ship);
  const wake=slipstream(scene,rhythmBank);let response=0;
@@ -117,9 +118,9 @@ function create(){
  }
  function render(v){
   const set=titans?.mounted?.titan;
-  gear?.pose(scene,cam,ship,held?null:worn,reduced);
+  gear?.pose(scene,cam,ship,held?null:worn,reduced);blade?.pose(scene,cam,ship,held?null:drawn,reduced);
   shine();mirror();
-  titans.shoot(scene,{low:lite,reduced,titan:v?.titan,rush:v?.rush,ink:held?null:worn?.ink},set&&v&&gloom>0?set:null,gloom,renderRealm?.optics||null);
+  titans.shoot(scene,{low:lite,reduced,titan:v?.titan,rush:v?.rush,ink:held?null:cut||worn?.ink},set&&v&&gloom>0?set:null,gloom,renderRealm?.optics||null);
   if(layer.hidden)layer.hidden=false;
  }
  // Project a target ray to the hull's actual depth. This uses the existing
@@ -248,7 +249,7 @@ function create(){
   }
   last={...v,travel,bank:response,at:performance.now()/1000};
   vantage.copy(cam);
-  worn=v.power||null;render(v.kind==='drift'||v.kind==='fall'?null:v);
+  worn=v.power||null;drawn=v.blade||null;cut=v.ink||null;render(v.kind==='drift'||v.kind==='fall'?null:v);
  }
  // The original voyage's aperture and light trails form a depth-tested
  // curtain between the actual pilot craft and the source/destination sky.
@@ -319,7 +320,7 @@ function create(){
     landscape(travel,now);
    },
    release(){
-    live=false;flight=null;gear?.hide();
+    live=false;flight=null;gear?.hide();blade?.hide();
     exit={travel,p:ship.position.clone(),rotation:ship.quaternion.clone(),eye:cam.position.clone(),q:cam.quaternion.clone()};
     scene.remove(effects);
     effects.traverse(o=>{
@@ -446,6 +447,7 @@ function create(){
  try{portrait=sit()}catch(e){console.warn('The craft keeps its painted hull.',e)}
  const trophies=createTrophies(renderer,{slow});
  gear=titans.gear=createGear({renderer,slow,rehearse:g=>titans.rehearse(g,scene,lite)});
+ blade=titans.blade=createBlade({renderer,slow,rehearse:g=>titans.rehearse(g,scene,lite)});
  // Preflight the first shaders before the music starts. Use a tiny hidden
  // viewport, so cold shader compilation cannot stall the first note.
  resize(48,84,true);dials.plain=slow;select('home');for(const o of scene.children)if(o!==body)titans.rehearse(o,scene,lite).catch(()=>{});
@@ -457,7 +459,7 @@ function create(){
  wake.hide();
  // Graphics settings: a lighter world, a thinner air.
  function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(ahead){strike(ahead.body,ahead.frame);ahead=null}if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
- return {pulse:wake.pulse,stir,tempo,fit:(w,h,low)=>{if(!live)resize(w,h,low)},whole:()=>renderRealm?.world.done,lookAhead,get up(){return !!renderRealm?.world.ready||!!renderRealm?.world.failed},effort,detail,slow,titans,get portrait(){return likeness()},card,trophies,gear,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,stir,tempo,fit:(w,h,low)=>{if(!live)resize(w,h,low)},whole:()=>renderRealm?.world.done,lookAhead,get up(){return !!renderRealm?.world.ready||!!renderRealm?.world.failed},effort,detail,slow,titans,get portrait(){return likeness()},card,trophies,gear,blade,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get hall(){return !live&&!last&&titans.seated},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }

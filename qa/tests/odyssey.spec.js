@@ -28,7 +28,7 @@ async function run(page, save = {}) {
   await patient(page);
   // nobody taps in most of these: the run must not run dry before the test is through, however long the machine takes
   await page.evaluate(() => {
-    const end = window.endGame; window.__fed = setInterval(() => { if (state === 'playing' || state === 'bossBattle') energy = 100; }, 8);
+    const end = window.__end = window.endGame; window.__fed = setInterval(() => { if (state === 'playing' || state === 'bossBattle') energy = 100; }, 8);
     window.endGame = function (o) { if (window.__fed && !(o && o.toMenu) && energy <= 0) { energy = 100; return; } return end.apply(this, arguments); };
   });
   await page.click('#startBtn');
@@ -45,11 +45,11 @@ const bot = (page) => page.evaluate(() => { const end = window.endGame;
   energy = 100; const t = clockNow() - startTime;
   for (const n of notes) if (!n.hit && !n.missed && !n.__b && t >= n.hitTime + audioOffset() - .004) { n.__b = 1; handleTap(null, true); break; }
 }, 8); });
-const GIANTS = { triarch: 'triarch', vantaPrism: 'vantaPrism', eclipseSovereign: 'eclipseSovereign', cyberDragon: 'cyberDragon', ufo: 'ufo', archon: 'archon', mothership: 'mothership', metronox: 'metronox', nullstar: 'nullstar' };
+const GIANTS = { triarch: 'triarch', vantaPrism: 'vantaPrism', eclipseSovereign: 'eclipseSovereign', cyberDragon: 'cyberDragon', ufo: 'ufo', archon: 'archon', mothership: 'mothership', metronox: 'metronox', kagero: 'kagero', nullstar: 'nullstar' };
 const enter = (page, id) => page.evaluate((id) => {
-  const at = { triarch: 30, vantaPrism: 40, eclipseSovereign: 50, metronox: 70, nullstar: 100 }[id];
+  const at = { triarch: 30, vantaPrism: 40, eclipseSovereign: 50, metronox: 60, kagero: 70, nullstar: 80 }[id];
   if (at) { stage = at; startBossEncounter(at); return; }
-  if (id === 'mothership') { stage = 55; Fleet.begin(clockNow() - startTime); return; }
+  if (id === 'mothership') { stage = 90; Fleet.begin(clockNow() - startTime); return; }
   startSecretGauntlet({ cyberDragon: 'abyss', ufo: 'planet', archon: 'architect' }[id]);
   doomStage = stage = doomCfg.stages; startDragonEncounter();
 }, id);
@@ -172,14 +172,14 @@ for (const choice of ['Continue', 'Finish']) {
     await page.waitForFunction(() => bossActive && activeBoss.id === 'eclipseSovereign');
     await page.evaluate(() => { bossHealth = 0; defeatBoss(); });
     await expect(page.locator('#rvSovereignWin')).toBeVisible({ timeout: 45000 });
-    expect(await page.evaluate(() => riftEarned())).toBe(true);
+    expect(await page.evaluate(() => [riftEarned(), ownsCore('eventHorizon')]), 'its core, and not Rift Break yet').toEqual([false, true]);
     await page.click(choice === 'Continue' ? '#rvWinContinue' : '#rvWinFinish');
     if (choice === 'Continue') {
       await page.waitForFunction(() => state === 'playing' && stage === 51, null, { timeout: 15000 });
       expect(await page.evaluate(() => [bossActive, TitanStage.on])).toEqual([false, false]);
     } else {
       await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
-      await expect(page.locator('#rvRiftHub')).toBeVisible();
+      await expect(page.locator('#rvRiftHub')).toBeHidden();
     }
     expect(real(errors)).toEqual([]);
   });
@@ -366,7 +366,7 @@ test('Hexatron throws its own blades: they leave the wheel, land on the strike a
 
 test('every core and every power has its picture, and the loadout shows them', async ({ page }) => {
   test.setTimeout(180000);
-  const errors = await boot(page, { save: { bossUnlocks: { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, nullstar: true, fleet: false } } });
+  const errors = await boot(page, { save: { bossUnlocks: { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, kagero: true, nullstar: true, fleet: false } } });
   test.skip(!(await webgl(page)), 'needs WebGL 2');
   await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
   await page.evaluate(() => { const s = RVCubex.trophies; s.want(...ABILITY_ORDER, ...Object.values(s.GEAR).flat(), 'disc'); });
@@ -502,38 +502,42 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
   expect(real(errors)).toEqual([]);
 });
 test('Midnight, Relic and Tempest are won from their bosses, once, and the choice is kept', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(300000);
   const errors = await run(page, { level: 1 });
   expect(await page.evaluate(() => UFOS.map((u) => u.won()))).toEqual([true, true, false, false, false]);
   expect(await page.evaluate(() => { save.craft = 'relic'; const flown = craftFinish(); save.craft = 'saucer'; return flown; }), 'a finish that has not been won is never flown').toBe(0);
-  const eclipse = async () => {
-    await page.evaluate(() => { stage = 50; startBossEncounter(50); });
-    await page.waitForFunction(() => bossActive && activeBoss.id === 'eclipseSovereign', null, { timeout: 60000 });
-    await page.evaluate(() => { bossHealth = 0; defeatBoss(); });
-    await expect(page.locator('#rvSovereignWin')).toBeVisible({ timeout: 60000 });
+  const fall = async (at) => {
+    await page.evaluate((n) => { stage = n; if (n === 90) { Fleet.begin(clockNow() - startTime); return; } startBossEncounter(n); }, at); if (at === 90) await bot(page);
+    await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 150000 });
+    await page.evaluate(() => { window.__said = ''; bossHealth = 0; defeatBoss(); window.__said = bossRewardLabelEl.textContent + ' ' + bossRewardValueEl.textContent; });
+    await page.waitForFunction((n) => !bossActive && stage === n + 1 && state === 'playing', at, { timeout: 90000 });
+    return page.evaluate(() => window.__said);
   };
-  await eclipse();
-  await expect(page.locator('#rvWinUfo')).toContainText('Midnight'); await page.click('#rvWinUfo button');
+  const over = async () => {                                      // a run is over: whatever was won in it is handed over there
+    await page.evaluate(() => { clearInterval(window.__fed); clearInterval(window.__bot); window.__fed = window.__bot = 0; window.endGame = window.__end || window.endGame; });
+    await page.waitForFunction(() => { if (state === 'playing') energy = 0; return state === 'gameover'; }, null, { timeout: 60000 });
+  };
+  // the clock at Stage 60: Midnight, and where the thing in the Abyss answers
+  expect(await fall(60)).toMatch(/Midnight/i);
+  expect(await page.evaluate(() => [UFOS.find((u) => u.id === 'midnight').won(), save.craft, save.dossier.id])).toEqual([true, 'saucer', 'metronox']);
+  expect(await page.evaluate(() => save.dossier.line)).toMatch(/Signal.*four times.*Voraxis/);
+  expect(await fall(60), 'once').not.toMatch(/Midnight/i);
+  await over(); await expect(page.locator('#overUfo')).toContainText('Midnight'); await page.click('#overUfo button');
   expect(await page.evaluate(() => [save.craft, craftFinish()])).toEqual(['midnight', 1]);
-  await page.click('#rvWinContinue'); await page.waitForFunction(() => state === 'playing' && stage === 51, null, { timeout: 90000 });
-  await eclipse(); await expect(page.locator('#rvWinUfo')).toBeHidden(); await page.click('#rvWinFinish'); await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
   // the secret one: its card says what to do and never who has it
   await page.evaluate(() => showScreen('settings'));
   const card = page.locator('#craftGrid [data-ufo=relic]'); await expect(card).toContainText('hidden 9-stage gauntlet'); await expect(card).not.toContainText(/visitor/i);
   await card.click(); expect(await page.evaluate(() => save.craft)).toBe('midnight');
   await enter(page, 'ufo'); await page.waitForFunction(() => bossActive && activeBoss.id === 'ufo', null, { timeout: 60000 });
   await page.evaluate(() => { if (dodge) dodge.legend = { done: true }; bossHealth = 0; defeatBoss(); });
-  await expect(page.locator('#overUfo')).toContainText('Relic', { timeout: 60000 });
+  await expect(page.locator('#overUfo')).toContainText('Relic', { timeout: 60000 }); await page.waitForFunction(() => state === 'gameover', null, { timeout: 60000 });
   await page.evaluate(() => showScreen('settings')); await card.click(); await expect(card).toHaveAttribute('aria-pressed', 'true');
   if (await webgl(page)) expect(await page.evaluate(() => RVCubex.portrait.look)).toBe(2);
-  // the last one there is: the run goes on after it, so it is handed over when that run ends
-  await expect(page.locator('#craftGrid [data-ufo=tempest]')).toContainText('Reach the end of the song');
+  // the last one there is comes from the last boss there is
+  await expect(page.locator('#craftGrid [data-ufo=tempest]')).toContainText('last boss');
   await page.evaluate(() => startGame(false)); await page.waitForFunction(() => state === 'playing', null, { timeout: 60000 });
-  await enter(page, 'nullstar'); await page.waitForFunction(() => state === 'bossBattle' && activeBoss.id === 'nullstar', null, { timeout: 90000 });
-  await page.evaluate(() => { bossHealth = 0; defeatBoss(); }); await page.waitForFunction(() => !bossActive && stage > 100 && state === 'playing', null, { timeout: 60000 });
-  await page.evaluate(() => { clearInterval(window.__fed); window.__fed = 0; });
-  await page.waitForFunction(() => { if (state === 'playing') energy = 0; return state === 'gameover'; }, null, { timeout: 60000 });
-  await expect(page.locator('#overUfo')).toContainText('Tempest'); expect(await page.evaluate(() => save.craft)).toBe('relic');
+  expect(await fall(90)).toMatch(/Star-Fleet Command[\s\S]*Tempest/i);
+  await over(); await expect(page.locator('#overUfo')).toContainText('Tempest'); expect(await page.evaluate(() => save.craft)).toBe('relic');
   const next = await page.context().newPage(); await next.goto(page.url()); await next.waitForFunction(() => typeof craftFinish === 'function' && typeof save === 'object');
   expect(await next.evaluate(() => [save.craft, craftFinish()])).toEqual(['relic', 2]); await next.close();
   expect(real(errors)).toEqual([]);

@@ -282,42 +282,29 @@
     }
     c.restore();
   }
+  // The moon over Kagero's water, cut in two, and the circle it drew in one breath.
   function phantom(c,x,y,r,t,events,moving){
-    const p=part('dial'),q=part('hand'),craft=window.RVCubex?.portrait;
-    if(p&&q){
-      const hit=events.at(-1),age=hit?t-hit.t0:2,flash=moving?sat(1-age/.42):0,R=r*1.62;
-      c.save();c.globalAlpha*=.94;put(c,p,x,y,R,moving?Math.floor(t*2)*tau/60+tau/60*sat((t*2%1)*7):0);c.restore();
-      c.save();c.globalCompositeOperation='lighter';const g=c.createRadialGradient(x,y,R*.30,x,y,R*.72);g.addColorStop(0,'#38e0ff00');g.addColorStop(.92,'#38e0ff20');g.addColorStop(1,'#38e0ff00');dot(c,x,y,R*.72,g);c.restore();
-      // the hands keep its time, not yours
-      const h=(a,L,w)=>{c.save();c.translate(x,y);c.rotate(a);c.drawImage(q.img,-w/2,-L,w,L*1.16);c.restore()};
-      c.save();c.globalAlpha*=.80;h(moving?t*.52:.6,R*.50,R*.17);h(moving?t*3.1+flash*1.2:2.2,R*.70,R*.14);c.restore();
-      // where you were a moment ago
-      if(craft){const dir=hit?Math.atan2(hit.dy,hit.dx):0,w=craft.w*r*.83,z=craft.h*r*.83;
-        for(let i=3;i>0;i--){const d=r*i*(moving?.20+.05*sin(t*2.2)+.42*flash:.25),dx=hit?-cos(dir)*d:-d,dy=hit?-sin(dir)*d:0;
-          c.save();c.globalAlpha*=(.42-i*.10)*(1+.6*flash);c.drawImage(craft.hull,x+dx-w/2,y+dy-z/2,w,z);c.globalCompositeOperation='lighter';c.globalAlpha*=.9;c.drawImage(craft.lights,x+dx-w/2,y+dy-z/2,w,z);
-          c.beginPath();c.ellipse(x+dx,y+dy+r*.04,r*.84,r*.24,0,0,tau);c.strokeStyle='#5ff0ff';c.lineWidth=r*.024;c.stroke();c.restore()}}
-      return;
+    const craft=window.RVCubex?.portrait,hit=events.at(-1),age=hit?t-hit.t0:2,flash=moving?sat(1-age/.42):0,R=r*1.42;
+    const dx=.85,dy=.527,nx=-dy,ny=dx,gap=r*(.05+.10*flash);
+    c.save();c.translate(x,y);
+    for(const s of[-1,1]){
+      c.save();c.beginPath();c.moveTo(-3*r*dx+nx*s*gap,-3*r*dy+ny*s*gap);c.lineTo(3*r*dx+nx*s*gap,3*r*dy+ny*s*gap);c.lineTo(3*r*dx+nx*s*3*r,3*r*dy+ny*s*3*r);c.lineTo(-3*r*dx+nx*s*3*r,-3*r*dy+ny*s*3*r);c.closePath();c.clip();
+      c.translate(s*(nx*gap+dx*gap*1.7),s*(ny*gap+dy*gap*1.7));
+      const g=c.createRadialGradient(-R*.35,-R*.5,R*.1,0,0,R);g.addColorStop(0,'#cfe4ff52');g.addColorStop(.7,'#5a7ab038');g.addColorStop(1,'#16223c70');dot(c,0,0,R,g);
+      c.globalCompositeOperation='lighter';c.beginPath();c.arc(0,0,R,0,tau);c.strokeStyle='#8fc4ff66';c.lineWidth=r*.12;c.stroke();c.strokeStyle='#eaf6ff';c.lineWidth=r*.035;c.stroke();c.restore();
+      c.save();c.globalCompositeOperation='lighter';c.globalAlpha*=.5+.5*flash;line(c,-R*dx+nx*s*gap,-R*dy+ny*s*gap,R*dx+nx*s*gap,R*dy+ny*s*gap,'#dff8ff',r*.03);c.restore();
     }
-    c.save();c.translate(x,y);c.scale(r,r);
-    const hit=events.at(-1),age=hit?t-hit.t0:2;
-    const flash=moving?sat(1-age/.42):0;
-    const dir=hit?Math.atan2(hit.dy,hit.dx):0;
-    c.rotate(moving?dir*flash:0);
-    for(let i=3;i>0;i--){
-      c.save();c.globalAlpha=(.49-i*.1)*(1+flash);
-      c.translate(-i*(.55+flash*.24),.14*i);
-      c.fillStyle='#44c6fc54';c.strokeStyle='#95edff';c.lineWidth=.026;
-      c.beginPath();c.ellipse(0,0,.72,.154,0,0,tau);c.fill();c.stroke();
-      c.beginPath();c.ellipse(0,-.05,.35,.26,0,Math.PI,tau);c.stroke();
-      line(c,-.7,0,.64,0,'#76f3ff',.057);c.restore();
-    }
-    c.rotate(moving?t*.71:0);
-    for(let i=0;i<16;i++){
-      c.rotate(.109);
-      line(c,0,-1.13,0,-(i%4?1.23:1.31),'#e5ae77',i%4?.024:.049);
-    }
-    c.strokeStyle='#ffc47c';c.lineWidth=.033;
-    c.beginPath();c.arc(0,0,1.1,-Math.PI*.5-1.77,-Math.PI*.5);c.stroke();c.restore();
+    c.save();c.globalCompositeOperation='lighter';c.lineCap='round';c.rotate(moving?t*.22:0);
+    for(let i=0;i<7;i++){const q=r*(1.58+i*.034),k=Math.sin(i*2.4)*.16;c.globalAlpha=(.62-.06*Math.abs(i-3))*(1+.4*flash);c.strokeStyle=i===3?'#ff8ca0':'#ff2448';c.lineWidth=r*(.045-.003*i);
+      c.beginPath();c.arc(0,0,q,2.3+k*.3,4.9+k);c.stroke();c.beginPath();c.arc(0,0,q,5.15+k*.2,8.0+k*1.6);c.lineWidth*=.55;c.stroke();}
+    c.restore();c.restore();
+    // where you were a moment ago
+    const dir=hit?Math.atan2(hit.dy,hit.dx):0,w=craft?craft.w*r*.83:0,z=craft?craft.h*r*.83:0;
+    for(let i=3;i>0;i--){const d=r*i*(moving?.20+.05*sin(t*2.2)+.42*flash:.25),ox=hit?-cos(dir)*d:-d,oy=hit?-sin(dir)*d:0;
+      c.save();c.globalAlpha*=(.42-i*.10)*(1+.6*flash);
+      if(craft){c.drawImage(craft.hull,x+ox-w/2,y+oy-z/2,w,z);c.globalCompositeOperation='lighter';c.globalAlpha*=.9;c.drawImage(craft.lights,x+ox-w/2,y+oy-z/2,w,z);}
+      else{c.fillStyle='#44c6fc54';c.strokeStyle='#95edff';c.lineWidth=r*.026;c.beginPath();c.ellipse(x+ox,y+oy,r*.72,r*.154,0,0,tau);c.fill();c.stroke();c.beginPath();c.ellipse(x+ox,y+oy-r*.05,r*.35,r*.26,0,Math.PI,tau);c.stroke();}
+      c.globalCompositeOperation='lighter';c.beginPath();c.ellipse(x+ox,y+oy+r*.04,r*.84,r*.24,0,0,tau);c.strokeStyle='#5ff0ff';c.lineWidth=r*.024;c.stroke();c.restore();}
   }
   function escort(c,x,y,r,t,moving){
     const p=part('collar');
