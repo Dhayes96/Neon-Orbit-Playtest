@@ -2,7 +2,7 @@
 // controller borrows these objects for combat and returns the final pose.
 // Game seconds drive approach distance. Travel never depends on note accuracy.
 import * as T from './vendor/three.module.min.js';
-import {courses,createRealm,dials,nameOf} from './orbits.mjs';
+import {courses,createRealm,dials,landed,nameOf} from './orbits.mjs';
 import {connect} from './run.mjs';
 import {slipstream,tapBank} from './slipstream.mjs';
 import {createSaucer,dress,finishNow,coreNow,TEMPEST} from './saucer.mjs';
@@ -63,7 +63,7 @@ function create(){
   renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
   layer.style.width=w+'px';layer.style.height=h+'px';
  }
- const AFTER={home:'hexatron',hexatron:'triarch',triarch:'vantaPrism',vantaPrism:'eclipseSovereign',eclipseSovereign:'metronox',metronox:'kagero',kagero:'nullstar',nullstar:'mothership',mothership:'home'};
+ const AFTER={home:'hexatron',hexatron:'triarch',triarch:'vantaPrism',vantaPrism:'eclipseSovereign',eclipseSovereign:'metronox',metronox:'kagero',kagero:'nullstar',nullstar:'mothership',mothership:'deep'};
  // One destination is resident at a time, and the next is put up in the wings before it is needed.
  // What a destination owns goes when it goes.
  let ahead=null;
@@ -148,13 +148,14 @@ function create(){
  }
  function orbit(v,travel,fall){
   const course=courses[realm];
-  const r=-travel,glide=ease(r,119,690);
-  const altitude=course?(realm==='vantaPrism'?87:47)*glide:r*(.150+.000150*r)*ease(r,0,90);
-  const arc=ease(r,0,129),wide=cam.aspect>1.07;
+  const free=realm==='deep';                             // nothing below, nothing ahead: she simply hangs there
+  const r=-travel,glide=free?0:ease(r,119,690);
+  const altitude=free?0:course?(realm==='vantaPrism'?87:47)*glide:r*(.150+.000150*r)*ease(r,0,90);
+  const arc=free?0:ease(r,0,129),wide=cam.aspect>1.07;
   const pitch=Math.atan2((wide?4.5:5.1)-.68,(wide?11.2:15.5)+10);
   // Retain the objective above the rhythm target as we track down to
   // its opening. Both position and tangent join the flight camera.
-  const slope=course?mix(pitch,.102+Math.atan2(altitude+4-course.aim*glide,Math.max(115,r-31)),arc):
+  const slope=free?0:course?mix(pitch,.102+Math.atan2(altitude+4-course.aim*glide,Math.max(115,r-31)),arc):
     mix(pitch,.27+Math.atan2(altitude-165,r+985),arc);
   const bank=reduced?0:Math.sin(fall*Math.PI);
   const x=course?glide*(-35+bank*6):arc*(-112*ease(r,140,1180)+bank*11);
@@ -212,9 +213,9 @@ function create(){
   animate(reduced,.28+.58*carry,0,0,still);
   landscape(travel,v.t,lift);
  }
- function outside(v){stir();
+ function outside(v){stir();guest?.away();
   // the next realm is raised while this one is still being played, a little in every pause
-  if(!slow&&(v.stage%10>=8||v.stage%10===0))lookAhead(AFTER[realm]);
+  if(!slow&&AFTER[realm]&&(v.stage%10>=8||v.stage%10===0))lookAhead(AFTER[realm]);
 
   if(live)return;
   select(v.realm||'home');renderRealm?.around?.(false);
@@ -228,12 +229,12 @@ function create(){
   reduced=v.reduced;
   if(actor)actor.visible=false;
   const u=v.u;
-  if(realm!=='home'&&v.kind!=='drift')titans.mount(body,realm,END);
+  if(realm!=='home'&&realm!=='deep'&&v.kind!=='drift')titans.mount(body,realm,END);
   giant=v.titan||null;held=false;sight[0]=v.x;sight[1]=v.y;
   let travel;response=0;
   if(v.kind!=='fall'&&v.kind!=='drift'&&v.kind!=='boss')wake.hide();
   if(v.kind==='drift'){
-   if((v.stage-1)%10>=6&&AFTER[realm]&&!slow)fetchWorld(nameOf(AFTER[realm])).catch(()=>{});   // the next world sets out early
+   if((v.stage-1)%10>=6&&landed(AFTER[realm]||'deep')&&!slow)fetchWorld(nameOf(AFTER[realm])).catch(()=>{});   // the next world sets out early
    travel=v.peek===undefined?approach(v):realm==='home'?-1250+850*v.peek:-680+480*v.peek;
    orbit(v,travel,0);landscape(travel,v.t);
   }else if(v.kind==='fall'){
@@ -354,7 +355,16 @@ function create(){
   scene.remove(actor);actor.material.map.dispose();actor.material.dispose();actor.geometry.dispose();
   actor=null;
  }
- function seat(w,h,yaw,pitch,t,mode){
+ // Someone may come to the window. He is built only when it is nearly time, and tried out before he is seen.
+ let guest=null,asked=false;
+ function invite(){
+  if(asked)return;asked=true;
+  import('../titans/scout.mjs').then(async m=>{const g=await m.createScout({renderer,low:!!lite});g.away();g.craft.visible=true;await titans.rehearse(g.craft,scene,lite);g.away();if(!asked){g.dispose();return}scene.add(g.craft);guest=g})
+   .catch(e=>{console.warn('Nobody came.',e)});
+ }
+ function farewell(){asked=false;if(!guest)return;guest.craft.removeFromParent();guest.dispose();guest=null}
+ function seat(w,h,yaw,pitch,t,mode,visit=null){
+  if(guest&&!visit)guest.away();
   if(live)return;if(!last){if(titans.seat(w,h,yaw,pitch,mode==='pause')){opacity(1);if(layer.hidden)layer.hidden=false}return}
   resize(w,h,last.low);
   cam.position.copy(vantage.position);
@@ -370,14 +380,15 @@ function create(){
   const age=Math.max(0,performance.now()/1000-last.at);
   inspected=reduced?0:age;held=true;renderRealm?.around?.(true);giant=last.titan||null;
   landscape(last.travel,last.t+age,last.kind==='dock'?1:0);
+  if(visit&&guest){cam.updateMatrixWorld();guest.visit(cam,visit)}
   render();
  }
  function opacity(k){const v=k>=1?'':k.toFixed(3);if(layer.style.opacity!==v)layer.style.opacity=v}
  function hide(){
-  if(!live){layer.hidden=true;opacity(1)}
+  guest?.away();if(!live){layer.hidden=true;opacity(1)}
  }
  function reset(){
-  wake.hide();
+  wake.hide();farewell();
   select('home');titans.reset();if(channel)channel.visible=false;orbitOffset=inspected=0;sector=0;last=exit=null;dropBoss();hide();
  }
  titans=createDirector({renderer,cam,resize,saucer:createSaucer,rig,slow});titans.reflect=(s,r)=>mirror(r,s);onArrival((g,live)=>titans.rehearse(g,scene,lite,{live,glass:g.userData.glass}));
@@ -459,7 +470,7 @@ function create(){
  wake.hide();
  // Graphics settings: a lighter world, a thinner air.
  function detail(light,parts){dials.parts=parts;if(dials.lite===light)return;dials.lite=light;if(ahead){strike(ahead.body,ahead.frame);ahead=null}if(!live&&realm&&!last){const r=realm;select('');select(r)}else renderRealm?.terra?.set(light||!!lite)}
- return {pulse:wake.pulse,stir,tempo,fit:(w,h,low)=>{if(!live)resize(w,h,low)},whole:()=>renderRealm?.world.done,lookAhead,get up(){return !!renderRealm?.world.ready||!!renderRealm?.world.failed},effort,detail,slow,titans,get portrait(){return likeness()},card,trophies,gear,blade,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,get realm(){return realm},
+ return {pulse:wake.pulse,stir,tempo,fit:(w,h,low)=>{if(!live)resize(w,h,low)},whole:()=>renderRealm?.world.done,lookAhead,get up(){return !!renderRealm?.world.ready||!!renderRealm?.world.failed},effort,detail,slow,titans,get portrait(){return likeness()},card,trophies,gear,blade,duel,vista,opacity,outside,begin,seat,cross,freezeBoss,dropBoss,hide,reset,invite,get guest(){return guest},get realm(){return realm},
   get ready(){return !renderer.getContext().isContextLost()},
   get pose(){return last},get hall(){return !live&&!last&&titans.seated},get flight(){return flight},end:END,get travel(){return exit?.travel||0}};
 }

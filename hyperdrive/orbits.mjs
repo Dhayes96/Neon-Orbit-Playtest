@@ -3,6 +3,7 @@
 import * as T from './vendor/three.module.min.js';
 
 import {createTerra,createSky,orb,eclipse,maw,raise,motes,mist} from './terra.mjs';
+import {createDeep} from './deep.mjs';
 
 export const courses={
  hexatron:{title:'Hexatron • Foundry',accent:'#68e9ff',haze:0x466c87,room:0x244566,depth:.0063,aim:9},
@@ -99,10 +100,10 @@ const LOOKS={
   dark:{fill:.80,sunCol:[1.5,.62,.72],airLow:[.110,.012,.030],airHigh:[.060,.012,.032],tone:[1.1,.30,.42]},
   rig:[0x9ab8f0,0x1c2844,1.0,0xd8e8ff,1.9,0xffb060,.7,0x4a90ff,.8],
   optics:{bloom:.95,vignette:.31,knee:.61,punch:.29,hue:[1.01,1,1.0],lift:[.003,.005,.010],glass:-11,shine:.45,star:[0,2300,-7660]}},
- mothership:{sky:'mothership',skyGain:1.5,panelGrid:.095,deck:true,deckGrid:.080,movers:[17,18],sun:[.52,.66,.36],sunCol:[1.9,2.1,1.95],airLow:[.014,.044,.029],airHigh:[.020,.050,.038],air:[.0026,.004,30,.20],veil:.50,
+ mothership:{sky:'mothership',skyGain:1.5,later:{sky:'hexatron',gain:.9,tone:[.55,1.0,.62]},panelGrid:.095,deck:true,deckGrid:.080,movers:[17,18],sun:[.52,.66,.36],sunCol:[1.9,2.1,1.95],airLow:[.014,.044,.029],airHigh:[.020,.050,.038],air:[.0026,.004,30,.20],veil:.50,
   far:[['earth',5200,3900,-6800,900,{gain:.5}],['moonlet',-4300,3300,-7600,240]],
   rig:[0xb8ccc0,0x26342c,1.0,0xeefff0,2.0,0xff5040,.6,0x60ff80,.7],
-  optics:{bloom:.90,vignette:.29,knee:.62,punch:.25,hue:[.99,1.01,.99],lift:[.004,.009,.007],glass:-12}},
+  optics:{bloom:.90,vignette:.29,knee:.62,punch:.25,hue:[.99,1.01,.99],lift:[.004,.009,.007],glass:-.6}},
  triarch:{sky:'triarch',skyGain:1.55,stone:'slab',stoneGrid:.052,sun:[-.56,.74,.38],sunCol:[2.1,1.97,1.93],airLow:[.120,.040,.026],airHigh:[.022,.032,.070],air:[.0036,.022,14,.30],heatA:[1,.13,.012],heatB:[1.0,.52,.10],
   far:[['scar',2700,1650,-7600,2050,{turn:.3}],['moonlet',-3300,2300,-8200,260]],
   rig:[0x8f9fd0,0x6a3420,1.2,0xffe6d6,1.9,0xff7a3a,.9,0x8090ff,.5],
@@ -175,10 +176,10 @@ const EXTRAS={
    terra.u.fill.value=1.5-.40*T.MathUtils.smoothstep(travel,-380,30)};
  },
  // The Fleet does not drift. It holds station, and things fly between.
- mothership(group,terra,look,world){
+ mothership(group,terra,look,world,sky){
   motes(group,terra,{count:360,box:[70,46,120],drift:[.4,.15,0],sway:.8,size:.9,color:[.62,1,.40],color2:[.9,1,.92],gain:.9,flicker:.5});
-  const banks=[];for(let i=0;i<24;i++)banks.push([(i%2?1:-1)*(6+i%4*4),-10+i%3,-24-i*33,44,8,.40]);for(let i=0;i<10;i++)banks.push([(i%2?1:-1)*(16+i*9),-9,-860-i*22,96,16,.40]);
-  mist(group,terra,banks,{color:[.12,.24,.17],gain:.5});
+  const banks=[];for(let i=0;i<24;i++)banks.push([(i%2?1:-1)*(6+i%4*4),-10+i%3,-24-i*33,44,8,.40]);for(let i=0;i<12;i++)banks.push([(i%2?1:-1)*(16+i*8),1+i%3*2,-961-i*9,96,18,.36]);
+  mist(group,terra,banks,{color:[.14,.26,.19],gain:.5});
   // the light that stands behind the iris, all round its rim
   const crown=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0}},vertexShader:'varying vec2 p;void main(){p=position.xy*1.75;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:`varying vec2 p;uniform float t;void main(){float r=length(p),a=atan(p.y,p.x),d=r-1.04;float ray=.72+.28*sin(a*56.)*sin(a*23.+t*.12)+.18*sin(a*131.-t*.2);
@@ -187,14 +188,17 @@ const EXTRAS={
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`}));crown.position.set(0,410,-6260);crown.scale.setScalar(1720*1.75);crown.renderOrder=-30;group.add(crown);
-  const darts=[],pickets=[];
-  world.then_(w=>{for(let i=0;i<14;i++)darts.push(w.spawn(17,0,40,-60));for(let i=0;i<4;i++)pickets.push(w.spawn(18,60,40,-60))});
+  const darts=[],pickets=[],gate=[],u=terra.u,was=['sunCol','airLow','airHigh'].map(k=>[k,u[k].value.clone()]),top={sunCol:new T.Color(1.15,1.40,1.12),airLow:new T.Color(.050,.092,.070),airHigh:new T.Color(.030,.058,.046)};
+  world.then_(w=>{for(const m of w.chunks.get(2)||[])gate.push([m,m.position.y]);for(let i=0;i<14;i++)darts.push(w.spawn(17,0,40,-60));for(let i=0;i<4;i++)pickets.push(w.spawn(18,60,40,-60))});
   return (travel,t)=>{
    // threes and fours of them, crossing high over the trench and the anchorage
    darts.forEach((g,i)=>{const w=i>>2,L=900,x=((t*(62+w*9)+w*270)%L+L)%L-L/2,s=w%2?-1:1,z0=travel<-60?-60+w*90:-travel-150-w*46;g.position.set(s*(x-(i&3)*9),34+w*17+(i&3)*2.5+(travel<-60?30:20),z0-(i&3)*8);g.rotation.set(0,s*Math.PI/2,.25*Math.sin(t*.7+w),'YXZ')});
    pickets.forEach((g,i)=>{g.position.set((i%2?1:-1)*(150+i*24),60+i*22,travel<-60?80+i*60:-travel-260-i*70);g.rotation.y=(i%2?-1:1)*.35+.02*Math.sin(t*.2+i)});
-   crown.material.uniforms.t.value=t;
-   terra.u.gain.value=.72;terra.u.fill.value=1.9-.75*T.MathUtils.smoothstep(travel,-300,30)-.50*T.MathUtils.smoothstep(travel,700,900)};
+   const S=T.MathUtils.smoothstep,up=S(travel,790,905),set=S(travel,330,850),dy=-2700*set;
+   crown.material.uniforms.t.value=t;crown.position.y=410+dy;crown.visible=set<.98;for(const [m,y]of gate){m.visible=set<.98;if(m.position.y!==y+dy){m.position.y=y+dy;m.updateMatrix()}}
+   sky.dome.material.uniforms.there.value=up;                              // on her back the sky is another one: darker, and the gate has set behind her
+   for(const [k,c]of was)u[k].value.copy(c).lerp(top[k],up);u.veil.value=.50+.5*up;
+   u.gain.value=.72+.28*up;u.fill.value=1.9-.75*S(travel,-300,30)-.15*up};
  },
  home(group,terra,look,world){
   motes(group,terra,{count:700,box:[70,46,130],drift:[.5,.22,0],sway:1.1,size:.95,color:[.55,.50,.44],color2:[1,.70,.36],gain:.75,flicker:.35});
@@ -303,7 +307,7 @@ function risen(group,id){
  let seed=4839275;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),clock={value:0},points=stars(random,clock);
  const far=look.far.map(q=>orb(...q));if(look.eclipse)far.push(eclipse(clock,...look.eclipse));if(look.maw)far.push(maw(clock,...look.maw));if(look.bands){const [i,R,v]=look.bands;far.push(bands(far[i],R,v))}
  points.renderOrder=-45;group.add(sky.group,points,...far);
- const extra=EXTRAS[id]?.(group,terra,look,world);
+ const extra=EXTRAS[id]?.(group,terra,look,world,sky);
  // one that was ready before anyone looked is simply there; one that comes late comes up out of the dark
  let born=-1,seenAt=0,thick=0,first=0;terra.u.born.value=0;
  function frame(travel,t,reduced,lift,fog){
@@ -328,4 +332,6 @@ function risen(group,id){
 export const hasLook=id=>!!LOOKS[id];
 // how far along its road the owner of a realm waits; a realm with no road is all arena
 export const arenaAt=id=>SPAN[id]?935:0;
-export const createRealm=(group,id)=>risen(group,id);
+export const createRealm=(group,id)=>id==='deep'?createDeep(group,dials):risen(group,id);
+// open space has no land to send for
+export const landed=id=>id!=='deep';

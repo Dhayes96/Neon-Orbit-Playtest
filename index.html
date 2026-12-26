@@ -2608,10 +2608,11 @@ const worlds=[
   {id:'metronox',name:'Metronox',stage:60,accent:'#ffc061'},
   {id:'kagero',name:'Kagero',stage:70,accent:'#ff4a3c'},
   {id:'nullstar',name:'Nullstar',stage:80,accent:'#7fc4ff'},
-  {id:'mothership',name:'The Mothership',stage:90,accent:'#8dff66'}
+  {id:'mothership',name:'The Mothership',stage:90,accent:'#8dff66'},
+  // and past the last guardian, no one's: open space, for as long as the run goes on
+  {id:'deep',name:'Open Space',stage:Infinity,accent:'#8fb4ff',open:true}
 ].map(Object.freeze);
-// After the last of them the road leads home, and then round again.
-const worldFor=stage=>worlds.find(w=>stage<=w.stage)||worlds[Math.floor((stage-1)/10)%worlds.length];
+const worldFor=stage=>worlds.find(w=>stage<=w.stage);
 const catalog=new Map(worlds.map(w=>[w.id,w]));
 // Keep the docked world and its destination resident during transit.
 const atlas=new Map();
@@ -2632,6 +2633,7 @@ function prepare(id='hexatron'){
   atlas.set(id,bank);
   if(atlas.size>2)atlas.delete(atlas.keys().next().value);
   const load=key=>request(bank,key,new URL('assets/space/'+(key==='sky'?'':key+'-')+id+'.webp',document.baseURI).href);
+  if(catalog.get(id).open)return bank.ready=load('sky');
   bank.ready=Promise.all([load('sky'),load('gate'),load('arena'),catalog.get(id).rays&&load('terrain')]).then(([s,g])=>{
     if(s&&g)return true;
     const reserve=root.RVIris?.orbitBackup?.(id);
@@ -3844,13 +3846,27 @@ function createContinuity(){
       noise(H-.12,.5,.08,2200,400,.8,.1);
       const end=(H+1.6)*1000,own=scene;setTimeout(()=>{if(scene===own){scene=null;bus.disconnect();comp.disconnect()}},end+1500);
     }
+    // Someone outside the glass. He is heard a little before he is understood.
+    function caller(what){
+      const ctx=audioCtx;if(!ctx||!masterGain||!save.settings.sfx||ctx.state!=='running')return;
+      const n=ctx.currentTime+.01,out=ctx.createGain();out.gain.value=.62;out.connect(masterGain);
+      const v=(type,a,b,at,len,level,shake=0)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(a,n+at);o.frequency.exponentialRampToValueAtTime(b,n+at+len);g.gain.setValueAtTime(.0001,n+at);g.gain.exponentialRampToValueAtTime(level,n+at+Math.min(.05,len*.3));g.gain.exponentialRampToValueAtTime(.0001,n+at+len);
+        if(shake){const l=ctx.createOscillator(),d=ctx.createGain();l.frequency.value=shake;d.gain.value=a*.035;l.connect(d);d.connect(o.frequency);l.start(n+at);l.stop(n+at+len)}o.connect(g);g.connect(out);o.start(n+at);o.stop(n+at+len+.03)};
+      ({come(){v('sine',1760,660,0,.16,.07);v('sine',620,2100,.34,.16,.07);v('sine',330,622,.72,.95,.10,6.5);v('sine',622,494,1.62,1.1,.07,7);v('sine',62,46,.70,1.4,.16)},
+        touch1(){v('sine',520,1500,0,.10,.11);v('sine',1500,980,.11,.12,.09);v('triangle',300,900,.05,.5,.05,13)},
+        touch2(){v('sine',700,1900,0,.55,.08,9);v('triangle',1320,880,.58,.09,.07);v('triangle',1320,880,.72,.09,.06)},
+        touch3(){v('sawtooth',116,82,0,1.5,.045,5);v('sine',58,41,0,1.9,.24);v('sine',932,880,.10,1.4,.035,4)},
+        took(){v('sawtooth',55,440,0,1.5,.05,8);v('sine',110,1760,0,1.5,.10,11);v('sine',40,82,0,1.5,.26)},
+        go(){for(let i=0;i<7;i++)v('square',2400-i*190,360+i*60,.02+i*.145,.055,.020);v('sine',240,5200,1.02,.34,.09);v('sine',90,34,1.02,.6,.16)}})[what]?.();
+      setTimeout(()=>out.disconnect(),3600);
+    }
     function hush(){
       const s=scene;if(!s)return;scene=null;const now=s.ctx.currentTime;s.bus.gain.cancelScheduledValues(now);s.bus.gain.setTargetAtTime(.0001,now,.09);
       setTimeout(()=>{for(const o of s.live)try{o.stop()}catch{}s.bus.disconnect()},600);
     }
     document.addEventListener('visibilitychange',()=>{hush();play(IrisBridge.visible&&!IrisBridge.engaged)});
     window.addEventListener('pagehide',destroy);
-    return {play,latch,drive,hush,get output(){return bank?.bus},get sources(){return bank?.voices.length||0}};
+    return {play,latch,drive,caller,hush,get output(){return bank?.bus},get sources(){return bank?.voices.length||0}};
   })();
   const CORE_VOICES={
     cubex:'Pass. You are cleared to fly. I was ordered to erase these coordinates. I kept a copy.',
@@ -4025,7 +4041,7 @@ function createContinuity(){
     }
     function course(){
       const dest=FirstJump.destination;
-      return dest?'Next · '+(dest.id==='home'?'The way home':dest.name+'’s realm'):'';
+      return dest?'Next · '+(dest.open?dest.name:dest.name+'’s realm'):'';
     }
     function open(){
       if(!view||visible||state!=='paused'||pauseInfo?.countdownStart||RiftBridge.active)return;
@@ -4141,7 +4157,7 @@ function createContinuity(){
       confirm.disabled=false;
     }
     function close(){
-      cabinSound.play(false);
+      cabinSound.play(false);caller.reset();
       visible=false;drag=null;selectedCore=null;swap=null;eyed=null;act=wash=null;bridge.classList.remove('rv-installing');panel.inert=false;cabinSound.hush();
       panel.hidden=look.hidden=true;
       bridge.classList.remove('show','rv-iris-route','rv-iris-launching');
@@ -4197,8 +4213,8 @@ function createContinuity(){
       if(lastInput!==inputKind)describeCore(view.mode==='pause'&&eyed?eyed:id);
       if(act&&(!rounded()||now-act.at>=(window.RVIris.length?.(act.kind)||4)))installed();
       const soft=wash&&now-wash.at<1?{from:wash.from,to:wash.to,...(reduced()?{k:now-wash.at}:{front:.1+1.75*(1-(1-(now-wash.at))**2)})}:{to:worn??id};
-      const route=view.mode==='pause'?(worldFor(stage)||HOME):FirstJump.source;
-      window.RVIris.draw(ctx,W,H,{mode:view.mode,yaw,pitch,time:performance.now()/1000,t:view.t,
+      const route=view.mode==='pause'?(worldFor(stage)||HOME):FirstJump.source,guest=caller.tick(now);if(!view)return false;
+      window.RVIris.draw(ctx,W,H,{mode:view.mode,yaw,pitch,guest,time:performance.now()/1000,t:view.t,
         ringSnapshot:field,rings:field.rings,notes:field.rings,ability:id,core:{id},
         trophies:rack,swap:swap&&!reduced()&&performance.now()/1000-swap.at<SWAP?{...swap,k:(performance.now()/1000-swap.at)/SWAP}:null,names:view.mode==='pause'&&!order.hidden&&(id=>ABILITIES[id].name),
         note:save.dossier?.line&&!act?{who:spoke(save.dossier.id),line:save.dossier.line,tap:true}:null,
@@ -4229,6 +4245,7 @@ function createContinuity(){
       if(act){if(!e.repeat&&!['Shift','Control','Alt','Meta','Tab'].includes(e.key))installed();e.preventDefault();return true;}
 
       if(code==='Home'||code==='KeyC'){center();e.preventDefault();return true;}
+      if((code==='Enter'||code==='Space')&&e.target===look&&!e.repeat&&caller.touch()){e.preventDefault();return true;}
       if(code==='Escape'||code==='KeyP'){
         e.preventDefault();if(!e.repeat){if(view.mode==='pause')backToPause();else center();}return true;
       }
@@ -4262,6 +4279,39 @@ function createContinuity(){
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       try{look.setPointerCapture(e.pointerId);}catch{}
     });
+    // THE VISITOR. He is a secret, and he keeps to it: only past the crown, only at this window, and only for
+    // someone who has sat here a whole minute with nothing else to do. Left alone, he has his look and goes.
+    // Touched four times, he takes the pilot with him.
+    const caller=(()=>{
+      const WAIT=60,STAY=22;
+      let sat=0,clock=0,at=0,mode='',came=0,left=0,took=0,hit=0,taps=0;
+      const reset=()=>{sat=0;mode='';taps=0;};
+      const solid=()=>!!window.RVCubex?.ready&&!window.RVCubex.slow;
+      const here=()=>solid()?!!window.RVCubex.guest:!!window.RVIris?.stranger?.();
+      function tick(now){
+        const dt=limit(now-at,0,1);at=now;clock+=dt;
+        if(stage<=50||bossActive||runWasDaily||doomMode||committed||pauseInfo?.countdownStart){reset();return null;}
+        if(!mode){
+          sat+=dt;if(sat>WAIT-24&&solid())window.RVCubex.invite();
+          if(sat<WAIT||act||!here())return null;
+          mode='here';came=clock;taps=0;cabinSound.caller('come');buzz([18,60,18]);
+        }
+        const age=clock-came;
+        if(mode==='here'&&(act||clock-(taps?hit:came)>(taps?11:STAY))){mode='goes';left=clock;cabinSound.caller('go');}
+        if(mode==='goes'&&clock-left>1.5){reset();return null;}
+        if(mode==='took'&&clock-took>1.55){reset();followVisitor();return null;}
+        return {age,left:mode==='goes'?clock-left:-1,took:mode==='took'?clock-took:-1,taps,hit:taps?clock-hit:9,calm:reduced()};
+      }
+      function touch(e){
+        if(mode!=='here'||clock-came<1.35)return false;
+        if(e){const r=look.getBoundingClientRect(),q=window.RVIris?.strangerAt?.();if(!q||Math.hypot(e.clientX-r.left-q.x,e.clientY-r.top-q.y)>Math.max(40,q.r*1.2))return false;}
+        if(taps&&clock-hit<.45)return true;                                                                             // he has to land first
+        taps++;hit=clock;buzz(taps>=3?34:14);
+        if(taps>=4){mode='took';took=clock;ensureAudio();cabinSound.caller('took');}else cabinSound.caller('touch'+taps);
+        return true;
+      }
+      return {tick,touch,reset,get here(){return mode==='here'},get present(){return !!mode},get waited(){return sat},set waited(s){sat=s},get clock(){return clock},get touched(){return taps}};
+    })();
     // Which core is under the finger, if a tap here would load it.
     const coreUnder=e=>{if(!visible||act)return null;const r=look.getBoundingClientRect(),id=window.RVIris?.coreAt?.(e.clientX-r.left,e.clientY-r.top)||null;return id==='note'||view?.mode==='pause'&&!order.hidden?id:null};
     look.addEventListener('pointermove',e=>{
@@ -4275,7 +4325,7 @@ function createContinuity(){
     });
     for(const k of ['pointerup','pointercancel','lostpointercapture'])look.addEventListener(k,e=>{
       if(drag?.id!==e.pointerId)return;
-      if(k==='pointerup'&&!drag.moved){const id=coreUnder(e);if(id==='note')speak();else if(id)loadCore(id);else center();}
+      if(k==='pointerup'&&!drag.moved&&!caller.touch(e)){const id=coreUnder(e);if(id==='note')speak();else if(id)loadCore(id);else center();}
       drag=null;
     });
     function practiceTick(t){
@@ -4283,7 +4333,7 @@ function createContinuity(){
         armed=false;if(pauseGame('button'))open();
       }
     }
-    return {cabinSound,capture,open,resume,draw,dispose,key,depart,retry,practiceTick,film,cut,
+    return {cabinSound,caller,capture,open,resume,draw,dispose,key,depart,retry,practiceTick,film,cut,
       get visible(){return visible},get inCockpit(){return visible&&view?.mode==='pause'},
       arm(){armed=true;},get busy(){return !!view},get routeLocked(){return !!view&&view.mode!=='pause'&&!committed;},get engaged(){return committed;},get installing(){return act?.id||null},
       get field(){return field},get pan(){return [yaw,pitch]},get route(){return chosen},get installing(){return act&&act.id}};
@@ -4293,7 +4343,7 @@ function createContinuity(){
     const clamp=x=>Math.max(0,Math.min(1,x));
     const ease=x=>(x=clamp(x),x*x*(3-2*x));
     const eligible=()=>!runWasDaily&&!doomMode&&!Fleet.active&&!Flight.arena;
-    const inRealm=()=>eligible()&&stage>=11&&!!worldFor(stage)&&!Hyper.active&&!FlightBridge.open;
+    const inRealm=()=>eligible()&&stage>=11&&!!worldFor(stage)&&!(worldFor(stage).open&&!shown())&&!Hyper.active&&!FlightBridge.open;   // without 3D, open space is the game's own deep sky
     let phase='base',start=0,end=0,first=null,route=null,win=null;
     let transfer=null,owed=null;                  // owed: a guardian that fell in free flight, whose core is picked up when the flight has faded
     const spatial=()=>!!(window.RVCubex?.ready && eligible() && !Hyper.active && stage>=1);
@@ -4421,13 +4471,6 @@ function createContinuity(){
       win={stage:50,source:worldFor(50),destination,core:entitledCore('eventHorizon')?'eventHorizon':abilityId,x:.5,y:.32};
       phase='equip';first=null;showing(false);return true;
     }
-    // Beyond the last guardian nobody holds the gates: the ship goes from one realm to the next by itself.
-    function hop(t){
-      const source=worldFor(stage-1),destination=worldFor(stage);
-      if(stage<=100||!source||!destination||source===destination||!spatial()||bossActive||state!=='playing')return false;
-      win={stage:stage-1,source,destination,core:abilityId,x:.5,y:.32};phase='equip';
-      return depart(t,destination);
-    }
     function depart(t,dest){
       if(!win||!dest||!['route','equip'].includes(phase))return false;
       if(dest!==win.destination)return false;
@@ -4519,7 +4562,7 @@ function createContinuity(){
       ctx.fillStyle='#dbf8ff';ctx.shadowColor='#010318';ctx.shadowBlur=8;
       const y=Math.min(H*.235,tgt.y-1.85*targetR);
       ctx.font='700 '+Math.min(19,W*.044)+'px system-ui';
-      ctx.fillText(win.destination.id==='home'?win.stage===90?'THE WAY HOME':'THE HOME REALM':win.destination.name.toUpperCase()+'’S REALM',W/2,Math.max(112,y));
+      ctx.fillText(win.destination.name.toUpperCase()+(win.destination.open?'':'’S REALM'),W/2,Math.max(112,y));
       ctx.fillStyle='#9aefff';ctx.font='600 13px system-ui';
       ctx.fillText('Follow the first ring',W/2,Math.max(112,y)+21);
       if(first!==null){
@@ -4532,7 +4575,7 @@ function createContinuity(){
       }
       ctx.restore();
     }
-    return {reset,warm,descend,land,finalDock,dock,begin,onward,hop,depart,step,blocksNote,accept,protects,backdrop,film,front,
+    return {reset,warm,descend,land,finalDock,dock,begin,onward,depart,step,blocksNote,accept,protects,backdrop,film,front,
       get source(){return win?.source},get destination(){return win?.destination},get reward(){return win?.core},get prize(){return win?.prize||null},
       get phase(){return phase},get route(){return route},get arrival(){return first},get owed(){return !!owed},
       get spatial(){return shown()},
@@ -4854,6 +4897,19 @@ function field(c,w,h,v){
 const own=id=>id&&id!=='none'&&(window.RVCubex?.trophies?.core(id)?.rgb||cores[id]?.base)||null;
 // Cores that are in view and can be touched, in the scene's own pixels.
 const zones=[];
+// The one outside the window, where the machine cannot build him: his picture, moved by hand.
+let stranger=null;
+function visitor(p,w,h,v){
+ const img=load('visitor');if(!img)return;const t=v.age,still=v.calm?0:1,near=ease(0,1,t/1.4),STOP=[[.34,.30],[.70,.22],[.52,.32],[.29,.19],[.68,.33]],i=Math.floor(Math.max(0,t-1.5)/2.9),k=1-(1-clamp((t-1.5)/2.9-i,0,.24)/.24)**3,A=i?STOP[(i-1)%5]:[.5,.28],B=STOP[i%5];
+ let x=blend(A[0],B[0],k)*w,y=blend(A[1],B[1],k)*h,s=Math.min(w*.46,h*.34)*blend(.03,1,near),a=still*(.05*Math.sin(t*1.1)+(B[0]-A[0])*k*(1-k)*2.2),o=1;y+=still*Math.sin(t*1.9)*h*.008;
+ if(v.taps&&v.hit<1){const j=Math.sin(Math.PI*v.hit);y-=j*h*.05;a+=v.taps===2&&still?TAU*ease(0,.7,v.hit):0;s*=1+.12*j}
+ if(v.taps>=3){const j=v.taps===3?ease(0,1,v.hit):1;x=blend(x,w*.5,j);y=blend(y,h*.30,j);s*=1+.35*j}
+ if(v.took>=0){s*=1+v.took*1.6}
+ if(v.left>=0){const q=clamp((v.left-1.05)/.34);x+=still*(Math.sin(t*61)*w*.02*(1-q))+q*q*w;y-=q*h*.4;s*=1-.9*q;o=1-q}
+ p.save();p.globalAlpha=o;p.translate(x,y);p.rotate(a);p.drawImage(img,-s*.5,-s*.5*img.height/img.width,s,s*img.height/img.width);p.restore();
+ if(v.took>=0){p.save();p.globalAlpha=clamp(v.took/1.5);p.fillStyle='#d8c4ff';p.fillRect(0,0,w,h);p.restore()}
+ stranger={x,y,r:s*.42};
+}
 const coreAt=(x,y)=>{let best=null,near=1;for(const z of zones){const d=Math.hypot(x-z.x,y-z.y)/z.r;if(d<near){near=d;best=z.id}}return best};
 const shelfLight=v=>[...Array.from({length:6},(_,i)=>own(v.trophies?.[i])),null,own(v.core?.id)];
 const base=new URL('./assets/',document.baseURI);
@@ -4904,7 +4960,7 @@ function prepare(){
  }).catch(degraded);
 }
 const skyId=id=>!id||id==='home'?'shard-belt':id;
-const LATE=new Set(['metronox','kagero','nullstar','mothership']);           // these have one sky, near and far
+const LATE=new Set(['metronox','kagero','nullstar','mothership','deep']);           // these have one sky, near and far
 function orbit(id){
  if((window.RVRealm.isGate(id)||LATE.has(id))&&!reserve['orbit-'+id])return load(id);
  return load('orbit-'+id);
@@ -4958,7 +5014,7 @@ function draw(c,W,H,v){
    (requested===window.RVCubex.realm||v.mode==='launch');
  const rt=v.reducedMotion?0:num(v.time);
  const key=[w,h,v.yaw,v.pitch,v.mode,requested,v.wear?.to,v.core?.id,v.reducedMotion,version,v.trophies?.join()].join(':');
- const live=!!v.act&&!!renderer&&!failed,change=lastState!==key||!!v.swap||!!v.act||v.wear?.front!==undefined||v.wear?.k!==undefined;
+ const live=!!v.act&&!!renderer&&!failed,change=lastState!==key||!!v.swap||!!v.act||!!v.guest||v.wear?.front!==undefined||v.wear?.k!==undefined;
  // Direct look input is never rate-limited. The slow idle movement can be.
  if(!change && (v.reducedMotion || rt-lastFrame<.031 ||
    (failed&&v.core?.id==='none')))return true;
@@ -4984,7 +5040,7 @@ function draw(c,W,H,v){
  if(!baked && (change || rt-lastGPU>((v.low||slow>=4)?.128:.046))){
    lastGPU=rt;
    try {
-     if(lunar&&v.mode!=='dock'&&v.mode!=='launch'){if(hall&&v.hall===null)window.RVCubex.hide();else window.RVCubex.seat(w,h,...gaze,rt,v.mode);}   // still on its way: dark
+     if(lunar&&v.mode!=='dock'&&v.mode!=='launch'){if(hall&&v.hall===null)window.RVCubex.hide();else window.RVCubex.seat(w,h,...gaze,rt,v.mode,v.guest);}   // still on its way: dark
      info=renderer.draw(w,h,Math.min(dpr,Math.sqrt((v.low?610000:1110000)/(w*h))),route,rt,...gaze,v.wear,lunar?'inside':'all',planet,deck,v.mode,shelfLight(v),live?v.act:null);
      if(v.mode==='dock'&&v.core?.id&&!v.low&&asked!==v.core.id){asked=v.core.id;renderer.ready(asked).catch(()=>{});}}
    catch(e){console.warn('Iris Bridge is using its layered view.',e);degraded();baked=true;}
@@ -4995,7 +5051,7 @@ function draw(c,W,H,v){
    // Keep the existing world on screen even while the cabin module
    // loads on the first manual pause. Do not flash the legacy sky.
    const liveSky=!!lunar&&!failed;
-   if(liveSky&&baked&&!(hall&&v.hall===null))window.RVCubex.seat(w,h,0,0,rt,v.mode);
+   if(liveSky&&baked&&!(hall&&v.hall===null))window.RVCubex.seat(w,h,0,0,rt,v.mode,v.guest);
    stage.parentElement.classList.toggle('rv-live-world',liveSky);
    layer.hidden=baked;shell.hidden=!baked;
    stage.dataset.route=requested;
@@ -5025,6 +5081,7 @@ function draw(c,W,H,v){
  if(info?.p){scenery(p,w,h,v,info,rt);lastState='';frames++;return true;}
  const project=baked?null:seatLens(w,h,v.yaw,v.pitch);
  if(v.mode==='pause')field(p,w,h,v,project);
+ stranger=null;if(v.guest){const g=lunar&&window.RVCubex.guest;if(g)stranger={x:g.spot[0]*w,y:g.spot[1]*h,r:g.spot[2]*w};else visitor(p,w,h,v.guest)}
  // Project the actual six cast dial centres in cabin.mjs into the
  // rotating eye. The live collection is derived only from saved unlocks.
  if(project&&v.trophies){
@@ -5150,7 +5207,7 @@ function scenery(p,w,h,v,info,t){
 }
 let asked=null;
 const kit=()=>renderer?.lengths;
-root.RVIris=Object.freeze({draw,coreAt,
+root.RVIris=Object.freeze({draw,coreAt,strangerAt:()=>stranger,stranger:()=>!!load('visitor'),
  // can the cabin stage it, how long is it, when does each beat fall, and: this core may be next
  round:()=>!!renderer&&!failed&&!layer?.hidden,length:kind=>kit()?.length[kind],beat:(kind,k)=>kit()?.when(kind,k),ask:id=>{renderer?.ready(id).catch(()=>{})},
  drawRoute:flight,hide,drawCore,prewarm,homeOrbit:()=>load('orbit-shard-belt'),orbitBackup:id=>reserve['orbit-'+id]||null, get frames(){return frames}});
@@ -9381,8 +9438,6 @@ root.RVIris=Object.freeze({draw,coreAt,
   // Seconds of accumulated realm time before the West Side signal appears.
   // Measured from entering realm mode, never from page load.
   const WEST_SIDE_BOSS_DELAY = 60;
-  let realmTimeTotal = 0;           // accumulated realm seconds this run
-  let realmPlanet = null;           // {x, y, r, taps, born} once revealed
 
   // ---- ABILITY runtime state (v2.7 "Boss Core") ----
   // One unified model: every ability is hold-to-activate, has a stage-based
@@ -9862,7 +9917,6 @@ root.RVIris=Object.freeze({draw,coreAt,
       abActive = false; abUsesLeft = 0; abBossDmgLeft = 0; abUntil = 0;
       bangBolts = []; bangBlast = null; bangPulse = 0;
       abHoldStart = 0; abHoldProgress = 0; abFlash = 0; abUsedThisRun = false; abHeld = 0;
-      sovereignHitsRun = 0; riftWakeUntil = 0;
       abReady = false;
       abStagesLeft = tune ? tune.stages : 0;
       prismShards = []; realmMusicOn = false; realmSnap = 0; abLoopTimer = 0;
@@ -10023,7 +10077,6 @@ root.RVIris=Object.freeze({draw,coreAt,
     doomMode = false;
     doomStage = 0;
     doomCfg = null;
-    realmPlanet = null;
     if (doomPrev) {
       save.settings.musicVibe = doomPrev.vibe;
       save.settings.autoMatchVibe = doomPrev.autoMatch;
@@ -10472,7 +10525,6 @@ root.RVIris=Object.freeze({draw,coreAt,
     bpm = stageBpmTarget();   // RV-01: exact tempo before any note is planned
     nextBeatTime = nowT + leadTime + 0.2;
     realignMusic(nextBeatTime);
-    if (stage > 100 && stage % 10 === 1 && !doomMode && !runWasDaily) FirstJump.hop(nowT);   // no guardian stands between these realms
   }
 
   function registerHit() {
@@ -11274,9 +11326,6 @@ root.RVIris=Object.freeze({draw,coreAt,
   }
   let prismShards = [];
 
-  // Land the level-50 core’s shots over a run to find the original hidden Visitor route.
-  let sovereignHitsRun = 0, riftWakeUntil = 0;
-  const HORIZON_VISITOR_AT = 40;
   let realmMusicOn = false, realmSnap = 0;
 
   // ---- Big Bang: ignite, detonate on the beat, solar flares, finale ----
@@ -19038,15 +19087,6 @@ void main(){
     for (const s of prismShards) { s.r += dt * 420; s.life -= dt * 1.2; }
     if (prismShards.length) prismShards = prismShards.filter(s => s.life > 0);
 
-    // The Visitor still counts actual song hits in the 30 s after each trip.
-    if (abilityId === 'eventHorizon' && state === 'playing' && !RiftBridge.active && !Hyper.active && !Fleet.active && t < riftWakeUntil) {
-      if (!realmPlanet && !doomMode && sovereignHitsRun >= HORIZON_VISITOR_AT) {
-        realmPlanet = { x: W * 0.74, y: H * 0.24, r: Math.min(W, H) * 0.085, taps: 0, born: t };
-        showToast('SOMETHING IS OUT THERE', '#5ef2ff');
-        if (save.settings.sfx) { [131, 165, 196].forEach((f, i) => tone(f, 0.5, 'sine', 0.05, i * 0.14)); }
-        buzz([30, 40, 30]);
-      }
-    }
     if (!abActive) return;
     abilityLoopSound(dt);
 
@@ -19142,7 +19182,6 @@ void main(){
     abUsesLeft = 0; abBossDmgLeft = 0; abUntil = 0;
     prismShards = []; prismFans = []; prismFlash = 0;
     realmMusicOn = false; realmMusicMix = 0; realmSnap = 0;
-    realmTimeTotal = 0; realmPlanet = null;
     abLoopTimer = 0; Dark.clear(); clearTimeout(lastWordsTimer); $('lastWords').hidden = true; hundredDue = false;
     guardBreakFlash = 0;
     coreCapture = null;
@@ -19637,7 +19676,6 @@ void main(){
     if (Hyper.active) { Hyper.tap(e); return; }      // Hyperdrive: a tap steers, it never judges a ring
     if (Flight.arena) return;                        // the boss finale: you fly, the guns fire themselves
     if (state === 'playing' && (FirstJump.protects(clockNow()-startTime))) return;
-    if (!fromKey && realmPlanetTap(e)) return;        // a tap on the hidden Visitor is not a rhythm judgement
 
     ensureAudio();
     checkAudioUnlocked();
@@ -19694,7 +19732,6 @@ void main(){
     }
 
     // --- hit! ---
-    if (abilityId === 'eventHorizon' && state === 'playing' && t < riftWakeUntil && !doomMode) sovereignHitsRun++;
     bestNote.hit = true;
     combo += 1;
     maxCombo = Math.max(maxCombo, combo);
@@ -19773,26 +19810,6 @@ void main(){
   // Hold the inner target (or hold Space) ~500ms to activate the equipped boss
   // core. Quick taps/presses always remain plain rhythm hits: the hold timer is
   // tracked separately and never consumes or blocks a tap.
-  // SECRET: after a trip, tapping the Visitor's craft four times
-  // follows it to the Contact gauntlet. Handled before ability holds.
-  function realmPlanetTap(e) {
-    if (abilityId !== 'eventHorizon' || !realmPlanet || doomMode || state !== 'playing') return false;
-    if (!e || typeof e.clientX !== 'number') return false;
-    const { x: px, y: py } = canvasPoint(e);
-    if (Math.hypot(px - realmPlanet.x, py - realmPlanet.y) > realmPlanet.r * 1.9) return false;
-    realmPlanet.taps++;
-    createBurst(realmPlanet.x, realmPlanet.y, '#ffd76b', 18, 1.1);
-    tone(220 + realmPlanet.taps * 70, 0.12, 'sine', 0.05);
-    buzz(realmPlanet.taps >= 3 ? 30 : 14);
-    if (realmPlanet.taps >= 4) {
-      const wasRealm = abActive;
-      realmPlanet = null;
-      if (wasRealm) endAbility('travel');
-      startSecretGauntlet('planet');
-    }
-    return true;
-  }
-
   function abilityHoldBegin(e) {
     if (Hyper.active || Flight.arena ) return;
     if (!(state === 'playing' || state === 'bossBattle')) return;
@@ -20216,6 +20233,16 @@ void main(){
     }
     disarmQuit();
     quitRunToMenu();
+  }
+  // Taken by the Visitor: the run is put away with its score, like any other, and the way he came is open.
+  function followVisitor() {
+    if (state !== 'paused' || !pauseInfo) return;
+    ensureAudio(); kickAudio(); tryResumeAudio(true);
+    state = pauseInfo.from;
+    pauseInfo = null;
+    pauseOverlayEl.classList.remove('show', 'counting');
+    endGame({ toMenu: true });
+    startSecretGauntlet('planet');
   }
   function quitRunToMenu() {
     if (state !== 'paused' || !pauseInfo) return;
@@ -22502,48 +22529,6 @@ void main(){
     fxSafe(() => drawPhantomFX(t));
   }
 
-  // SECRET: the Visitor's craft. It comes looking once Event Horizon has swallowed
-  // enough rings in a run; tap it four times while the horizon is open to follow it.
-  function drawVisitorCraft(t) {
-    const pl = realmPlanet;
-    if (!pl) return;
-    const age = Math.min(1, (t - pl.born) / 2.2);
-    const pr = pl.r * age;
-    ctx.save();
-    ctx.globalAlpha = age;
-    ctx.translate(pl.x, pl.y + Math.sin(t * 1.6) * pr * 0.08);
-    ctx.globalCompositeOperation = 'lighter';
-    const ug = ctx.createRadialGradient(0, pr * 0.35, 0, 0, pr * 0.35, pr * 2.4);
-    ug.addColorStop(0, 'rgba(94,242,255,0.45)');
-    ug.addColorStop(0.55, 'rgba(183,107,255,0.18)');
-    ug.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = ug;
-    ctx.beginPath(); ctx.ellipse(0, pr * 0.35, pr * 2.4, pr * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(10,16,30,0.96)';
-    ctx.strokeStyle = '#5ef2ff'; ctx.shadowColor = '#5ef2ff'; ctx.shadowBlur = 16; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-pr * 1.15, 0);
-    ctx.quadraticCurveTo(-pr * 0.55, pr * 0.5, 0, pr * 0.55);
-    ctx.quadraticCurveTo(pr * 0.55, pr * 0.5, pr * 1.15, 0);
-    ctx.quadraticCurveTo(pr * 0.55, -pr * 0.34, 0, -pr * 0.38);
-    ctx.quadraticCurveTo(-pr * 0.55, -pr * 0.34, -pr * 1.15, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(94,242,255,0.28)';
-    ctx.beginPath(); ctx.ellipse(0, -pr * 0.36, pr * 0.42, pr * 0.34, 0, Math.PI, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 10;
-    for (let i = 0; i < 6; i++) {
-      const ang = t * 1.4 + i / 6 * Math.PI * 2;
-      ctx.fillStyle = (i % 2) ? '#e8fbff' : '#b76bff';
-      ctx.beginPath(); ctx.arc(Math.cos(ang) * pr * 0.95, Math.sin(ang) * pr * 0.2, 2.2, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.shadowBlur = 0;
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i < pl.taps ? '#5ef2ff' : 'rgba(255,255,255,0.22)';
-      ctx.beginPath(); ctx.arc(-pr * 0.6 + i * pr * 0.4, pr * 1.05, 3.2, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
 
   // ================= SECRET WORLDS (v0.4) =================
   // The three secret gauntlets each get their own place instead of the space sky:
@@ -26158,7 +26143,6 @@ void main(){
     }
     if (!FirstJump.spatial && !TitanStage.covers && !WorldFX.kindFor(theme.id)) fxSafe(() => Warp.draw(tgt.x,tgt.y,1));
     fxSafe(() => TitanStage.streaks(t));
-    if (realmPlanet && !TitanStage.covers) drawVisitorCraft(t);
     if (Fleet.alliesOn) fxSafe(() => Fleet.drawAlliesBack(t));   // Star-Warrior's mothership, behind the boss
     if (dodge && dodge.legend) fxSafe(() => dodgeDrawLegend(t, 'back'));   // a secret boss's legend: the world goes dark round it
     if (bossActive && state === 'bossBattle' && !TitanStage.on) fxSafe(() => ArenaEcho(t));
@@ -26530,10 +26514,6 @@ void main(){
       resetRhythmKey();
       if(!document.hidden)try{window.focus()}catch{}
       if(s.mode==='run' || s.mode==='pause') {
-        if(s.ready && pauseInfo) {
-          // A Visitor can spawn on the same real-hit requirement as v7.
-          riftWakeUntil=pauseInfo.at-startTime+30;
-        }
         if(state==='paused' && !document.hidden){
           $('pauseResumeBtn').focus({preventScroll:true});
           if(s.mode==='run')requestResume();
