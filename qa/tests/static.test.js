@@ -304,7 +304,7 @@ test('switching cores in the cockpit never makes or loses charge', () => {
   const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), cut = (a, b) => { const i = page.indexOf(a), j = page.indexOf(b, i); assert.ok(i > 0 && j > i, a); return page.slice(i, j); };
   const run = new Function(`let abilityId='quantize',abHeld=0,abStagesLeft=4,abReady=false,abActive=false,abUsedThisRun=false,abUsesLeft,abBossDmgLeft,abUntil,abHoldStart,abHoldProgress,abFlash,abLoopTimer,riftOpen=false;
     const T={quantize:{stages:4},hexSaw:{stages:5},triLaser:{stages:6},eventHorizon:{stages:7}},save={},owned=new Set(['quantize','hexSaw','triLaser','eventHorizon']);
-    const entitledCore=id=>owned.has(id),tuningFor=id=>T[id]||null,abTuning=()=>tuningFor(abilityId),riftEarned=()=>riftOpen,persist=()=>{},updateAbilityHud=()=>{},Fleet={prewarm(){}},showToast=()=>{},tone=()=>{},theme={},ABILITIES=new Proxy({},{get:()=>({name:''})}),bossActive=false,state='levelup',$=()=>null;
+    const entitledCore=id=>owned.has(id),tuningFor=id=>T[id]||null,abTuning=()=>tuningFor(abilityId),riftEarned=()=>riftOpen,persist=()=>{},updateAbilityHud=()=>{},Fleet={prewarm(){}},Duel={keep(){}},showToast=()=>{},tone=()=>{},theme={},ABILITIES=new Proxy({},{get:()=>({name:''})}),bossActive=false,state='levelup',$=()=>null;
     ${cut('  function swapCore(id){', '  // Original beatless pad.')}
     ${cut('  function tickAbilityStages(fromBoss) {', '  // betweenStages:')}
     return {swapCore,clear:n=>{while(n--)tickAbilityStages()},spend(){abReady=false;abHeld=0;abStagesLeft=abTuning().stages},busy(v){abActive=v},rift(){riftOpen=true},save,get now(){return [abilityId,abStagesLeft,abReady]}};`);

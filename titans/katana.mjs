@@ -3,71 +3,71 @@
 // on its guard: the edge faces +x, the point is up, and the script cut into the
 // steel is the same one that runs round the Relic.
 import {T,V,PI,TAU,clamp,mix,hex,Forge,rest,noiseField,dataMap,once} from './kit.mjs';
+import {script,lamp} from './relic.mjs';
 
-const BACK=u=>-.098*u*u,WIDE=u=>mix(.092,.070,u);              // how far it bends back, how broad it is
-const WRITING=`
- float kHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
- float kLetter(vec2 q,float id){
-  float d=9.;for(int i=0;i<4;i++){float j=float(i);vec2 a=floor(vec2(kHash(vec2(id,j)),kHash(vec2(id,j+9.)))*3.)-1.,b=floor(vec2(kHash(vec2(id+4.,j)),kHash(vec2(id+7.,j+3.)))*3.)-1.;a*=vec2(.24,.33);b*=vec2(.24,.33);vec2 e=b-a,w=q-a;float k=clamp(dot(w,e)/max(dot(e,e),1e-4),0.,1.);d=min(d,length(w-e*k));}
-  return min(d,abs(length(q-vec2(0.,(kHash(vec2(id,21.))-.5)*.3))-.10));}`;
-// Folded steel, polished in two finishes, with the light coming up out of the cuts.
-export function bladeSteel(env,{ink=0x49dcff,edge=0xdff8ff,shine=1.7,letters=11,cut=.0034,tone=0x9aa6b6}={}){
- const u={ink:{value:hex(ink).convertLinearToSRGB()},rim:{value:hex(edge).convertLinearToSRGB()},lit:{value:1},run:{value:0},keen:{value:.5}};
+const BACK=u=>-.105*Math.pow(u,1.8),WIDE=u=>mix(.104,.084,u),DEEP=u=>mix(.0150,.0112,u);              // how far it bends back, how broad, how thick
+// The cross-section, from the edge (+.5) to the spine (-.5): the bevel, the ridge, and the long groove the letters are cut in.
+const X=[.5,.20,-.08,-.115,-.165,-.375,-.420,-.455,-.5,-.455,-.420,-.375,-.165,-.115,-.08,.20],Z=[0,.60,1,1,.50,.46,.94,.88,0,-.88,-.94,-.46,-.50,-1,-1,-.60];
+const LETTERS=30;
+// Folded steel, polished in two finishes: grain like water in the flat, a bright mist where the hard edge begins,
+// and the script running down its groove with the light coming up out of the cuts.
+export function bladeSteel(env,{ink=0x49dcff,edge=0xdff8ff,shine=1.9,tone=0xa4b0c0,seed=5}={}){
+ const u={ink:{value:hex(ink).convertLinearToSRGB()},rim:{value:hex(edge).convertLinearToSRGB()},lit:{value:1},run:{value:0},keen:{value:.5},runes:{value:script(LETTERS,seed)}};
  const m=new T.MeshStandardMaterial({color:tone,metalness:1,roughness:.2,envMap:env,envMapIntensity:shine,fog:false});
  m.userData.u=u;
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u);
   s.vertexShader='varying vec3 vB;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvB=position;');
-  s.fragmentShader='varying vec3 vB;uniform vec3 ink,rim;uniform float lit,run,keen;\n'+WRITING+'\n'+s.fragmentShader
+  s.fragmentShader='varying vec3 vB;uniform vec3 ink,rim;uniform float lit,run,keen;uniform sampler2D runes;\nfloat kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float kn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kh(i),kh(i+vec2(1.,0.)),f.x),mix(kh(i+vec2(0.,1.)),kh(i+vec2(1.,1.)),f.x),f.y);}\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
-    float bu=clamp(vB.y,0.,1.),bw=mix(.092,.070,bu),bs=(vB.x+.098*bu*bu)/bw;
-    float temper=.33+.030*sin(bu*61.)+.022*sin(bu*143.+1.7)+.018*sin(bu*331.+.4),hard=smoothstep(temper-.018,temper+.03,bs);
-    float grain=.5+.5*sin(bu*240.+sin(bs*31.+bu*17.)*3.);
-    diffuseColor.rgb*=mix(.60+.08*grain,1.25,hard);
-    // the script: one letter after another, from the guard towards the point
-    float cell=bu*${letters.toFixed(1)},cid=floor(cell)+11.;vec2 lq=vec2((bs-.085)*1.10,(fract(cell)-.5)*1.30);
-    float ld=kLetter(lq,cid)*bw,lw=fwidth(vB.x)+fwidth(vB.y)*.5+1e-5,inside=step(.025,bu)*step(bu,.90);
-    float cutIn=(1.-smoothstep(${cut.toFixed(4)},${cut.toFixed(4)}+lw*1.1,ld))*inside,soft=exp(-ld*150.)*inside;
-    float wave=.55+.45*pow(.5+.5*sin(bu*9.-run*3.2),3.);
-    diffuseColor.rgb*=1.-.8*cutIn;`)
-   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(.13,.36,hard)+.03*grain;')
+    float bu=clamp(vB.y,0.,1.),bw=mix(.104,.084,bu),bs=(vB.x+.105*pow(bu,1.8))/bw;                       // -.5 the spine, +.5 the edge
+    float temper=.235+.030*sin(bu*47.)+.022*sin(bu*113.+1.7)+.050*(kn(vec2(bu*64.,3.))-.5),hard=smoothstep(temper-.010,temper+.030,bs),haze=exp(-pow((bs-temper)/.028,2.));
+    float wood=kn(vec2(bu*34.,bs*7.+kn(vec2(bu*9.,1.))*3.)),fold=abs(fract(wood*5.+kn(vec2(bu*160.,bs*30.))*.35)-.5)*2.,fine=kn(vec2(bu*900.,bs*70.));
+    diffuseColor.rgb*=mix(.44+.16*fold+.07*fine,1.18,hard)+haze*.42;
+    float groove=smoothstep(-.395,-.375,bs)*smoothstep(-.145,-.165,bs);diffuseColor.rgb*=mix(1.,.30,groove);
+    vec2 rq=vec2(bu*1.02,1.-(bs+.375)/.21);vec2 rt=texture2D(runes,rq).rg*groove*step(.030,bu)*smoothstep(.905,.880,bu);
+    float wave=.60+.40*pow(.5+.5*sin(bu*8.-run*3.),3.);`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(.15+.10*fold,.34,hard)+.05*fine+groove*.12;')
    .replace('#include <opaque_fragment>',`
-    outgoingLight=outgoingLight*(1.-cutIn)+(ink*(cutIn*2.1+soft*.95)+vec3(.45,.22,1.)*exp(-ld*60.)*inside*.22)*lit*wave*step(.004,lit);
-    outgoingLight+=mix(ink,rim,.6)*smoothstep(.50,.62,bs)*keen;
+    outgoingLight=outgoingLight*(1.-rt.r*.9)+(ink*(rt.r*2.3+rt.g*.85+groove*.10)+vec3(1.)*rt.r*rt.r*.85)*lit*wave;
+    outgoingLight+=mix(ink,rim,.62)*(smoothstep(.40,.50,bs)*1.15+haze*.10)*keen;
     #include <opaque_fragment>`);
  };
- m.customProgramCacheKey=()=>'katana'+letters+cut;
+ m.customProgramCacheKey=()=>'runeblade';
  return m;
 }
-export function bladeGeometry(steps=44){
- const f=new Forge(1),rings=[];
- for(let i=0;i<=steps;i++){
-  const u=i/steps,c=BACK(u),w=WIDE(u),t=mix(.0135,.0085,u),p=Math.max(0,(u-.925)/.075),e=mix(.62,-.40,p>=1?1:1-Math.sqrt(1-p*p)),k=1-.93*p**3;
-  const X=q=>c+w*q;
-  rings.push([V(X(Math.min(-.06,e-.04)),u,t*k),V(X(e),u,0),V(X(Math.min(-.06,e-.04)),u,-t*k),V(X(-.36),u,-t*.62*k),V(X(-.44),u,0),V(X(-.36),u,t*.62*k)]);
- }
- f.loft(rings,{capA:true,capB:true});return f.geometry();
+export function bladeGeometry(steps=46){
+ const f=new Forge(1),rings=[],at=u=>{const p=Math.max(0,(u-.925)/.075),k=p>0?Math.sqrt(Math.max(0,1-Math.pow(p,1.7))):1,c=BACK(u),w=WIDE(u),t=DEEP(u)*Math.pow(Math.max(.02,k),.7);
+  // the point: the edge sweeps up to meet the spine
+  return X.map((x,i)=>V(c+w*(-.5+(x+.5)*Math.max(.02,k)),u,t*Z[i]))};
+ for(let i=0;i<=steps;i++)rings.push(at(.925*i/steps));for(let i=1;i<=12;i++)rings.push(at(.925+.075*(1-Math.pow(1-i/12,1.6))));
+ f.loft(rings.map(r=>r.slice().reverse()),{capA:true,capB:true});return f.geometry();
 }
-const oval=(rx,rz,y,n=14)=>Array.from({length:n},(_,i)=>{const a=i/n*TAU;return V(Math.sin(a)*rx,y,Math.cos(a)*rz)});
-// Everything below the steel: collar, guard, grip, pommel.
-export function hiltGeometry({cord=0x7a1024,skin=0xb8a892,gold=0xe0b468,iron=0x1c1e26}={}){
- const f=new Forge(1.5),G=hex(gold),I=hex(iron);
- f.loft([oval(.050,.019,-.004,4),oval(.051,.020,.052,4)].map(r=>r.map(p=>V(p.x+.008,p.y,p.z))),{col:G});                 // the collar that holds the steel
- // the guard: a four-lobed plate, a broken ring raised on it
- const lobe=(r,n=56)=>Array.from({length:n},(_,i)=>{const a=i/n*TAU,k=r*(1+.075*Math.cos(4*a));return [Math.cos(a)*k,Math.sin(a)*k*.94]});
- f.at(0,-.012,0,-PI/2,0,0);f.extrude(lobe(.112),-.010,.010,{bevel:.0035,backBevel:.0035,cap:I,lip:G,side:I.clone().multiplyScalar(.6)});
- for(const z of[.0102,-.0102])for(let i=0;i<26;i++){const a=.55+i/26*(TAU-1.05),b=a+TAU/26*.9,q=(r,x)=>[Math.cos(x)*r,Math.sin(x)*r*.94];f.extrude([q(.072,a),q(.083,a),q(.083,b),q(.072,b)],Math.min(z,z*1.42),Math.max(z,z*1.42),{cap:G,side:G})}
- f.at();
- f.loft([oval(.034,.027,-.052),oval(.036,.029,-.022)],{col:G});
- f.loft([oval(.026,.020,-.392),oval(.030,.023,-.36),oval(.0285,.022,-.21),oval(.0315,.025,-.052)],{col:hex(skin)});
- // the cord crosses over itself all the way down
- const C=hex(cord),n=9,H=.30/n;
- for(let i=0;i<n;i++)for(const s of[-1,1])for(const face of[1,-1]){
-  const y=-.060-(i+.5)*H;f.at(0,y,face*.0235,0,face<0?PI:0,s*.62);f.box(0,0,0,.0125,H*1.28,.0085,{bevel:.0035,cap:C,side:C.clone().multiplyScalar(.6),lip:C.clone().multiplyScalar(1.7)});
- }
- for(let i=0;i<=n;i++)for(const s of[-1,1]){f.at(s*.0310,-.060-i*H,0,0,s*PI/2,0);f.box(0,0,0,.030,.011,.006,{bevel:.0025,cap:C,side:C.clone().multiplyScalar(.6)})}
- f.at(0,-.200,.0275);f.box(0,0,0,.013,.060,.006,{bevel:.003,cap:G,side:G});f.at(0,-.235,-.0275,0,PI,0);f.box(0,0,0,.013,.060,.006,{bevel:.003,cap:G,side:G});
- f.at();f.loft([oval(.012,.010,-.418),oval(.029,.023,-.408),oval(.031,.025,-.376)],{col:G});
+const oval=(rx,rz,y,n=16)=>Array.from({length:n},(_,i)=>{const a=i/n*TAU;return V(Math.sin(a)*rx,y,Math.cos(a)*rz)});
+// Everything below the steel. The guard is a small saucer; its lamps and its rim are a mesh of their own (`lampGeometry`).
+const GUARD=.142;
+export function hiltGeometry({cord=0x14161e,skin=0x2a4a58,gold=0xe6bd74,iron=0x262a36,steel=0x8a94a6}={}){
+ const f=new Forge(1.5),G=hex(gold),I=hex(iron),S=hex(steel),R=GUARD;
+ f.loft([oval(.058,.022,-.004,8),oval(.060,.024,.030,8),oval(.057,.021,.058,8)].map(r=>r.map(p=>V(p.x-.002,p.y,p.z))),{col:G});                 // the collar that holds the steel
+ f.at(0,-.014,0);f.lathe([[.0001,-.021],[.30*R,-.020],[.52*R,-.0155],[.86*R,-.009],[.965*R,-.0045],[R,0],[.965*R,.0035],[.90*R,.0065],[.885*R,.0085],[.70*R,.0105],[.655*R,.0135],[.63*R,.0140],[.36*R,.0165],[.32*R,.0205],[.0001,.0205]],56,{smooth:false,col:i=>i===5||i===6?G:i===8||i===10?G:i===12?S:i%2?S:I});
+ // plates let into its back: twelve, with a seam between
+ for(let i=0;i<24;i++){const a=(i+.5)/24*TAU;f.at(Math.sin(a)*.50*R,-.001,Math.cos(a)*.50*R,0,a,0);f.box(0,0,0,.105*R,.0045,.17*R,{bevel:.0015,cap:i%2?S:I,side:I,lip:S})}
+ f.at();f.loft([oval(.036,.029,-.062),oval(.039,.032,-.046),oval(.037,.030,-.030)],{col:G});
+ f.loft([oval(.0275,.0215,-.412),oval(.0305,.0240,-.36),oval(.0290,.0225,-.22),oval(.0320,.0255,-.062)],{col:hex(skin)});
+ // the cord: two of it, crossing all the way down, each a flat braid that lifts where it goes over
+ const C=hex(cord),n=10,H=.330/n;
+ for(let i=0;i<n;i++)for(const s of[-1,1])for(const face of[1,-1])for(const e of[-1,1]){
+  const y=-.068-(i+.5)*H;f.at(e*.0040,y+e*s*.0040,face*(.0262+(s>0?.0022:0)),0,face<0?PI:0,s*.66);f.box(0,0,0,.0062,H*1.34,.0062,{bevel:.0022,cap:C,side:C.clone().multiplyScalar(.6),lip:C.clone().multiplyScalar(1.9)})}
+ for(let i=0;i<=n;i++)for(const s of[-1,1]){f.at(s*.0296,-.068-i*H,0,0,s*PI/2,0);f.box(0,0,0,.030,.0125,.0052,{bevel:.0025,cap:C,side:C.clone().multiplyScalar(.6),lip:C.clone().multiplyScalar(1.9)})}
+ for(const face of[1,-1]){f.at(0,-.205-face*.02,face*.0300,0,face<0?PI:0,.10);f.extrude([[-.0075,-.040],[.0075,-.040],[.010,0],[.0055,.040],[-.0055,.040],[-.010,0]],-.004,.0045,{bevel:.0022,cap:G,lip:G,side:G})}
+ f.at();f.loft([oval(.012,.010,-.452),oval(.031,.0255,-.444),oval(.0345,.0285,-.425),oval(.0325,.0270,-.398)],{col:G});f.at(0,-.426,0,0,0,0);f.lathe([[.0330,-.004],[.0365,0],[.0330,.004]],20,{smooth:false,col:S});
+ return f.geometry();
+}
+// Twelve lamps under the rim, a ring of light round it, one seam in the pommel.
+export function lampGeometry(low=false){
+ const f=new Forge(1),R=GUARD,W=hex(0xffffff);
+ for(const [y,s]of[[-.0060,1],[-.0215,-1]])for(let i=0;i<12;i++){const a=i/12*TAU;f.at(Math.sin(a)*.79*R,y,Math.cos(a)*.79*R);f.lathe(s>0?[[.052*R,-.0002],[.046*R,.0040],[.0001,.0052]]:[[.0001,.0050],[.046*R,.0062],[.052*R,.0102]],low?7:12,{smooth:true,col:W})}
+ f.at(0,-.014,0);f.lathe([[R*1.000,-.0042],[R*1.026,-.0026],[R*1.032,0],[R*1.026,.0026],[R*1.000,.0036]],low?40:64,{smooth:true,col:W});
  return f.geometry();
 }
 // A sword guard on its own, a hand across: four lobes, a broken ring raised on it, the slot for the blade.
@@ -82,17 +82,21 @@ const ccw4=p=>{let s=0;for(let i=0;i<p.length;i++){const [a,b]=p[i],[c,d]=p[(i+1
 // The scabbard follows the same curve.
 export function sheathGeometry({lacquer=0x121218,gold=0xe0b468,cord=0x7a1024}={}){
  const f=new Forge(1.5),rings=[],L=hex(lacquer),G=hex(gold),C=hex(cord),n=26;
- for(let i=0;i<=n;i++){const u=i/n*1.06,c=BACK(Math.min(1.06,u)),k=i===n?.72:1;rings.push(oval(.052*k,.024*k,u,12).map(p=>V(p.x+c+.006,p.y,p.z)))}
+ for(let i=0;i<=n;i++){const u=i/n*1.06,c=BACK(Math.min(1.06,u)),k=i===n?.72:1;rings.push(oval(.060*k,.027*k,u,12).map(p=>V(p.x+c,p.y,p.z)))}
  f.loft(rings,{col:(r,i)=>r<1||r>=n-2?G:r===5||r===6?C:L});return f.geometry();
 }
 // The whole weapon. `metal` dresses the hilt.
-export async function createKatana({env,metal,ink,edge,shine,...o}={}){
- const g=new T.Group(),steel=bladeSteel(env,{ink,edge,shine,...o}),blade=new T.Mesh(bladeGeometry(),steel);await rest();
- const hilt=new T.Mesh(hiltGeometry(),metal);g.add(blade,hilt);
+export async function createKatana({env,metal,ink=0x49dcff,edge,shine,...o}={}){
+ const g=new T.Group(),steel=bladeSteel(env,{ink,edge,shine,...o}),blade=new T.Mesh(once('runeblade',()=>[bladeGeometry()])[0],steel);await rest();
+ const hilt=new T.Mesh(once('runehilt',()=>[hiltGeometry()])[0],metal),glow=lamp(ink,1.5),lamps=new T.Mesh(once('runelamps',()=>[lampGeometry()])[0],glow);g.add(blade,hilt,lamps);
  const u=steel.userData.u;
- return {group:g,blade,hilt,steel,light(v,keen=.5){u.lit.value=v;u.keen.value=keen},tick(t){u.run.value=t}};
+ return {group:g,blade,hilt,lamps,steel,light(v,keen=.5){u.lit.value=v;u.keen.value=keen;glow.userData.power(.35+.65*Math.min(1.6,v))},tick(t){u.run.value=t}};
 }
 export const along=(u,out=V())=>out.set(BACK(u),u,0);
+// The groove on both sides of the blade as a strip of its own, for a sword that is only light.
+export const grooveGeometry=()=>once('groove',()=>{const p=[],u=[],ix=[],n=40;for(const z of[1,-1]){const k0=p.length/3;for(let i=0;i<=n;i++){const t=mix(.03,.88,i/n),c=BACK(t),w=WIDE(t);for(const [x,v]of[[-.375,1],[-.165,0]]){p.push(c+w*x,t,z*DEEP(t)*1.02);u.push(t*1.02,v)}if(i<n){const k=k0+i*2;ix.push(k,k+1,k+3,k,k+3,k+2)}}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.setIndex(ix);return [g]})[0];
+export const steelGeometry=()=>once('runeblade',()=>[bladeGeometry()])[0],gripGeometry=()=>once('runehilt',()=>[hiltGeometry()])[0],glowGeometry=()=>once('runelamps',()=>[lampGeometry()])[0];
 // ------------------------------------------------------------- a brush stroke
 // Dry bristle, and the weave of torn silk: the same two fields of noise.
 export const weave=()=>once('silk',()=>{const n=256,x=noiseField(n,10,5,71),y=noiseField(n,26,4,33);return dataMap(n,(i,j,k)=>[clamp((x[k]-.28)*2.2),y[k],0])});

@@ -6,7 +6,7 @@ import * as T from '../hyperdrive/vendor/three.module.min.js';
 import {createLens} from './lens.mjs';
 import {clearBeyond} from './land.mjs';
 import {createFury} from './fury.mjs';
-import {createRealm,hasLook} from '../hyperdrive/orbits.mjs';
+import {createRealm,hasLook,arenaAt} from '../hyperdrive/orbits.mjs';
 import {fetchWorld,wake} from '../hyperdrive/terra.mjs';
 import {createStagehand,turn} from '../hyperdrive/stagehand.mjs';
 import {grow} from './kit.mjs';
@@ -19,7 +19,7 @@ const cast={
 const clamp=x=>x<0?0:x>1?1:x,mix=(a,b,u)=>a+(b-a)*u,ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
 const LAMPS=['key','fill','kick'];
 // Giants of the late sectors: their halls were raised in the forge too.
-const OWN=new Set(['cyberDragon','archon','metronox','nullstar','mothership'].filter(hasLook));
+const OWN=new Set(['cyberDragon','archon','metronox','kagero','nullstar','mothership'].filter(hasLook));
 
 export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  // ------------------------------------------------------------------- pace
@@ -66,14 +66,15 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
  // One giant is built at a time, in slices, well before it is needed.
  let queue=Promise.resolve();
- function prepare(id,low=false){
+ // `road`: its realm is already there, at the end of the way the player is flying.
+ function prepare(id,low=false,road=false){
   if(!cast[id]||!grade)return null;
   low=low||grade<2;
   let s=slots.get(id);
   // a world that did not come through is asked for again, a few times
   const tries=s?.failed?s.tries+1:1;if(s&&!(s.failed&&tries<4&&performance.now()-s.lost>2500))return s.promise;
   if(s)retire(id);
-  if(OWN.has(id)){wake();fetchWorld(id).catch(()=>{})}
+  if(OWN.has(id)&&!road){wake();fetchWorld(id).catch(()=>{})}
   s={id,titan:null,failed:false,used:0,tries};slots.set(id,s);
   s.promise=queue=queue.catch(()=>{}).then(async()=>{
    if(slots.get(id)!==s)return null;
@@ -85,7 +86,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
     // compile against the real light rig before anyone is watching
     fury||=createFury();
     // its hall first: once that stands, the ground it used to bring along is never seen
-    let own=false;if(OWN.has(id)){const l=s.land=lay(id);try{await l.frame.world.done;own=l.frame.world.ready&&s.land===l}catch{}}
+    let own=false;if(OWN.has(id)&&!road){const l=s.land=lay(id);try{await l.frame.world.done;own=l.frame.world.ready&&s.land===l}catch{}}
     const group=new T.Group(),home=fury.group.parent;group.add(t.boss,t.world,fury.group);t.boss.visible=true;
     // whatever else hangs in the world of a hall giant stays dark (see `hall`)
     const old=own?new Set(t.world.children.filter(c=>!c.userData.stay)):null;
@@ -210,7 +211,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   const l=solo.land;if(!l)return null;
   if(!l.frame.world.ready){l.group.visible=false;return null}
   if(!l.on||l.of!==t){l.on=true;l.of=t;for(const c of t.world.children)c.visible=!!c.userData.stay;l.group.visible=true}
-  l.frame.mood?.(t.higher>0?t.higher:0);l.frame(0,o.t,o.reduced,0);if(grade>=3)api.reflect?.(solo.scene,l.frame);return l.frame.optics;
+  const far=arenaAt(l.id);l.group.position.z=far;l.frame.mood?.(t.higher>0?t.higher:0);l.frame(far,o.t,o.reduced,0);if(grade>=3)api.reflect?.(solo.scene,l.frame);return l.frame.optics;
  }
  function theatre(){
   if(solo)return;solo={scene:new T.Scene(),ship:saucer()};solo.scene.fog=new T.FogExp2(0,0);solo.scene.background=new T.Color(0x020308);solo.scene.add(solo.ship.ship);

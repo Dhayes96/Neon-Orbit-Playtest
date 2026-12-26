@@ -18,21 +18,13 @@ function createTitanStage(){
   function on(){const id=name(),d=director();return !!(id&&d&&d.ready(id));}
   const solo=()=>on()&&!FirstJump.spatial;
 
-  // Beyond the campaign, and in the secret realms, the stages run through the
-  // world of whoever waits at the end of them.
+  // In the secret realms the stages run through the world of whoever waits at the end of them.
   let road=null,roadAt=null,nearBy=0;
   function owner(){
     if(FirstJump.spatial||Fleet.active||Hyper.active||Flight.arena||FlightBridge.open)return null;
-    if(doomMode&&doomCfg)return doomCfg.boss().id;
-    if(runWasDaily||stage<=50)return null;
-    return beyond(stage);
+    return doomMode&&doomCfg?doomCfg.boss().id:null;                 // the campaign has its own roads (hyperdrive/cubex.mjs)
   }
-  // Ten stages each, in the order they stand; after the last of them, round again.
-  const HALLS=['metronox','kagero','nullstar','mothership'],beyond=st=>HALLS[Math.floor((st-51)/10)%4];
-  function along(){
-    if(doomMode&&doomCfg)return clamp((stage-1)/Math.max(1,doomCfg.stages-1));
-    return ((stage-51)%10)/9;
-  }
+  const along=()=>doomMode&&doomCfg?clamp((stage-1)/Math.max(1,doomCfg.stages-1)):1;
   // Which giant is coming next. Built in slices, long before its entrance.
   let wall=0;
   // The cores and the parts the powers are made of: pictured between songs. Only
@@ -41,12 +33,13 @@ function createTitanStage(){
   function shelve(){
     const shelf=window.RVCubex?.trophies;if(!shelf)return;
     const core=(state==='menu'?save.equippedAbility:abilityId)||'none',key=state+core+stage;if(key===asked)return;asked=key;
-    shelf.hold||=id=>!window.RVCubex.tempo.curtain&&(state==='playing'||state==='bossBattle'||state==='bossIntro'||state==='bossDefeat'||state==='levelup'&&FirstJump.phase!=='base')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&id===activeBoss?.ability));
+    shelf.hold||=id=>!window.RVCubex.tempo.curtain&&(state==='playing'||state==='bossBattle'||state==='bossIntro'||state==='bossDefeat'||state==='levelup'&&FirstJump.phase!=='base')&&!(window.RVCubex.slow===false&&(id===abilityId||shelf.GEAR[abilityId]?.includes(id)||id==='disc'&&activeBoss?.id==='hexatron'||state==='bossIntro'&&(id===activeBoss?.ability||id==='overclock'&&activeBoss?.id==='metronox')));
     if(window.RVCubex.slow)return;                                    // no graphics chip: the drawn stand-ins play, and only the loadout asks for pictures
     const gear=window.RVCubex.gear;if(gear){gear.hold=shelf.hold;gear.want(core);if(core==='hexSaw')gear.want('sawVolley');}
     if(core==='phantomStep'&&save.bossUnlocks.kagero===true)window.RVCubex.blade?.want(()=>shelf.hold('phantomStep'));
     if(core!=='none')shelf.rush(...(shelf.GEAR[core]||[]),core);
     if(activeBoss?.id==='hexatron')shelf.rush('disc');else shelf.want('disc');if(stage>10&&stage<=20)shelf.rush('disc');
+    if(activeBoss?.id==='metronox')shelf.rush('overclock');
     if(activeBoss?.ability)shelf.rush(activeBoss.ability);             // its core, before it is torn out
     for(const gate of BOSS_STAGES){const def=BOSSES[gate];if(def?.ability&&!save.bossUnlocks[def.id]&&(gate>=stage||state==='menu')){shelf.want(def.ability);break;}}
     if(state==='menu'){shelf.want(...abilityOrder());                  // and in the quiet of the menu, all the rest
@@ -77,12 +70,10 @@ function createTitanStage(){
       else if(Fleet.active)next='mothership';
       else if(state==='playing'||state==='levelup'){
         const gate=Math.ceil(stage/10)*10,def=BOSSES[gate];
-        if(def&&giants.has(def.id)&&!bossDefeatedStagesThisRun.has(gate)&&(stage>50?gate-stage<=9:runWasDaily&&gate-stage<=4))next=def.id;
+        if(def&&giants.has(def.id)&&!bossDefeatedStagesThisRun.has(gate)&&runWasDaily&&gate-stage<=4)next=def.id;
       }
     }
     if(!next&&(state==='playing'||state==='levelup'))next=owner();
-    // the next road is built while the gate that leads to it is still falling, or behind the choice it brings
-    if((state==='bossDefeat'||state==='paused'||state==='levelup')&&!doomMode&&!runWasDaily&&stage>=50&&stage%10===0&&bossDefeatedStagesThisRun.has(stage))next=beyond(stage+1);
     if(next)d.prepare(next,lite());
   }
 
@@ -221,10 +212,10 @@ function createTitanStage(){
     const id=doomMode&&doomCfg?owner():null,c=window.RVCubex;dim=!!(id&&c?.ready&&(state==='playing'||state==='levelup'||state==='bossIntro')&&director()?.coming(id));
     if(dim)night();return dim;
   }
-  // The cockpit window past Stage 50: the hall outside. True when it can be seen, null while it is still
+  // The cockpit window in a secret realm: the hall outside. True when it can be seen, null while it is still
   // on its way (then the window is dark, never some other place), false when this machine draws it flat.
   function moor(t){
-    const c=window.RVCubex,d=director(),id=runWasDaily||stage<=50?null:owner();
+    const c=window.RVCubex,d=director(),id=owner();
     if(!c?.ready||!d||!id)return false;
     if(c.hall)return true;
     if(d.ready(id)&&c.vista({id,t,w:W,h:H,x:tgt.x,y:tgt.y,craft:0,orb:true,bank:0,low:lite(),reduced:reduced(),near:bossActive?1:along()}))return true;
