@@ -58,7 +58,9 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
     'assets/void-metal-flight.mp3','assets/rift-v2.webp','hyperdrive/index.html','hyperdrive/vendor/three.module.min.js',
     'rift/index.html','rift/game.js','rift/graveyard3d.mjs',
     'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/stage.mjs','titans/triarch.mjs',
-    'assets/graphics.js','hyperdrive/terra.mjs','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
+    'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
+  // Lite worlds only in this build: the full-detail home world stays out (see below).
+  essential.splice(essential.indexOf('worlds/home.bin'), 1);
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));
   // Under CrazyGames' 50 MB limit for games without their SDK: lite worlds only, and
