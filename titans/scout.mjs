@@ -126,7 +126,7 @@ export async function createScout({renderer}){
   const cur=calm?0:1;head.rotation.set(-.05+.05*Math.sin(t*1.1)*cur+s.lean*.10-look[1]*.12,look[0]*.30+.10*Math.sin(t*.63)*cur,(s.tilt||0)+.07*Math.sin(t*.8)*cur);head.position.set(.008*Math.sin(t*.9)*cur,.395+.006*Math.sin(t*1.9)*cur,.05+.06*s.lean);
   torso.rotation.x=s.lean*.12;
   arms.forEach((a,i)=>{const w=i?s.wave:0,g=Math.max(w,i?0:s.lean*.8),wig=calm?0:Math.sin(t*9.5)*.34*w;a.sh.rotation.set(mix(.10,-.95,g),mix(0,a.s*-.10,g),mix(0,a.s*.30,g));a.el.rotation.set(mix(-.30,-1.15,g),0,wig);a.hand.rotation.set(mix(.9,.35,g),0,wig*.5);a.fingers.forEach(([f0,f1],j)=>{const idle=calm?0:Math.sin(t*6+j*1.1+i*2)*.12;f0.rotation.x=mix(.55+idle,.02,g);f1.rotation.x=mix(.70+idle,.05,g)})});
-  for(const h of[well,pin_,nova])h.material.depthTest=!s.under;nova.power(s.take>0?s.take*1.4:0);nova.scale.setScalar(.8+s.take*1.2+s.take**3*22);
+  for(const h of[well,pin_,nova])h.material.depthTest=!s.under;nova.power(Math.max(s.take>0?s.take*1.4:0,(s.far||0)*1.5));nova.scale.setScalar(s.far?20*s.far:.8+s.take*1.2+s.take**3*22);
  }
  // ---- the visit. Everything he does is measured from the window: how far across it, how far up, how much of it he fills.
  const STOPS=[[-.30,.40,.44],[.38,.56,.36],[.04,.36,.60],[-.40,.62,.33],[.32,.34,.48],[0,.24,1.00],[.28,.58,.36],[-.28,.36,.50]],STAY=2.9;
@@ -140,12 +140,12 @@ export async function createScout({renderer}){
   // where he is on his round: he darts, then hangs there
   const go=Math.max(0,t-1.5),i=Math.floor(go/STAY),u=out(0,.24,go/STAY-i),A=STOPS[(i+STOPS.length-1)%STOPS.length],B=STOPS[i%STOPS.length],from=i?A:[-.05,.44,.30];
   let x=mix(from[0],B[0],u),y=mix(from[1],B[1],u),fill=mix(from[2],B[2],u);const dart=u*(1-u)*4*(B[0]-from[0]);
-  let near=B[2]>.7?u:from[2]>.7?1-u:0,tilt=0,roll=0,spin=0,mood_=0,wide_=near*.6,wave=0,slipped=0,power=1,beam_=.42,flash=0;
+  let near=B[2]>.7?u:from[2]>.7?1-u:0,tilt=0,roll=0,spin=0,mood_=0,wide_=near*.6,wave=0,slipped=0,power=1,beam_=.42,flash=0,far=0;
   if(!calm){x+=.030*Math.sin(t*1.3);y+=.022*Math.sin(t*1.9);roll+=.035*Math.sin(t*1.1);tilt+=.05*Math.sin(t*.7)}
   if(near>.5)wave=ease(.25,.5,(go/STAY)-i);
   // the way he comes: a light a long way off, that is suddenly somewhere else, twice, and then here
-  if(t<1.5){const k=t/1.5;if(k<.24){x=-.62;y=.80;fill=.012}else if(k<.46){x=.58;y=.60;fill=.022}else{const z=back(.46,.92,k);x=mix(.58,-.05,clamp(z));y=mix(.60,.44,clamp(z));fill=mix(.022,.30,z)}
-   slipped=k<.5&&(k*1.5%.33<.05)?.10:0;power=k<.46?1.5:mix(1.6,1,ease(.5,1,k));roll+=.5*(1-ease(.5,.95,k));beam_=0}
+  if(t<1.5){const k=t/1.5;if(k<.24){x=-.62;y=.80;fill=.022}else if(k<.46){x=.58;y=.60;fill=.034}else{const z=back(.46,.92,k);x=mix(.58,-.05,clamp(z));y=mix(.60,.44,clamp(z));fill=mix(.034,.30,z)}
+   slipped=k<.5&&(k*1.5%.33<.05)?.10:0;power=k<.46?1.5:mix(1.6,1,ease(.5,1,k));roll+=.5*(1-ease(.5,.95,k));beam_=0;far=k<.46?.35+.65*Math.abs(Math.sin(t*23)):1-ease(.46,.66,k)}
   // touched
   if(taps&&hit<4){const h=hit;if(taps===1){const j=out(0,.18,h)*(1-ease(.35,.95,h));y+=.16*j;fill*=1+.10*j;spin+=TAU*ease(.02,.72,h);wide_=Math.max(wide_,1-ease(.8,2.2,h));}
    else if(taps===2){roll+=TAU*ease(.0,.62,h);const j=Math.sin(PI*clamp(h/.62));y+=.10*j;wave=Math.max(wave,ease(.6,.9,h)*(1-ease(2.4,3.2,h)));wide_=Math.max(wide_,.5*(1-ease(1,2,h)))}}
@@ -154,13 +154,13 @@ export async function createScout({renderer}){
   if(took>=0){const k=took/1.5;fill=mix(.98,1.9,ease(.1,1,k));y=mix(.24,.30,k);beam_=1.2*(1-ease(.2,.6,k));flash=ease(.30,1,k);slipped=calm?0:.05*ease(.1,.9,k);tilt-=1.62*ease(0,.75,k);power=1+k}
   // enough: something catches in him, and he is gone
   if(left>=0&&took<0){const g=left;if(g<1.05){const k=g/1.05,a=calm?0:1;x+=a*.10*k*Math.sin(t*61)*(Math.sin(t*13)>.1?1:0);y+=a*.05*k*Math.cos(t*53);roll+=a*.5*k*Math.sin(t*37);slipped=a*(Math.sin(t*29)>.15?.05+.16*k:0);wide_=1;power=.8+.6*k}
-   else{const k=clamp((g-1.05)/.34);x+=(B[0]>0?-1:1)*2.6*k*k;y+=.9*k*k;fill*=mix(1,.03,out(0,1,k));roll+=(B[0]>0?.9:-.9)*k;power=1.6;beam_=0;slipped=calm?0:.08*k;if(k>=1)craft.visible=false}}
+   else{const k=clamp((g-1.05)/.34);x=mix(x,B[0]>0?-.45:.50,k);y=mix(y,.78,k);fill*=mix(1,.05,out(0,1,k));roll+=(B[0]>0?.9:-.9)*k;power=1.6;beam_=0;slipped=calm?0:.08*k;far=ease(.35,.9,k);if(g>1.44)craft.visible=false}}
   const d=1.01/(Math.max(.004,fill)*tan*wide),hw=tan*cam.aspect*d,hh=tan*d;
   pos.set(x*hw,y*hh-.12*fill,-d).applyQuaternion(aim).add(cam.position);craft.position.copy(pos);
   bank+=((calm?0:-dart*.9)-bank)*Math.min(1,dt*12);
   craft.quaternion.copy(aim).multiply(q.setFromEuler(e.set(.20+tilt-.10*near+y*-.12,spin-x*.55,roll+bank,'YXZ')));
   craft.scale.setScalar(1);
-  frame({t,dt,calm,wide:clamp(wide_),mood:mood_,tear:slipped,wave:clamp(wave),lean:near,power,beam:beam_,take:flash,under:took>.35,tilt:-bank*.6});
+  frame({t,dt,calm,wide:clamp(wide_),mood:mood_,tear:slipped,wave:clamp(wave),lean:near,power,beam:beam_,take:flash,far,under:took>.35,tilt:-bank*.6});
   // where he is on the glass, for the finger that wants to touch him
   was.copy(pos).project(cam);spot[0]=was.x*.5+.5;spot[1]=.5-was.y*.5;spot[2]=was.z<1?fill*wide/cam.aspect*.5:0;return spot;
  }
