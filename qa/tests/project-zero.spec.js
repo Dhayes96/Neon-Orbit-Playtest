@@ -65,7 +65,7 @@ test('both clearances: the files open, the media loads only now, Skip lands on t
   await page.click('#zeroCase');
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => ({ granted: ZeroFiles.granted, opened: save.zero.opened, saved: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).zero.opened }))).toEqual({ granted: true, opened: true, saved: true });
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(2600); await expect.poll(() => page.evaluate(() => ZeroFiles.phase), { timeout: 15000 }).toBe('doc');
   const doc = await page.evaluate(() => ({ phase: ZeroFiles.phase, t1: document.getElementById('zfT1').textContent, t3: document.getElementById('zfT3').textContent }));
   expect(doc.phase).toBe('doc');
   expect(doc.t1).toBe('PROJECT ZERO');

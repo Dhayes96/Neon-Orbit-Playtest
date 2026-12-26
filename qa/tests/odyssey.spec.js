@@ -469,9 +469,12 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
   await page.waitForFunction(() => RVIris.round(), null, { timeout: 60000 });          // the cabin itself, not the drawn one that stands in for it
   // the arrows only look; the key puts it in, and you watch it go
   const key = page.locator('#rvRouteOptions [data-rv-core]'), going = () => page.evaluate(() => IrisBridge.installing);
+  // a slow machine can be through the whole scene before the next question reaches it: every one that starts is written down
+  await page.evaluate(() => { const b = document.getElementById('rvBridge'); window.__went = []; new MutationObserver(() => { const id = IrisBridge.installing; if (b.classList.contains('rv-installing') && id && __went.at(-1) !== id) __went.push(id); }).observe(b, { attributes: true, attributeFilter: ['class'] }); });
+  const went = () => page.evaluate(() => window.__went);
   await page.click('#rvCoreNext'); expect(await now()).toEqual(['quantize', 2, false]); await expect(key).toContainText(/tap to load/i);
   await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw · 3 stages to charge');
-  await key.click(); expect(await now()).toEqual(['hexSaw', 3, false]); expect(await going()).toBe('hexSaw');
+  await key.click(); expect(await now()).toEqual(['hexSaw', 3, false]); expect(await went()).toEqual(['hexSaw']);
   await expect.poll(() => page.evaluate(() => document.getElementById('rvIrisPanel').inert || !IrisBridge.installing), { timeout: 15000 }).toBe(true);
   await expect.poll(going, { timeout: 30000 }).toBe(null);
   await expect(page.locator('#rvAlloyHint')).toHaveText('Hex Saw loaded · 3 stages to charge');
@@ -486,7 +489,7 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
       return null; });
   }
   expect(spot, 'a core in reach').not.toBeNull();
-  await page.mouse.click(spot[0], spot[1]); expect((await now())[0]).toBe(spot[2]); expect(await going()).toBe(spot[2]);
+  await page.mouse.click(spot[0], spot[1]); expect((await now())[0]).toBe(spot[2]); expect(await went()).toEqual(['hexSaw', spot[2]]);
   // enough: a tap ends it, and it is in all the same
   await page.waitForTimeout(500); await page.mouse.click(300, 200); await expect.poll(going).toBe(null); expect((await now())[0]).toBe(spot[2]);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
@@ -512,7 +515,7 @@ test('Midnight, Relic and Tempest are won from their bosses, once, and the choic
   await eclipse();
   await expect(page.locator('#rvWinUfo')).toContainText('Midnight'); await page.click('#rvWinUfo button');
   expect(await page.evaluate(() => [save.craft, craftFinish()])).toEqual(['midnight', 1]);
-  await page.click('#rvWinContinue'); await page.waitForFunction(() => state === 'playing' && stage === 51, null, { timeout: 30000 });
+  await page.click('#rvWinContinue'); await page.waitForFunction(() => state === 'playing' && stage === 51, null, { timeout: 90000 });
   await eclipse(); await expect(page.locator('#rvWinUfo')).toBeHidden(); await page.click('#rvWinFinish'); await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
   // the secret one: its card says what to do and never who has it
   await page.evaluate(() => showScreen('settings'));
