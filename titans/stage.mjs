@@ -6,7 +6,7 @@ import * as T from '../hyperdrive/vendor/three.module.min.js';
 import {createLens} from './lens.mjs';
 import {clearBeyond} from './land.mjs';
 import {createFury} from './fury.mjs';
-import {createRealm,hasLook} from '../hyperdrive/orbits.mjs';
+import {createRealm,hasLook,arenaAt} from '../hyperdrive/orbits.mjs';
 import {fetchWorld,wake} from '../hyperdrive/terra.mjs';
 import {createStagehand,turn} from '../hyperdrive/stagehand.mjs';
 import {grow} from './kit.mjs';
@@ -15,11 +15,11 @@ import {RECIPES} from './recipes.mjs';
 const cast={
  triarch:()=>import('./triarch.mjs'),vantaPrism:()=>import('./prism.mjs'),eclipseSovereign:()=>import('./eclipse.mjs'),
  cyberDragon:()=>import('./voraxis.mjs'),ufo:()=>import('./visitor.mjs'),archon:()=>import('./archon.mjs'),
- mothership:()=>import('./mothership.mjs'),metronox:()=>import('./metronox.mjs'),nullstar:()=>import('./nullstar.mjs')};
+ mothership:()=>import('./mothership.mjs'),metronox:()=>import('./metronox.mjs'),nullstar:()=>import('./nullstar.mjs'),kagero:()=>import('./kagero.mjs')};
 const clamp=x=>x<0?0:x>1?1:x,mix=(a,b,u)=>a+(b-a)*u,ease=(x,a=0,b=1)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
 const LAMPS=['key','fill','kick'];
 // Giants of the late sectors: their halls were raised in the forge too.
-const OWN=new Set(['cyberDragon','archon','metronox','nullstar','mothership'].filter(hasLook));
+const OWN=new Set(['cyberDragon','archon','metronox','kagero','nullstar','mothership'].filter(hasLook));
 
 export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  // ------------------------------------------------------------------- pace
@@ -66,14 +66,15 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  }
  // One giant is built at a time, in slices, well before it is needed.
  let queue=Promise.resolve();
- function prepare(id,low=false){
+ // `road`: its realm is already there, at the end of the way the player is flying.
+ function prepare(id,low=false,road=false){
   if(!cast[id]||!grade)return null;
   low=low||grade<2;
   let s=slots.get(id);
   // a world that did not come through is asked for again, a few times
   const tries=s?.failed?s.tries+1:1;if(s&&!(s.failed&&tries<4&&performance.now()-s.lost>2500))return s.promise;
   if(s)retire(id);
-  if(OWN.has(id)){wake();fetchWorld(id).catch(()=>{})}
+  if(OWN.has(id)&&!road){wake();fetchWorld(id).catch(()=>{})}
   s={id,titan:null,failed:false,used:0,tries};slots.set(id,s);
   s.promise=queue=queue.catch(()=>{}).then(async()=>{
    if(slots.get(id)!==s)return null;
@@ -85,7 +86,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
     // compile against the real light rig before anyone is watching
     fury||=createFury();
     // its hall first: once that stands, the ground it used to bring along is never seen
-    let own=false;if(OWN.has(id)){const l=s.land=lay(id);try{await l.frame.world.done;own=l.frame.world.ready&&s.land===l}catch{}}
+    let own=false;if(OWN.has(id)&&!road){const l=s.land=lay(id);try{await l.frame.world.done;own=l.frame.world.ready&&s.land===l}catch{}}
     const group=new T.Group(),home=fury.group.parent;group.add(t.boss,t.world,fury.group);t.boss.visible=true;
     // whatever else hangs in the world of a hall giant stays dark (see `hall`)
     const old=own?new Set(t.world.children.filter(c=>!c.userData.stay)):null;
@@ -210,7 +211,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   const l=solo.land;if(!l)return null;
   if(!l.frame.world.ready){l.group.visible=false;return null}
   if(!l.on||l.of!==t){l.on=true;l.of=t;for(const c of t.world.children)c.visible=!!c.userData.stay;l.group.visible=true}
-  l.frame.mood?.(t.higher>0?t.higher:0);l.frame(0,o.t,o.reduced,0);if(grade>=3)api.reflect?.(solo.scene,l.frame);return l.frame.optics;
+  const far=arenaAt(l.id);l.group.position.z=far;l.frame.mood?.(t.higher>0?t.higher:0);l.frame(far,o.t,o.reduced,0);if(grade>=3)api.reflect?.(solo.scene,l.frame);return l.frame.optics;
  }
  function theatre(){
   if(solo)return;solo={scene:new T.Scene(),ship:saucer()};solo.scene.fog=new T.FogExp2(0,0);solo.scene.background=new T.Color(0x020308);solo.scene.add(solo.ship.ship);
@@ -254,7 +255,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   if(!o.reduced){cam.rotation.y+=.0045*Math.sin(o.t*.31);cam.rotation.x+=.0035*Math.sin(o.t*.43)}
   const k=retreat(o,0);if(k>.002){cam.position.y+=k*4.2;cam.position.z+=k*(t.far??24)}
   cam.updateMatrixWorld();
-  craftAt(o,1);
+  craftAt(o,1);api.gear?.pose(solo.scene,cam,solo.ship.ship,o.power,o.reduced);api.blade?.pose(solo.scene,cam,solo.ship.ship,o.blade,o.reduced);
   place(t,s);t.boss.visible=true;t.world.visible=true;perform(t,s,o,solo.scene);sight(o);
   shoot(solo.scene,o,t,1,hall(t,o));
   for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
@@ -277,7 +278,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   const k=retreat(o,1-o.near),wide=cam.aspect>1.07,m=o.reduced?0:1;
   cam.position.set(m*k*3.4*Math.sin(o.t*.061),(wide?4.5:5.1)+k*(4.2+m*1.2*Math.sin(o.t*.083)),(wide?11.2:15.5)+k*(t.far??24));
   cam.rotation.set(pitch(t,.334,.16,o.t)+k*.02,m*(.0045*Math.sin(o.t*.31)+k*.075*Math.sin(o.t*.052)),m*k*.018*Math.sin(o.t*.09),'YXZ');cam.updateMatrixWorld();
-  craftAt(o,m);t.boss.visible=false;t.world.visible=true;fury?.hide();t.frame(state(t,{arrive:0},{...o,titan:null}));sight(o);
+  craftAt(o,m);api.gear?.pose(solo.scene,cam,solo.ship.ship,o.power,o.reduced);api.blade?.hide();t.boss.visible=false;t.world.visible=true;fury?.hide();t.frame(state(t,{arrive:0},{...o,titan:null}));sight(o);
   shoot(solo.scene,{...o,titan:null},t,1,hall(t,o));
   for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
   return true;
@@ -295,7 +296,7 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
   cam.position.copy(eye.p);cam.rotation.copy(eye.r);
   if(inside)cam.position.addScaledVector(cam.getWorldDirection(v),.7);
   cam.rotation.set(eye.r.x*(1-lift)-pitch*Math.PI/2,eye.r.y-yaw*Math.PI/2,eye.r.z*(1-lift),'YXZ');cam.updateMatrixWorld();
-  solo.ship.ship.visible=false;fury?.hide();solo.at=null;
+  solo.ship.ship.visible=false;api.gear?.hide();api.blade?.hide();fury?.hide();solo.at=null;
   shoot(solo.scene,now,t,1,hall(t,now));
   for(const l of[rig.hemi,...rig.lamps])rig.scene.add(l);
   return true;
@@ -306,17 +307,18 @@ export function createDirector({renderer,cam,resize,saucer,rig,slow=false}){
  let made=0;
  function shoot(scene,o,t,k,look=null){
   const fx=api.fx,aa=fx.aa??(grade===3?4:2);
-  if(o.low||grade<2||(!t||k<=.002)&&!look||api.lens===false){renderer.setRenderTarget(null);renderer.render(scene,cam);return}
+  const ink=o.reduced?null:(o.ink||o.power?.ink||null),slow=o.reduced?null:o.slow||null;
+  if(o.low||grade<2||(!t||k<=.002)&&!look&&!ink&&!slow||api.lens===false){if(api.gear)api.gear.inks=false;renderer.setRenderTarget(null);renderer.render(scene,cam);return}
   if(lens&&made!==aa)lens.samples(aa);
   lens||=createLens(renderer,{samples:aa});made=aa;
-  const s=t&&o.titan,q=look||{},g=fx.glow??1,on=t?k:0;
-  lens.render(scene,cam,{...q,bloom:mix(q.bloom??0,t?.bloom??1,on)*g,vignette:mix(q.vignette??0,t?.vignette??.26,on),knee:mix(q.knee??t?.knee??.6,t?.knee??.6,on),
+  const s=t&&o.titan,q=look||{},g=fx.glow??1,on=t?k:0;if(api.gear)api.gear.inks=true;
+  lens.render(scene,cam,{...q,ink,slow,bloom:mix(q.bloom??0,t?.bloom??1,on)*g,vignette:mix(q.vignette??0,t?.vignette??.26,on),knee:mix(q.knee??t?.knee??.6,t?.knee??.6,on),
    shine:(q.shine||0)*(fx.shafts===false?0:1),rush:fx.rush===false||o.reduced?0:(o.rush||0),shock:s&&!o.reduced?s.shock||0:0,focus:s?[s.x,s.y]:[.5,.34]});
  }
  function reset(){unmount();if(solo?.titan){solo.titan.boss.removeFromParent();solo.titan.world.removeFromParent();solo.titan=null;solo.at=null}dropLand();tilt=null;eye.o=null}
  function lost(){lens?.dispose();lens=null}
  if(grade>=2){lens=createLens(renderer,{samples:made=4});lens.warm(turn).catch(()=>{})}
- const api={pace,insist,again,seat,get seated(){return !!(eye.o&&solo?.titan)},
+ const api={gear:null,blade:null,pace,insist,again,seat,get seated(){return !!(eye.o&&solo?.titan)},
   // is there still a point in waiting for it?
   coming:id=>!!(cast[id]&&grade)&&!(slots.get(id)?.failed&&slots.get(id).tries>=3),get grade(){return grade},set grade(n){pinned=true;regrade(n)},get grain(){return slow&&!(mounted?.titan.boss.visible||solo?.titan)?1:[.5,.58,.76,1][grade]*(grade===1?trim:1)},get homes(){return solo?.land?[solo.land.id]:[...slots.keys()].filter(k=>OWN.has(k))},prepare,rehearse,ready,retire,reset,lost,mount,unmount,campaign,duel,vista,pitch,light,atmosphere,shoot,lens:true,fx:{},has:id=>!!cast[id],get mounted(){return mounted},get muzzle(){return aimed},get strikes(){return !!(mounted?.titan.boss.visible?mounted.titan:solo?.titan)?.strikes},get chin(){return tilt||0},failed:id=>!!slots.get(id)?.failed};
  return api;

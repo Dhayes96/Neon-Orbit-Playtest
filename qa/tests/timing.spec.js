@@ -175,9 +175,9 @@ test('ear-bot: a player tapping exactly on the audible step, across a BPM ramp',
 });
 
 // CROSS-REVIEW ADDITION (RV-03): rings still in flight when the player returns must either be
-// cleared by the game or land on a scheduled audio step. Baseline is expected to FAIL.
-test('state: in-flight notes stay on the audio grid (or are cleared) after a tab resume', async ({ page }) => {
-  // RV-03 fixed by Phase 2 T6 (auto-pause clears in-flight rings; whole-step re-anchor). Now a regression guard.
+// cleared by the game or land on a scheduled audio step. Since v0.5.0 the pause keeps the rings
+// where they are, so what counts is where they land once the player has pressed Resume.
+test('state: rings kept through a tab switch land on the beat after Resume (or are cleared)', async ({ page }) => {
   const errors = await boot(page);
   await installProbes(page);
   await startRun(page);
@@ -188,15 +188,47 @@ test('state: in-flight notes stay on the audio grid (or are cleared) after a tab
   await page.waitForTimeout(3000);
   await page.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
   await page.waitForFunction(() => audioCtx.state === 'running');
-  await page.waitForTimeout(120);
+  const kept = await page.evaluate(() => (state === 'paused' ? notes.filter((n) => !n.hit && !n.missed).length : -1));
+  await page.click('#pauseResumeBtn');
+  await page.waitForFunction(() => state === 'playing', null, { timeout: 15000 });
+  await page.waitForTimeout(60);
   const inFlight = await page.evaluate(() => { const now = clockNow() - startTime; window.__resumeState = state;
     return notes.filter((n) => !n.missed && n.hitTime > now + 0.05).map((n) => ({ hitTime: n.hitTime, audio: Conductor.gameToAudio(n.hitTime) })); });
   await page.waitForTimeout(4000);
   const steps = await page.evaluate(() => __qa.steps);
   const errs = inFlight.map((n) => { let bd = Infinity, e = 0; for (const s of steps) { const d = Math.abs(n.audio - s.w); if (d < bd) { bd = d; e = (n.audio - s.w) * 1000; } } return e; });
   const st = await page.evaluate(() => window.__resumeState);
-  const result = { stateAtResume: st, inFlight: inFlight.length, errMs: errs, errors };
+  const result = { keptWhilePaused: kept, stateAtResume: st, inFlight: inFlight.length, errMs: errs, errors };
   writeResult('state-resume-grid', result);
   expect(errors).toEqual([]);
-  expect.soft(errs.filter((e) => Math.abs(e) > 2).length, 'in-flight notes off-grid after resume').toBe(0);
+  expect.soft(errs.filter((e) => Math.abs(e) > 2).length, 'rings off the beat after Resume').toBe(0);
+});
+
+// A cold sound device (Bluetooth headphones, a slow driver, Firefox on some machines) can take longer than the
+// 1.5 s the game used to wait. Such a run stayed silent to its end (QA run 51564177852).
+test('start: sound that needs 4 s to wake up still brings the music in, on the beat', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor(...a) { super(...a); const up = performance.now() + 4000; this.__late = () => performance.now() < up; Real.prototype.suspend.call(this); setTimeout(() => Real.prototype.resume.call(this), 4000); }
+      resume() { return this.__late() ? new Promise(() => {}) : super.resume(); }
+    };
+  });
+  const errors = await boot(page);
+  await installProbes(page);
+  await page.click('#startBtn');
+  await page.waitForFunction(() => state === 'playing');
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => [audioCtx.state, music.on])).toEqual(['suspended', false]);   // the wait is over, still no sound
+  await page.waitForFunction(() => audioCtx.state === 'running', null, { timeout: 8000 });
+  await page.waitForFunction(() => music.on, null, { timeout: 2000 });
+  await startBot(page);
+  await page.waitForTimeout(16000);
+  const d = await page.evaluate(() => ({ steps: __qa.steps, notes: __qa.notes, taps: __qa.taps.map((t) => t.res) }));
+  const errs = gridAnalysis(d.steps, d.notes).map((n) => Math.abs(n.errMs));
+  writeResult('late-audio-start', { taps: d.taps, rings: errs.length, worstMs: Math.max(...errs), errors });
+  expect(errors).toEqual([]);
+  expect(errs.length).toBeGreaterThan(5);
+  expect(d.taps.length).toBeGreaterThan(5);
+  expect.soft(errs.filter((e) => e > TOL.gridErrMs).length, 'rings off the beat after a late start').toBe(0);
 });

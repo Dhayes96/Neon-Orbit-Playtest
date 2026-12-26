@@ -79,13 +79,13 @@ export function scan(name){
 }
 // ----------------------------------------------------------------- shading
 const AIR=`
- uniform vec3 airLow,airHigh,sunDir,sunGlow;uniform vec4 air;uniform float born;uniform vec3 skyTone;uniform sampler2D sky;
+ uniform vec3 airLow,airHigh,sunDir,sunGlow;uniform vec4 air;uniform float born,veil;uniform vec3 skyTone;uniform sampler2D sky;
  vec2 around(vec3 d){return vec2(atan(d.x,-d.z)*.15915494+.5,acos(clamp(d.y,-1.,1.))*.31830989);}
  vec3 heaven(vec3 d,float lod){vec2 q=around(d);vec3 c=textureLod(sky,vec2(q.x,1.-q.y),lod).rgb*skyTone;return c;}
  // air: density, thinning with height, start, share of the sky in it
  vec3 breathe(vec3 col,vec3 ray,float y,float eye){
   float d=length(ray);vec3 v=ray/max(d,.001);float h=air.y;float a=exp(-h*max(-60.,eye)),b=exp(-h*max(-60.,y));float dy=y-eye;float mean=abs(dy)>.5?(a-b)/(h*dy):.5*(a+b);
-  float k=1.-exp(-max(0.,d-air.z)*air.x*mean);
+  float k=veil*(1.-exp(-max(0.,d-air.z)*air.x*mean/veil));
   vec3 tone=mix(airLow,airHigh,smoothstep(-20.,55.,mix(eye,y,.55)));tone=mix(tone,heaven(v,5.)*1.6,air.w);
   float s=max(0.,dot(v,sunDir));tone+=sunGlow*(pow(s,5.)*.5+pow(s,28.));
   return mix(col,tone,clamp(k,0.,1.))*born;
@@ -241,6 +241,7 @@ const FRAG={
  }`,
  ice:`${SCAN}
  float vein(vec3 p,vec3 G){vec3 q=abs(G);vec2 u=q.y>q.x&&q.y>q.z?p.xz:q.x>q.z?p.zy:p.xy;return texture2D(ta,u).r;}
+ uniform vec3 iceTone;
  void main(){vec3 G=normalize(n),a,t,b;vec3 p=tr*grid;scan(p,G,a,t,b);vec3 V=normalize(cameraPosition-w);
   vec3 N=normalize(G+b*.42);float nv=max(.03,dot(N,V)),g0=max(.03,dot(G,V));float fr=pow(1.-nv,3.6);
   vec3 I=refract(-V,N,.76);float v1=vein(p+I*.13,G),c1=a.g;
@@ -249,7 +250,7 @@ const FRAG={
   #else
   float v2=v1*.6,v3=.3;
   #endif
-  vec3 E=li.rgb;float lum=dot(E,vec3(.4));vec3 base=col.rgb;
+  vec3 E=li.rgb;float lum=dot(E,vec3(.4));vec3 base=col.rgb*iceTone;
   // what the ice lets through, and what it keeps
   float back=pow(max(0.,dot(-V,sunDir)),3.)*.9+max(0.,dot(N,sunDir))*li.a*.75+.18*li.a;
   vec3 c=base*(E*(.55+.75*c1)+sunCol*back*(.30+.55*c1));
@@ -282,17 +283,18 @@ const FRAG={
   #include <colorspace_fragment>
  }`,
  water:`
- uniform sampler2D glass;uniform mat4 glassM;uniform float glassOn;uniform vec3 seam;
+ uniform sampler2D glass;uniform mat4 glassM;uniform float glassOn;uniform vec3 seam,under;
  void main(){vec3 V=normalize(cameraPosition-w);float solid=col.a;vec2 u=tr.xz*grid;
   vec3 a=texture2D(ta,u).rgb,t=texture2D(tn,u).rgb,m=texture2D(ta,u*.27+.4).rgb;float d=length(cameraPosition-w);
-  vec2 wv=vec2(sin(tr.x*.9+tr.z*.35+clock*1.1)+.6*sin(tr.x*2.1-tr.z*1.3-clock*1.7),cos(tr.z*.8-tr.x*.4+clock*.9)+.6*cos(tr.z*1.9+tr.x*1.6+clock*1.5))*.011*(1.-solid);
+  vec2 wv=vec2(sin(tr.x*.9+tr.z*.35+clock*1.1)+.6*sin(tr.x*2.1-tr.z*1.3-clock*1.7),cos(tr.z*.8-tr.x*.4+clock*.9)+.6*cos(tr.z*1.9+tr.x*1.6+clock*1.5))*.011*(1.-solid)*STILL;
   vec2 q=(t.xy*2.-1.)*mix(.05,.085,solid)+wv;q*=1./(1.+d*.010);vec3 N=normalize(vec3(q.x,1.,q.y));float nv=max(.02,dot(N,V));
-  float fr=mix(.09,1.,pow(1.-nv,3.2));vec3 R=reflect(-V,N);R.y=abs(R.y);
+  float fr=mix(CALM,1.,pow(1.-nv,3.2));vec3 R=reflect(-V,N);R.y=abs(R.y);
   vec3 env=heaven(R,1.5+3.*(1.-solid*.5))*1.8+li.rgb*.30;
   if(glassOn>.5){vec4 k=glassM*vec4(w,1.);vec2 z=k.xy/k.w+q*vec2(1.1,1.7);env=textureLod(glass,clamp(z,vec2(.002),vec2(.998)),0.).rgb;}
   vec3 al=col.rgb*(.5+.9*m.g);vec3 c=al*(li.rgb*.9+sunCol*max(0.,dot(N,sunDir))*li.a*.6)+env*fr*mix(vec3(.80,.90,1.),vec3(1.),fr);
   float crack=a.r*smoothstep(.15,.7,m.g)*smoothstep(.35,.9,solid);c+=seam*(crack*crack*(.55+.35*sin(clock*.5+m.g*12.)))*(1./(1.+d*.012))*(.35+dot(li.rgb,vec3(.5)));
   vec3 H=normalize(V+sunDir);if(glassOn<.5)c+=sunCol*li.a*min(4.,ggx(max(0.,dot(N,H)),.22))*.05;
+  c+=under*(.25+1.1*m.g*m.g)*(.35+.65*nv)*(1.-.7*solid);
   c+=lamps(N,vec3(.10,.13,.16)+col.rgb);
   gl_FragColor=vec4(breathe(c,w-cameraPosition,w.y,cameraPosition.y),1.);
   #include <tonemapping_fragment>
@@ -301,8 +303,8 @@ const FRAG={
 // One set of dials for a world; its materials all read them.
 export function createTerra(look){
  const u={born:{value:1},clock:{value:0},gain:{value:1},fill:{value:1},shift:{value:new T.Vector3()},sunDir:{value:new T.Vector3(...look.sun).normalize()},sunCol:{value:new T.Color(...look.sunCol)},sunGlow:{value:new T.Color(...(look.sunGlow||[0,0,0]))},
-  heatA:{value:new T.Color(...(look.heatA||[1,.16,.02]))},heatB:{value:new T.Color(...(look.heatB||[1,.62,.16]))},airLow:{value:new T.Color(...look.airLow)},airHigh:{value:new T.Color(...look.airHigh)},air:{value:new T.Vector4(...look.air)},
-  skyTone:{value:new T.Color(...(look.skyTone||[1,1,1]))},sky:{value:picture('sky-'+look.sky,{srgb:true})},glass:{value:null},glassM:{value:new T.Matrix4()},glassOn:{value:0},seam:{value:new T.Color(...(look.seam||[.1,.5,.6]))},lampP:{value:[0,1,2,3].map(()=>new T.Vector4())},lampC:{value:[0,1,2,3].map(()=>new T.Vector3())}};
+  heatA:{value:new T.Color(...(look.heatA||[1,.16,.02]))},heatB:{value:new T.Color(...(look.heatB||[1,.62,.16]))},airLow:{value:new T.Color(...look.airLow)},airHigh:{value:new T.Color(...look.airHigh)},air:{value:new T.Vector4(...look.air)},veil:{value:look.veil||1},
+  skyTone:{value:new T.Color(...(look.skyTone||[1,1,1]))},sky:{value:picture('sky-'+look.sky,{srgb:true})},glass:{value:null},glassM:{value:new T.Matrix4()},glassOn:{value:0},seam:{value:new T.Color(...(look.seam||[.1,.5,.6]))},under:{value:new T.Color(...(look.under||[0,0,0]))},iceTone:{value:new T.Color(...(look.iceTone||[1,1,1]))},lampP:{value:[0,1,2,3].map(()=>new T.Vector4())},lampC:{value:[0,1,2,3].map(()=>new T.Vector3())}};
  const made=[];
  function mat(frag,{tex,grid=1,mapped=false,defines={},...o}={}){
   const q={...u,grid:{value:grid}};if(tex){const s=scan(tex);q.ta={value:s.a};q.tn={value:s.n}}else q.ta=q.tn=u.sky;
@@ -315,8 +317,8 @@ export function createTerra(look){
   3:()=>mat(FRAG.made,{tex:'panel',grid:look.panelGrid||.11,mapped:true,defines:{BUMP:'1.',METAL:'.55'}}),
   4:()=>mat(FRAG.glow,{mapped:true,side:T.DoubleSide,defines:look.tiles?{TILES:1}:{}}),
   5:()=>mat(FRAG.lava,{tex:'rock',mapped:true,side:T.DoubleSide}),
-  6:()=>mat(FRAG.ice,{tex:'ice',grid:look.iceGrid||.075}),
-  7:()=>look.deck?mat(FRAG.deck,{tex:look.deckTex||'panel',grid:look.deckGrid||.075}):mat(FRAG.water,{tex:'ice',grid:look.waterGrid||.045})};
+  6:()=>mat(FRAG.ice,{tex:'ice',grid:look.iceGrid||.075,...(look.thinIce?{side:T.DoubleSide}:{})}),
+  7:()=>look.deck?mat(FRAG.deck,{tex:look.deckTex||'panel',grid:look.deckGrid||.075}):mat(FRAG.water,{tex:'ice',grid:look.waterGrid||.045,defines:{STILL:look.still?'0.':'1.',CALM:(look.mirror||.09).toFixed(3)}})};
  // A hull of its own: the same surfaces, with a flash, a charge and a scorch that belong to one ship.
  function skin(amb=[.5,.5,.55],edge=[.1,.12,.2]){
   const hot={value:new T.Vector4()},own={hot,amb:{value:new T.Color(...amb)},edge:{value:new T.Color(...edge)}},mats={};
@@ -329,10 +331,18 @@ export function createTerra(look){
 }
 // The painted heaven. It stays centred on the eye.
 export function createSky(look){
- const g=new T.Group(),dome=new T.Mesh(new T.SphereGeometry(19800,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:{sky:{value:picture('sky-'+look.sky,{srgb:true})},k:{value:look.skyGain||1},tone:{value:new T.Color(...(look.skyTone||[1,1,1]))}},
+ const g=new T.Group(),dome=new T.Mesh(new T.SphereGeometry(19800,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:{sky:{value:picture('sky-'+look.sky,{srgb:true})},k:{value:look.skyGain||1},tone:{value:new T.Color(...(look.skyTone||[1,1,1]))},there:{value:0},...(look.later?{skyB:{value:picture('sky-'+look.later.sky,{srgb:true})},kB:{value:look.later.gain||1},toneB:{value:new T.Color(...look.later.tone)}}:{})},defines:look.later?{LATER:1}:{},
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D sky;uniform float k;uniform vec3 tone;varying vec3 d;void main(){vec3 q=normalize(d);vec2 p=vec2(atan(q.x,-q.z)*.15915494+.5,1.-acos(clamp(q.y,-1.,1.))*.31830989);vec2 e=vec2(fract(p.x+.5)-.5,p.y);vec2 dx=dFdx(p),dy=dFdy(p),ex=dFdx(e),ey=dFdy(e);if(abs(ex.x)<abs(dx.x))dx=ex;if(abs(ey.x)<abs(dy.x))dy=ey;
-   vec3 c=textureGrad(sky,p,dx,dy).rgb*k*tone;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)/700.,1.);
+  fragmentShader:`uniform sampler2D sky;uniform float k,there;uniform vec3 tone;varying vec3 d;
+#ifdef LATER
+uniform sampler2D skyB;uniform float kB;uniform vec3 toneB;
+#endif
+void main(){vec3 q=normalize(d);vec2 p=vec2(atan(q.x,-q.z)*.15915494+.5,1.-acos(clamp(q.y,-1.,1.))*.31830989);vec2 e=vec2(fract(p.x+.5)-.5,p.y);vec2 dx=dFdx(p),dy=dFdy(p),ex=dFdx(e),ey=dFdy(e);if(abs(ex.x)<abs(dx.x))dx=ex;if(abs(ey.x)<abs(dy.x))dy=ey;
+   vec3 c=textureGrad(sky,p,dx,dy).rgb*k*tone;
+#ifdef LATER
+if(there>0.)c=mix(c,textureGrad(skyB,p,dx,dy).rgb*kB*toneB,there);
+#endif
+float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(c+(n-.5)/700.,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`}));
@@ -380,6 +390,13 @@ export function motes(root,terra,{count=500,box=[70,40,130],drift=[0,.6,0],sway=
   }`});
  const o=new T.Points(g,m);o.frustumCulled=false;o.renderOrder=20;root.add(o);return o;
 }
+// A place with no land in it. It too is only shown when all of it can be.
+export function clear(whole){
+ const state={group:whole,chunks:new Map(),meshes:[],ready:false,failed:false,gone:false};
+ state.done=turn().then(()=>Promise.race([Promise.resolve(backstage?.(whole,()=>!state.gone)).catch(()=>{}),new Promise(go=>setTimeout(go,12000))])).then(()=>{state.ready=!state.gone;return state});
+ return state;
+}
+export const dome=(sky,gain)=>createSky({sky,skyGain:gain}).dome;
 // Banks of mist that sit in the land and slide a little.
 export function mist(root,terra,banks,{color=[.5,.55,.7],gain=.5}={}){
  const n=banks.length,g=new T.InstancedBufferGeometry(),q=new T.PlaneGeometry(1,1);g.index=q.index;g.setAttribute('position',q.attributes.position);g.setAttribute('uv',q.attributes.uv);
@@ -424,4 +441,28 @@ export function eclipse(clock,x,y,z,r){
    #include <colorspace_fragment>
   }`}));
  m.position.set(x,y,z);m.scale.setScalar(r*2);m.renderOrder=-40;return m;
+}
+
+// The hole at the end of the sea. A thin ring of caught light, and everything that is on its way in.
+export function maw(clock,x,y,z,r){
+ const m=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,k:{value:1},warm:{value:0}},
+  vertexShader:'varying vec2 p;void main(){p=(uv*2.-1.)*3.2;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform float clock,k,warm;varying vec2 p;
+  float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+  float w(vec2 q,float per){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);float a=mod(i.x,per),b=mod(i.x+1.,per);return mix(mix(h(vec2(a,i.y)),h(vec2(b,i.y)),f.x),mix(h(vec2(a,i.y+1.)),h(vec2(b,i.y+1.)),f.x),f.y);}
+  void main(){float r=length(p),a=atan(p.y,p.x)*.15915494+.5;float q=max(0.,r-1.);
+   // the streaks lean further the closer they are, and run faster
+   float turn=a-.34*log(r*1.4)-clock*.012/(.35+q);float s1=w(vec2(turn*26.,log(r+.02)*3.2+clock*.09),26.),s2=w(vec2(turn*70.+s1,log(r+.02)*6.5+clock*.15),70.),s3=w(vec2(turn*170.,log(r+.02)*11.+clock*.2),170.);
+   float str=pow(s1*.5+s2*.32+s3*.24,2.6)*2.3;float fall=exp(-q*1.35)*(1.-smoothstep(1.4,2.15,q));float lean=.62+.38*dot(p/max(r,.01),vec2(.55,.84));
+   float ring=exp(-pow((r-1.028)/.014,2.))*1.7+exp(-pow((r-1.085)/.010,2.))*.42+exp(-q*16.)*.42;
+   vec3 cold=mix(vec3(.10,.30,.85),vec3(.72,.90,1.),clamp(str*.9*fall+ring*.45,0.,1.)),hot=mix(vec3(.75,.08,.10),vec3(1.,.72,.60),clamp(str*.9*fall+ring*.45,0.,1.));
+   vec3 c=mix(cold,hot,warm)*(str*fall*1.25+ring*(.55+.65*lean));float disc=1.-smoothstep(.985,1.005,r);c=mix(c,vec3(.0010,.0014,.0030),disc);
+   float A=max(disc,clamp(max(c.r,max(c.g,c.b))*1.35+.62*exp(-q*2.6),0.,1.)*(1.-smoothstep(1.5,2.15,q)));gl_FragColor=vec4(c*k,A);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`}));
+ m.position.set(x,y,z);m.scale.setScalar(r*3.2);m.renderOrder=-40;m.userData.warm=m.material.uniforms.warm;
+ const P=new T.Vector3(),E=new T.Vector3(),Q=new T.Quaternion(),M4=new T.Matrix4(),UP=new T.Vector3(0,1,0);
+ m.onBeforeRender=(_r,_s,c)=>{P.setFromMatrixPosition(m.matrixWorld);E.setFromMatrixPosition(c.matrixWorld);Q.setFromRotationMatrix(M4.lookAt(E,P,UP));m.matrixWorld.compose(P,Q,m.scale)};
+ return m;
 }

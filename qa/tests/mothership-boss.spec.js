@@ -7,7 +7,7 @@
 const { test, expect } = require('@playwright/test');
 const { boot } = require('./harness');
 
-const ALL = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, nullstar: true };
+const ALL = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, kagero: true, nullstar: true };
 // bot 'smart': for the next strike that would land on it, it steps on the count before (or, in a
 // barrage, on the beat the strike before it lands) to a spot no strike still to come will hit.
 // bot 'still': it only plays the rings.
@@ -95,8 +95,8 @@ test('THE MOTHERSHIP: standing still, each attack lands (the cannon hits 1.5x as
   const r = await page.evaluate(() => ({ atk: window.__atk.filter((a) => a.done).map((a) => ({ kind: a.kind, hit: a.hit, stAtLock: a.stAtLock, pulledTo: a.pulledTo })), drops: window.__drops.filter((d) => d.by >= 10) }));
   const byKind = (k) => r.drops.filter((d) => d.kind === k).map((d) => d.by);
   expect(r.atk.slice(0, 3).map((a) => [a.kind, a.hit])).toEqual([['broadside', true], ['tractor', true], ['cannon', true]]);
-  expect(byKind('broadside'), 'the barrage catches the centre once').toEqual([14]);
-  expect(byKind('tractor'), 'dragged under the gun and hit').toEqual([14]);
-  expect(byKind('cannon'), 'the main cannon: 1.5x').toEqual([21]);
+  expect(byKind('broadside'), 'the barrage catches the centre once').toEqual([16]);
+  expect(byKind('tractor'), 'dragged under the gun and hit').toEqual([16]);
+  expect(byKind('cannon'), 'the main cannon: 1.5x').toEqual([24]);
   expect(real(errors)).toEqual([]);
 });

@@ -12,7 +12,7 @@
 const { test, expect } = require('@playwright/test');
 const { boot } = require('./harness');
 
-const ALL = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, nullstar: true, fleet: true };
+const ALL = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true, metronox: true, kagero: true, nullstar: true, fleet: true };
 // bot: 'smart' steps to the nearest safe spot one count before each strike; 'still' only taps rings
 async function toBoss(page, stage, bot = 'smart') {
   const errors = await boot(page, { save: { level: 90, bossUnlocks: ALL } });
@@ -138,9 +138,9 @@ test('VANTA PRISM (40) split: it strikes where you stand and takes the edges nex
   expect(real(errors)).toEqual([]);
 });
 
-test('METRONOX (70) keeps its own clock: half-time, then double-time; only a step on its tick is PERFECT', async ({ page }) => {
+test('METRONOX (60) keeps its own clock: half-time, then double-time; only a step on its tick is PERFECT', async ({ page }) => {
   test.setTimeout(150000);
-  const errors = await toBoss(page, 70);
+  const errors = await toBoss(page, 60);
   await done(page, 2, 120000);
   const r = await atk(page); common(r, 2);
   expect(r.atk[0]).toMatchObject({ kind: 'slow', unit: 2, lockBeats: 8 });
@@ -162,9 +162,9 @@ test('METRONOX (70) keeps its own clock: half-time, then double-time; only a ste
   expect(real(errors)).toEqual([]);
 });
 
-test('NULLSTAR (100) pull: gravity drags the UFO to the centre two beats before the centre collapses; then it borrows the others', async ({ page }) => {
+test('NULLSTAR (80) pull: gravity drags the UFO to the centre two beats before the centre collapses; then it borrows the others', async ({ page }) => {
   test.setTimeout(150000);
-  const errors = await toBoss(page, 100);
+  const errors = await toBoss(page, 80);
   await page.evaluate(() => dodgeStep(-1));                                   // start off-centre
   await done(page, 2, 120000);
   const r = await atk(page); common(r, 2);
@@ -175,7 +175,7 @@ test('NULLSTAR (100) pull: gravity drags the UFO to the centre two beats before 
   expect(real(errors)).toEqual([]);
 });
 
-for (const [stage, name, cost] of [[10, 'CUBEX', 10], [20, 'HEXATRON', 12], [30, 'TRIARCH', 12], [40, 'VANTA PRISM', 14], [70, 'METRONOX', 14], [100, 'NULLSTAR', 16]]) {
+for (const [stage, name, cost] of [[10, 'CUBEX', 10], [20, 'HEXATRON', 12], [30, 'TRIARCH', 12], [40, 'VANTA PRISM', 14], [60, 'METRONOX', 14], [70, 'KAGERO', 13], [80, 'NULLSTAR', 16]]) {
   test(`${name}: standing still is a hit that costs ${cost} energy, never the combo`, async ({ page }) => {
     test.setTimeout(120000);
     const errors = await toBoss(page, stage, 'still');
@@ -191,7 +191,7 @@ for (const [stage, name, cost] of [[10, 'CUBEX', 10], [20, 'HEXATRON', 12], [30,
 test('the Alien Fleet: its escort waves are not a dodge fight; the Mothership is (mothership-boss.spec.js)', async ({ page }) => {
   const errors = await boot(page, { save: { level: 90, bossUnlocks: ALL } });
   // (the secret realms' three joined on Nov 14: qa/tests/secret-legends.spec.js)
-  expect(await page.evaluate(() => Object.keys(DODGE_BOSSES).sort())).toEqual(['archon', 'cubex', 'cyberDragon', 'eclipseSovereign', 'hexatron', 'metronox', 'mothership', 'nullstar', 'triarch', 'ufo', 'vantaPrism']);
+  expect(await page.evaluate(() => Object.keys(DODGE_BOSSES).sort())).toEqual(['archon', 'cubex', 'cyberDragon', 'eclipseSovereign', 'hexatron', 'kagero', 'metronox', 'mothership', 'nullstar', 'triarch', 'ufo', 'vantaPrism']);
   expect(await page.evaluate(() => DODGE_BOSSES.mothership.pools.flat().filter((k, i, a) => a.indexOf(k) === i).sort())).toEqual(['broadside', 'cannon', 'tractor']);
   expect(real(errors)).toEqual([]);
 });

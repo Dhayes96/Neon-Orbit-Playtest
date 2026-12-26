@@ -90,7 +90,7 @@ function init(){
    ...training,world:trainingFlight(training.effects,sectors[2].route,training.advance,training.realm,training.terra)
  }:originalScene();
  const effects=training?.effects||scene;
- const renderCombat=combatArt(effects,halo,training?.realm,training?.terra),drawCore=coreArt(effects,cam,ship);
+ const renderCombat=combatArt(effects,halo,training?.realm,training?.terra),drawCore=coreArt(effects,cam,ship,training?.gear);
  const dustN=72,dustG=new T.BufferGeometry(),coords=new Float32Array(dustN*6),dustData=[];
  for(let i=0;i<dustN;i++)dustData.push([(i%2?1:-1)*(3.7+25*rnd(i+180)),(rnd(i*7+4)-.52)*24,rnd(i+315)*125]);
  dustG.setAttribute('position',new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage));
@@ -234,20 +234,20 @@ function init(){
    if(keys.size)nudge(9*dt*(+['ArrowRight','d'].some(x=>keys.has(x)) - +['ArrowLeft','a'].some(x=>keys.has(x))),7*dt*(+['ArrowUp','w'].some(x=>keys.has(x)) - +['ArrowDown','s'].some(x=>keys.has(x))));
    const steps=Math.max(1,Math.ceil(dt/.012)),real=dt/steps;
    for(let i=0;i<steps&&!s.done;i++){
-    const cinematic=coreFlightCue(fight,s),game=real*cinematic.timeScale;
+    const cinematic=coreFlightCue(fight,s,easyMotion),own=real*cinematic.rate,game=own*cinematic.timeScale;
     if(!cinematic.freeze){
      update(s,game,ax,ay,sector,fight.destroyed,fight.protect);
      if(cinematic.finisher&&s.hull>0&&s.t>=duration)s.done=false;
      if(combatSector(sector))stepFight(fight,s,game,combatAuto||pointer!==null||keys.has(' '));
     }
-    if(combatSector(sector))stepCore(fight,s,cinematic.freeze?0:game,real);
+    if(combatSector(sector))stepCore(fight,s,cinematic.freeze?0:game,own);
    }
    const cinema=coreFlightCue(fight,s);
    const visual=fight.core?.id;
-   if(bridgeSfx&&cinema.dodge&&fight.core.dash!==lastDodge){lastDodge=fight.core.dash;dodgeSound(audio)}
-   const message=visual==='eventHorizon'?(cinema.warp<.35?'TIME FRACTURE':'EVENT HORIZON'):visual==='starWarrior'&&cinema.freeze?'MOTHERSHIP EXTRACTION':cinema.dodge?'PHANTOM STEP':'';
+   if(bridgeSfx&&cinema.dodge&&fight.core.dash!==lastDodge){lastDodge=fight.core.dash;dodgeSound(audio,lastDodge,easyMotion)}
+   const message=visual==='eventHorizon'?(cinema.warp<.35?'TIME FRACTURE':'EVENT HORIZON'):visual==='starWarrior'&&cinema.freeze?'MOTHERSHIP EXTRACTION':cinema.dodge?(cinema.dodge.n?'DODGE ×'+(cinema.dodge.n+1):'PHANTOM STEP'):'';
    if(cinematicText.textContent!==message)cinematicText.textContent=message;
-   cinematicText.classList.toggle('hidden',!message);
+   cinematicText.classList.toggle('hidden',!message);cinematicText.classList.toggle('step',visual==='phantomStep');cinematicText.classList.toggle('again',!!cinema.dodge?.n);if(cinema.dodge)cinematicText.classList.toggle('left',cinema.dodge.side>0);$('warning').classList.toggle('aside',!!message);
 
    if(fight.at!==lastNote){cue(0);lastNote=fight.at}
    const score=fight.kills+(fight.rockKills||0),contacts=fight.hits||0;
@@ -294,8 +294,8 @@ function init(){
   const ret=$('reticle'),active=combatSector(sector)&&state==='playing'&&!cinematics.freeze&&!cinematics.dodge;
   ret.style.display=active&&entry>.5?'block':'none';
   const portShot=showRoute();
-  const plain=training?.draw?()=>training.draw(state==='playing'&&!easyMotion?Math.min(1,Math.max(0,entry-.5)*1.4):0):null;
-  if(drawCore.render)drawCore.render(renderer,scene,cam,plain);else if(plain)plain();else renderer.render(scene,cam);
+  const plain=training?.draw?fx=>training.draw((state==='playing'&&!easyMotion?Math.min(1,Math.max(0,entry-.5)*1.4):0)*(fx?.rush??1),fx):()=>renderer.render(scene,cam);
+  if(drawCore.render)drawCore.render(renderer,scene,cam,plain);else plain();
   if(portShot){ship.rotation.copy(baseRotation);ship.scale.setScalar(1);}
   if(state==='playing'&&!rendered){rendered=true;report('rendered')}
   if(state==='ready')bridgePaused=true;

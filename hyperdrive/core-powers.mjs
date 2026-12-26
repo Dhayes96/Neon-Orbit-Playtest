@@ -95,10 +95,15 @@ function shield(f,c,s,targets){
 const clamp01=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{const u=clamp01(x);return u*u*(3-2*u)};
 const fleetSides=[-3,3,-2,2,-1,1];
-export function coreFlightCue(f,s){
+// How fast the clock on the wall runs through a dodge. It slows the flight and
+// the power by the same amount, so a dodge is as long as it ever was in the
+// game's own time and only takes longer to watch: the first of each power is
+// held for a frame or two, then lasts; those that follow are quicker.
+const pace=(d,k)=>d.n?1-.32*smooth(k/.14)*(1-smooth((k-.70)/.30)):k<.055?.34:1-.52*smooth((k-.04)/.08)*(1-smooth((k-.76)/.24));
+export function coreFlightCue(f,s,reduced=false){
  const c=f.core,u=c?c.age/c.dur:0,horizon=c?.id==='eventHorizon',fleet=c?.id==='starWarrior';
- const dodge=c?.dash&&c.age<c.dash.until?{...c.dash,amount:Math.sin(Math.PI*clamp01((c.age-c.dash.at)/(c.dash.until-c.dash.at)))}:null;
- return {timeScale:dodge?1-.58*dodge.amount:1,freeze:!!(horizon||(fleet&&u>=.66)),finisher:!!(horizon||fleet),
+ const k=c?.dash?clamp01((c.age-c.dash.at)/(c.dash.until-c.dash.at)):0,dodge=c?.dash&&c.age<c.dash.until?{...c.dash,k,amount:Math.sin(Math.PI*k)}:null;
+ return {timeScale:dodge?1-.58*dodge.amount:1,rate:dodge&&!reduced?pace(c.dash,k):1,freeze:!!(horizon||(fleet&&u>=.66)),finisher:!!(horizon||fleet),
    warp:horizon?smooth(u/.5):fleet?smooth((u-.66)/.32):0,dodge,outcome:s.coreOutcome??null,returnShield:s.returnShield??0};
 }
 function consume(f,c,s,dt){
@@ -134,11 +139,13 @@ function dodgeWindow(f,c,s){
  if(!d)return;
  const side=s.x-d.x>.06?1:d.x-s.x>.06?-1:s.x>0?-1:1;
  const room=side*s.x>3.25?-side:side;
- c.dash={at:c.age,until:c.age+.64,side:room,x:Math.max(-4.85,Math.min(4.85,s.x+room*1.55)),y:s.y};
+ c.dash={at:c.age,until:c.age+.64,side:room,x:Math.max(-4.85,Math.min(4.85,s.x+room*1.55)),y:s.y,n:c.dashes=(c.dashes??-1)+1,shot:d.o};
  c.seen.add(d.o);c.dashNext=c.age+.79;
- // Guard only this close call; directional guidance never forces movement.
- f.protect=Math.max(f.protect,s.t+.24);
- s.coreUntil=Math.max(s.coreUntil??-9,s.t+.24);
+ // Guard this close call until it is over and the road is back in view: a shot may
+ // still be .29 s away when it is called, and nothing lands on a craft that is being
+ // shown stepping out of its way. Directional guidance never forces movement.
+ f.protect=Math.max(f.protect,s.t+.52);
+ s.coreUntil=Math.max(s.coreUntil??-9,s.t+.52);
 }
 export function stepCore(f,s,dt,realDt=dt){
  recharge(f,s.t);

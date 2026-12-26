@@ -156,7 +156,7 @@ export function combatArt(scene,halo,realm,terra){
   b.setMatrixAt(b.count,matrix.matrix);b.setColorAt(b.count++,tint.setHex(color));
  }
  function batch(g,m,capacity){
-  const b=new T.InstancedMesh(g,m,capacity);b.frustumCulled=false;b.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(b);return b;
+  const b=new T.InstancedMesh(g,m,capacity);b.frustumCulled=false;b.instanceMatrix.setUsage(T.DynamicDrawUsage);b.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3);root.add(b);return b;
  }
  const basic=new T.MeshBasicMaterial({toneMapped:false});
  const ordnance=batch(new T.SphereGeometry(1,9,5),basic,terra?170:96);
@@ -298,8 +298,20 @@ export function combatArt(scene,halo,realm,terra){
   }
   for(const a of f.bolts){
    const y=.65+a.y,z=2.7+a.z;
+   if(a.slug){flare(a.x,y,z-.75,pilots?paint.shot:0xff4823,.95,.9);continue}   // seen for what it is (bullet-time.mjs)
    if(pilots){                                            // a bolt of the realm's own colour, white at the heart
-    particle(ordnance,a.x,y,z,.135,.135,.78,0,paint.shot);particle(ordnance,a.x,y+.02,z+.16,.075,.075,.62,0,0xffffff);
+    const how=paint.bolt,turn=a.turn||0;
+    if(how==='blade'){            // one stroke of a sword: the line of it, thin and wide
+     const c=Math.cos(turn),n=Math.sin(turn),age=Math.min(1,(s.t-(a.at??s.t))*6),l=.30+.62*age;
+     for(let j=-2;j<=2;j++){const u=j/2,b=(1-u*u)*.16;particle(ordnance,a.x+c*u*l-n*b,y+n*u*l+c*b,z-.10*Math.abs(j),l*.34,.055*(1.15-.4*Math.abs(u)),.17,turn-u*.42,j?paint.shot:0xffffff)}
+     flare(a.x,y,z+.15,paint.shot,1.7,.85);flare(a.x,y,z+.2,paint.pale,.7,.9);continue;
+    }
+    if(how==='void'){             // a drop of the dark with its rim alight
+     const p=1+.10*Math.sin(s.t*26+a.id);flare(a.x,y,z-.1,paint.shot,1.75*p,.95);particle(ordnance,a.x,y,z+.05,.215,.215,.215,0,0x01020a);
+     for(let j=0;j<7;j++){const w=j*.8976+s.t*9*(a.id%2?1:-1);particle(sparks,a.x+Math.cos(w)*.27,y+Math.sin(w)*.27,z+.1,.10,.026,.026,w+1.57,j%2?paint.pale:paint.shot)}continue;
+    }
+    const long=how==='lance'?1.25:how==='hand'?.95:.78,slim=how==='lance'?.095:.135;
+    particle(ordnance,a.x,y,z,slim,slim,long,0,paint.shot);particle(ordnance,a.x,y+.02,z+.16,slim*.56,slim*.56,long*.8,0,0xffffff);if(how==='hand')particle(ordnance,a.x,y,z-.35,.30,.05,.05,s.t*9+a.id,paint.shot);
     const k=Math.min(s.t-(a.at??s.t),.05);particle(sparks,a.x-k*a.vx,y-k*a.vy,z-k*a.vz-.5,.10,.10,1.0,0,paint.shot);flare(a.x,y,z+.25,paint.shot,1.25,.95);continue;
    }
    // A short afterglow shows motion even head-on with a busy background.
