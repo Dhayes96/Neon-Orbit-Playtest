@@ -2,7 +2,7 @@
 // the boss it came from, cut from the same metal with the same tools. They are
 // photographed once, off stage, so a phone only ever draws a picture.
 import {turn} from '../hyperdrive/stagehand.mjs';
-import {T,V,PI,TAU,clamp,mix,ease,rng,hex,Forge,ngon,inset,sector,alloy,brushed,plating,studio,neon,halo,grow} from './kit.mjs';
+import {T,V,PI,TAU,clamp,mix,ease,rng,hex,Forge,ngon,inset,sector,alloy,brushed,plating,studio,neon,halo,grow,once,rest} from './kit.mjs';
 
 const LIME=0xb4ff2a,CYAN=0x2ff0ff,EMBER=0xff5a20,VIOLET=0xb070ff,SUN=0xffc45a,ICE=0x52e6ff,ACID=0x9dff3a,DAWN=0xffe2a0;
 const M=(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(s,s,s));
@@ -97,13 +97,22 @@ const cores={
   s.add(ball,e,bezel(m.gold));g.add(s);
   const a=band(.90,.25,2.5,.075,.045,m.gold,{taper:.7}),b=band(.90,3.3,5.6,.075,.045,m.gold,{taper:.7}),q=new T.Group();q.add(a,b);q.rotation.set(1.12,0,.34);g.add(q);const c=band(.78,-1.3,1.9,.045,.030,m.gold,{taper:.7}),w=new T.Group();w.add(c);w.rotation.set(1.42,0,-.62);g.add(w);
   const o=halo(0xa040ff,1.9,.42);o.position.z=-.5;g.add(o);g.rotation.set(.06,-.24,0);return g}},
- // The guard of Kagero's sword, and as much of the blade as was left.
+ // Kagero's own face, in the ring that stood behind him.
  phantomStep:{color:ICE,async build(m){
-  const {guardGeometry,createKatana,circle,WEAVE}=await import('./katana.mjs'),g=new T.Group(),drop=await grow(WEAVE);let ring;try{ring=circle({red:0xff2a4c,pale:0xffd8e0})}finally{drop()}
-  const guard=new T.Mesh(guardGeometry(.60),m.steel);g.add(guard);
-  const k=await createKatana({env:m.env,metal:m.steel,shine:1.1,letters:9,cut:.0042,tone:0x7c8a9c,ink:0x28d0ff});k.hilt.visible=false;k.light(.46,.62);k.tick(1.1);k.group.scale.set(2.5,1.62,1.9);k.group.position.set(.52,-.62,.15);k.group.rotation.set(-.10,.10,.62);g.add(k.group);
-  ring.u.k.value=1;ring.u.t.value=1;ring.u.power.value=.62;ring.scale.setScalar(.86);ring.position.z=-.16;g.add(ring);
-  const o=halo(ICE,1.1,.34);o.position.set(-.02,.04,.10);g.add(o);g.rotation.set(-.10,.40,0);return g}},
+  const [{maskGeometry},{hatGeometry},{ink,band,lamp}]=await Promise.all([import('./mask.mjs'),import('./drape.mjs'),import('./relic.mjs')]),g=new T.Group(),{plates,eye}=maskGeometry(),k=new T.Group();await rest();
+  k.add(new T.Mesh(plates,m.steel),new T.Mesh(eye,lamp(0xff6a1c,2.0)));k.scale.setScalar(.385);k.position.set(0,-.14,.02);g.add(k);
+  const r=new T.Group(),rim=new T.Mesh(once('ring-rim',()=>[hatGeometry().rim])[0],m.steel),e=lamp(0x58ecff,1.6);rim.rotation.x=PI/2;r.add(rim,...[1.004,.778].map((R,i)=>{const o=new T.Mesh(new T.TorusGeometry(R,i?.008:.014,6,72),e);o.position.z=.03;return o}));
+  const w=new T.Mesh(band(.806,.962,96),ink(0x58ecff,{n:26,seed:61,power:1.2}));w.position.z=.032;w.material.uniforms.t.value=1.1;r.add(w);r.scale.setScalar(.86);r.position.set(0,.02,-.34);g.add(r);
+  const a=halo(0xff3020,1.5,.42),b=halo(0xff8a30,.62,.55,{x:1.7,y:.5}),c=halo(0x58ecff,2.1,.26);a.position.z=-.2;b.position.set(0,-.05,.50);c.position.z=-.6;g.add(a,b,c);g.rotation.set(-.08,.34,0);return g}},
+ // Metronox's heart. Not a core: it is what makes every core run faster.
+ overclock:{color:0xffb03c,async build(m){
+  const g=new T.Group(),f=new Forge(1.5),cog=(n,R,r,t,z0,z1,c,lip)=>{const o=[];for(let i=0;i<n;i++){const a=i/n*TAU,w=TAU/n;for(const [q,k]of[[R,.02],[R+t,.12],[R+t,.38],[R,.48]])o.push(polar(q,a+w*k));o.push(polar(R,a+w*.75))}const k=o.length;f.frame(o,Array.from({length:k},(_,i)=>{const [x,y]=o[i],l=Math.hypot(x,y);return [x/l*r,y/l*r]}),z0,z1,{bevel:.014,cap:c,lip,side:0x2a1a0c,wall:0x1a1008})};
+  cog(18,.74,.60,.10,-.06,.05,0xb07a3c,0xffdca0);for(let i=0;i<6;i++){const [x,y]=polar(.42,i*TAU/6),[u,v]=polar(.63,i*TAU/6);f.rod(V(x,y,-.01),V(u,v,-.01),.026,8,{col:hex(0xc89048)})}cog(12,.40,.30,.055,-.07,.075,0x8a93a6,0xe8f2ff);
+  for(let i=0;i<12;i++){const a=PI/2-i*TAU/12;f.at(...polar(.505,a),.02,0,0,a);f.box(0,0,0,i%3?.05:.085,i%3?.014:.026,.03,{bevel:.004,cap:i%3?0xf0d8a8:0xffffff,side:0x2a1a0c})}f.at();g.add(f.mesh(m.steel));
+  // the hands, stopped at the hour it kept
+  const h=new Forge(1.5);for(const [a,l,w]of[[PI/2+.55,.56,.030],[PI/2-.95,.40,.040]]){h.at(0,0,.10,0,0,a-PI/2);h.extrude([[-w,-.08],[w,-.08],[w*.55,l*.8],[0,l],[-w*.55,l*.8]],-.012,.016,{bevel:.008,cap:0xfff2d0,lip:0xffffff,side:0x6a4a20})}h.at();g.add(h.mesh(m.steel));
+  const e=new T.Mesh(new T.SphereGeometry(.205,28,18),new T.MeshBasicMaterial({color:hex(0xffb040).multiplyScalar(1.6),toneMapped:false}));e.scale.z=.6;e.position.z=.02;g.add(e,neon([{points:Array.from({length:49},(_,i)=>V(...polar(.555,i/48*TAU),.055))}],{width:.030,core:.34,power:1,color:0x58e6ff}));for(const [c,k,p]of[[0xffa030,1.3,.9],[0xfff0d0,.5,.9]]){const o=halo(c,k,p,{order:16});o.position.z=.22;g.add(o)}
+  g.rotation.set(-.22,.40,0);return g}},
  // A star with Nullstar's blades still closed round it.
  bigBang:{color:DAWN,async build(m){
   const [{glass,blade},{spiral}]=await Promise.all([import('./forms/blackstar.mjs'),import('./nullstar.mjs')]),K=glass(m.env),g=new T.Group(),f=new Forge(1.5);

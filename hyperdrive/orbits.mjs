@@ -2,13 +2,17 @@
 // independent depth-tested objects. Nothing here is aligned to screen space.
 import * as T from './vendor/three.module.min.js';
 
-import {createTerra,createSky,orb,eclipse,raise,motes,mist} from './terra.mjs';
+import {createTerra,createSky,orb,eclipse,maw,raise,motes,mist} from './terra.mjs';
 
 export const courses={
  hexatron:{title:'Hexatron • Foundry',accent:'#68e9ff',haze:0x466c87,room:0x244566,depth:.0063,aim:9},
  triarch:{title:'Triarch • Shattered Moon',accent:'#ff8055',haze:0x72525a,room:0x4d424c,depth:.0044,aim:88},
  vantaPrism:{title:'Vanta Prism • Vault',accent:'#bbabff',haze:0x5583aa,room:0x495b8a,depth:.006,aim:15},
- eclipseSovereign:{title:'Eclipse • Cathedral',accent:'#ffd076',haze:0x966340,room:0x4e4156,depth:.0039,aim:24}
+ eclipseSovereign:{title:'Eclipse • Cathedral',accent:'#ffd076',haze:0x966340,room:0x4e4156,depth:.0039,aim:24},
+ metronox:{title:'Metronox • The Clockworks',accent:'#ffc061',haze:0x3f6a72,room:0x36505a,depth:.0050,aim:52},
+ kagero:{title:'Kagero • The Stopped Sea',accent:'#ff5a48',haze:0x4a2f3a,room:0x33303c,depth:.0040,aim:60},
+ nullstar:{title:'Nullstar • The Long Fall',accent:'#7fc4ff',haze:0x2c4470,room:0x2a3654,depth:.0036,aim:118},
+ mothership:{title:'Mothership • The Trench',accent:'#8dff66',haze:0x3a5a48,room:0x33463e,depth:.0042,aim:70}
 };
 // Fixed points behind everything the forge has painted.
 function stars(rand,clock){
@@ -61,7 +65,7 @@ export function bands(planet,R,{tilt=.98,roll=.30,gain=1}={}){
 // How much of a world this machine wants, set by the graphics settings. Both take
 // hold when the next world is raised; the air thins at once.
 export const dials={lite:false,parts:1};
-const LIGHT=new Set(['home','hexatron','triarch','vantaPrism','eclipseSovereign']);
+const LIGHT=new Set(['home','hexatron','triarch','vantaPrism','eclipseSovereign','metronox','kagero','nullstar','mothership']);
 export const nameOf=id=>dials.lite&&LIGHT.has(id)?id+'-lite':id;
 // What each world asks of its air, its sun and the lens.
 const LOOKS={
@@ -80,13 +84,25 @@ const LOOKS={
  archon:{sky:'prism',skyGain:.9,skyTone:[.62,.52,.60],hall:true,dressed:true,stone:'slab',stoneGrid:.030,panelGrid:.10,deck:true,deckTex:'slab',deckGrid:.050,sun:[.52,.66,-.12],sunCol:[2.25,1.70,1.10],airLow:[.20,.15,.12],airHigh:[.12,.13,.22],air:[.0034,.008,18,.10],far:[],
   dark:{fill:.30,sunCol:[.40,.24,.18],airLow:[.075,.020,.018],airHigh:[.030,.012,.016],tone:[.10,.05,.06]},
   optics:{hue:[1,1,1],lift:[.004,.005,.007],punch:.20,glass:-.5}},
- metronox:{sky:'prism',skyGain:1.1,skyTone:[.62,.86,.90],hall:true,stone:'slab',stoneGrid:.085,panelGrid:.13,waterGrid:.03,sun:[-.55,.55,.45],sunCol:[.95,.80,.58],airLow:[.075,.150,.185],airHigh:[.040,.075,.100],air:[.0046,.016,16,.25],far:[],
-  optics:{hue:[.99,1,1.01],lift:[.004,.008,.010],punch:.26,glass:-3.4}},
- nullstar:{sky:'triarch',skyGain:1.0,skyTone:[.60,.70,1.1],hall:true,stone:'stone',panelGrid:.12,rockGrid:.09,iceGrid:.09,tiles:true,sun:[-.35,.62,.55],sunCol:[.85,1.0,1.30],airLow:[.020,.030,.075],airHigh:[.022,.028,.065],air:[.0026,.010,22,.30],far:[['moonlet',-2600,1900,-8200,210],['scar',4300,900,-7900,620,{gain:.7}]],
-  dark:{fill:.75,sunCol:[1.0,.50,.62],airLow:[.110,.012,.030],airHigh:[.050,.010,.026],tone:[.95,.22,.36]},
-  optics:{hue:[1,1,1.03],lift:[.003,.005,.014],punch:.24}},
- mothership:{sky:'hexatron',skyGain:.9,skyTone:[.55,1.0,.62],hall:true,panelGrid:.12,deck:true,deckGrid:.085,sun:[.62,.60,.10],sunCol:[1.15,1.40,1.12],airLow:[.050,.092,.070],airHigh:[.030,.058,.046],air:[.0030,.010,20,.22],far:[['earth',3900,2500,-7600,2300,{gain:.6}]],
-  optics:{hue:[1,1.01,.99],lift:[.004,.009,.006],punch:.24,glass:-.6}},
+ // The four beyond the crown: real places, like the first five, with a way in, a road and an end.
+ metronox:{sky:'metronox',skyGain:1.35,stone:'slab',stoneGrid:.055,panelGrid:.085,waterGrid:.03,mirror:.16,movers:[17,18,19],sun:[-.72,.44,.30],sunCol:[2.9,1.90,1.02],airLow:[.011,.058,.074],airHigh:[.022,.034,.042],air:[.0038,.018,16,.22],veil:.72,under:[.004,.052,.066],sunGlow:[.12,.060,.020],seam:[.05,.5,.6],
+  far:[['moonlet',2900,2700,-8000,190]],
+  rig:[0xc0b8a8,0x243a40,1.0,0xffd8a0,2.2,0xffa040,.8,0x40d0f0,.8],
+  optics:{bloom:.92,vignette:.30,knee:.62,punch:.25,hue:[1.02,1,.99],lift:[.004,.008,.011],glass:-15}},
+ kagero:{sky:'kagero',skyGain:1.30,skyTone:[.55,1.70,1.45],dust:'snow',softDust:true,dustGrid:.075,stone:'stone',stoneGrid:.085,panelGrid:.13,rockGrid:.06,iceGrid:.040,waterGrid:.030,mirror:.30,still:true,thinIce:true,movers:[24,25],sun:[.16,.52,-.84],sunCol:[1.42,1.40,1.50],iceTone:[.24,.60,.68],airLow:[.026,.030,.038],airHigh:[.026,.031,.040],air:[.0030,.018,24,.30],veil:.72,sunGlow:[.08,.014,.010],seam:[.6,.05,.03],
+  far:[['cutmoon',620,3050,-6500,1080,{turn:-.12,gain:.92}]],
+  dark:{fill:.95,sunCol:[1.30,1.62,2.15],airLow:[.045,.088,.165],airHigh:[.052,.034,.115],tone:[.50,.62,1.35]},
+  rig:[0xb8b0c4,0x3a1216,1.0,0xffe0d4,1.9,0xff3a28,.9,0x5a90b0,.6],
+  optics:{bloom:.92,vignette:.33,knee:.60,punch:.27,hue:[1.02,1,1.0],lift:[.007,.004,.008],glass:-8}},
+ nullstar:{sky:'nullstar',skyGain:.62,stone:'slab',stoneGrid:.060,panelGrid:.12,rockGrid:.055,iceGrid:.036,waterGrid:.034,mirror:.20,thinIce:true,movers:[16,17],heatA:[.05,.24,.80],heatB:[.55,.86,1.15],sun:[-.34,.60,-.46],sunCol:[1.20,1.27,1.46],skyTone:[1.04,.98,.90],airLow:[.016,.031,.060],airHigh:[.014,.025,.050],air:[.0024,.010,30,.36],veil:.70,sunGlow:[.02,.05,.12],seam:[.1,.4,.9],
+  maw:[0,2300,-7660,1020],far:[],
+  dark:{fill:.80,sunCol:[1.5,.62,.72],airLow:[.110,.012,.030],airHigh:[.060,.012,.032],tone:[1.1,.30,.42]},
+  rig:[0x9ab8f0,0x1c2844,1.0,0xd8e8ff,1.9,0xffb060,.7,0x4a90ff,.8],
+  optics:{bloom:.95,vignette:.31,knee:.61,punch:.29,hue:[1.01,1,1.0],lift:[.003,.005,.010],glass:-11,shine:.45,star:[0,2300,-7660]}},
+ mothership:{sky:'mothership',skyGain:1.5,panelGrid:.095,deck:true,deckGrid:.080,movers:[17,18],sun:[.52,.66,.36],sunCol:[1.9,2.1,1.95],airLow:[.014,.044,.029],airHigh:[.020,.050,.038],air:[.0026,.004,30,.20],veil:.50,
+  far:[['earth',5200,3900,-6800,900,{gain:.5}],['moonlet',-4300,3300,-7600,240]],
+  rig:[0xb8ccc0,0x26342c,1.0,0xeefff0,2.0,0xff5040,.6,0x60ff80,.7],
+  optics:{bloom:.90,vignette:.29,knee:.62,punch:.25,hue:[.99,1.01,.99],lift:[.004,.009,.007],glass:-12}},
  triarch:{sky:'triarch',skyGain:1.55,stone:'slab',stoneGrid:.052,sun:[-.56,.74,.38],sunCol:[2.1,1.97,1.93],airLow:[.120,.040,.026],airHigh:[.022,.032,.070],air:[.0036,.022,14,.30],heatA:[1,.13,.012],heatB:[1.0,.52,.10],
   far:[['scar',2700,1650,-7600,2050,{turn:.3}],['moonlet',-3300,2300,-8200,260]],
   rig:[0x8f9fd0,0x6a3420,1.2,0xffe6d6,1.9,0xff7a3a,.9,0x8090ff,.5],
@@ -105,14 +121,81 @@ const EXTRAS={
   const banks=[];for(let i=0;i<14;i++)banks.push([(i%2?1:-1)*(14+i%5*13),-1+i%3*3,-20-i*9,74,18,.42]);mist(group,terra,banks,{color:[.42,.085,.045],gain:.6});return ()=>{}},
  archon(group,terra){motes(group,terra,{count:520,box:[60,44,90],drift:[.12,.10,0],sway:.7,size:1.0,color:[1,.90,.70],color2:[1,1,1],gain:.7,flicker:.35});
   const banks=[];for(let i=0;i<9;i++)banks.push([(i%2?1:-1)*(10+i*7),5+i%3*4,-52-i*8,90,26,.30]);mist(group,terra,banks,{color:[.62,.62,.66],gain:.42});return ()=>{}},
- metronox(group,terra){motes(group,terra,{count:460,box:[70,46,110],drift:[.3,.9,0],sway:.9,size:1.0,color:[1,.62,.24],color2:[.40,.85,1],gain:1.3,flicker:.6});
-  const banks=[];for(let i=0;i<16;i++)banks.push([(i%2?1:-1)*(12+i%6*14),-2+i%2*2,-14-i*9,86,13,.44]);mist(group,terra,banks,{color:[.22,.36,.42],gain:.55});
-  // now and then the storm behind the wheels answers
-  const base=terra.u.airHigh.value.clone();return (travel,t)=>{const c=t%11.3,f=c<.09?1:c>.17&&c<.24?.7:c<.6?Math.max(0,.35-(c-.24)):0;terra.u.airHigh.value.copy(base).multiplyScalar(1+f*2.4)}},
- nullstar(group,terra){motes(group,terra,{count:800,box:[80,54,130],drift:[.25,.35,-1.6],sway:1.0,size:1.0,color:[.40,.62,1],color2:[.85,.92,1],gain:1.0,flicker:.5});
-  const banks=[];for(let i=0;i<12;i++)banks.push([(i%2?1:-1)*(20+i*8),-9+i%3*3,-20-i*11,110,26,.30]);mist(group,terra,banks,{color:[.10,.14,.32],gain:.6});return ()=>{}},
- mothership(group,terra){motes(group,terra,{count:420,box:[70,46,110],drift:[.4,.15,0],sway:.8,size:.95,color:[.62,1,.40],color2:[.85,1,.90],gain:.9,flicker:.5});
-  const banks=[];for(let i=0;i<12;i++)banks.push([(i%2?1:-1)*(16+i*8),1+i%3*2,-26-i*9,96,18,.34]);mist(group,terra,banks,{color:[.18,.30,.22],gain:.5});return ()=>{}},
+ // The shaft. Wheels turn a tooth at a time, on the second; the lamps between them swing.
+ metronox(group,terra,look,world){
+  motes(group,terra,{count:620,box:[70,46,120],drift:[.3,.8,0],sway:.9,size:1.0,color:[1,.62,.24],color2:[.40,.85,1],gain:1.4,flicker:.6});
+  motes(group,terra,{count:260,box:[50,30,110],drift:[.1,2.6,0],sway:.7,size:1.0,color:[.25,.85,1],color2:[.6,.95,1],gain:1.3,flicker:.7,high:16});
+  const banks=[];for(let i=0;i<26;i++)banks.push([(i%2?1:-1)*(3+i%5*4),-13+i%3*1.8,-24-i*32,46,10,.42]);for(let i=0;i<10;i++)banks.push([(i%2?1:-1)*(14+i*10),-12,-850-i*24,90,18,.42]);for(let i=0;i<14;i++)banks.push([(i%2?1:-1)*(6+i%4*9),-40+i%3*5,80+i*46,90,26,.40]);
+  mist(group,terra,banks,{color:[.10,.36,.42],gain:.55});
+  const lamps=[],wheels=[],arcs=[];
+  world.then_(w=>{
+   for(let b=0;b<12;b++){const g=w.spawn(17,0,30,-60);g.position.set(0,27.5,-34-b*66);g.userData.side=b%2?1:-1;lamps.push(g)}
+   for(let i=0;i<13;i++){const s=i%2?1:-1,g=w.spawn(18,-25,12,-60);g.position.set(s*(21.4+i%3*.8),6+(i*7)%17,-58-i*60);g.rotation.order='YXZ';g.rotation.y=s>0?Math.PI:0;g.scale.setScalar(.55+(i*5%7)*.10);wheels.push(g)}
+   for(const [x,y,z,r,k]of[[-250,60,-1240,1.35,.02],[250,95,-1300,1.5,-.016],[-330,190,180,1.7,.012],[330,210,-60,1.8,-.012]]){const g=w.spawn(19,-150,70,-1000);g.position.set(x,y,z);g.scale.setScalar(r);g.userData.k=k;arcs.push(g)}
+  });
+  // a clock's step: quick, a little too far, and back
+  const tick=t=>{const i=Math.floor(t),f=Math.min(1,(t-i)*4.5),k=Math.min(1,(t-i)*2.2);return i+f*f*(3-2*f)+.10*Math.sin(k*Math.PI*3)*(1-k)},ease=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
+  return (travel,t)=>{
+   const near=z=>{const d=z+travel;return d<30&&d>-430};
+   // they swing out over the quays and are never across the lane when you reach them
+   lamps.forEach((g,i)=>{g.visible=near(g.position.z);const s=g.userData.side,d=-(g.position.z+travel),clear=ease(d,110,26);const w=.78*Math.sin(t*1.15+i*1.9);g.rotation.z=w*(1-clear)+s*(.86+.10*Math.sin(t*2.3))*clear});
+   wheels.forEach((g,i)=>{g.visible=near(g.position.z);g.rotation.z=tick(t)*(i%2?.26:-.26)});
+   arcs.forEach((g,i)=>{g.rotation.z=t*g.userData.k+i*1.3;g.rotation.y=.3*Math.sin(i*2)});
+   terra.u.fill.value=1.45-.15*ease(travel,-420,-40)-.20*ease(travel,700,900);terra.u.gain.value=.42+.45*ease(travel,-180,20);
+  };
+ },
+ // The sea that stopped. Nothing moves in it but the embers, and the rings that still hang from the gates.
+ kagero(group,terra,look,world){
+  motes(group,terra,{count:520,box:[70,44,120],drift:[.10,-.16,.05],sway:.35,size:1.25,color:[1,.16,.08],color2:[1,.48,.20],gain:2.2,flicker:.45});
+  motes(group,terra,{count:620,box:[60,36,110],drift:[0,0,0],sway:.10,size:.95,color:[.45,.62,.70],color2:[.85,.92,.96],gain:.8,flicker:.15});
+  const banks=[];for(let i=0;i<26;i++)banks.push([(i%2?1:-1)*(8+i%5*8),-7+i%3*1.4,-20-i*33,60,8,.40]);for(let i=0;i<20;i++)banks.push([(i%2?1:-1)*(30+(i*47)%150),-5,70+i*32,150,15,.42]);for(let i=0;i<12;i++)banks.push([(i%2?1:-1)*(20+i*11),-5,-870-i*24,120,16,.42]);
+  mist(group,terra,banks,{color:[.20,.075,.085],gain:.55});
+  const rings=[],blades=[];
+  world.then_(w=>{for(const [x,y,z,s]of[[-24,17,-118,1],[22,20,-250,1.2],[-26,22,-384,1.1],[25,18,-520,1.2],[-23,21,-650,1.1],[20,19,-780,1]]){const g=w.spawn(24,0,30,-60);g.position.set(x,y,z);g.scale.setScalar(s);rings.push(g)}
+   for(let i=0;i<9;i++){const g=w.spawn(25,30,30,-60);g.position.set((i%2?1:-1)*(15+i%3*4),6+i%4*4,-80-i*86);g.scale.setScalar(.8+.25*(i%3));blades.push(g)}});
+  return (travel,t,lift,far)=>{const near=z=>{const d=z+travel;return d<30&&d>-430},ease=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
+   // the moon comes down behind the last gate, until it stands between its legs
+   const end=ease(travel,600,900),o=far[0];o.position.set(620-620*end,3050-1230*end,-6500-600*end);o.scale.setScalar(1080+330*end);o.material.uniforms.k.value=.92-.20*end;
+   rings.forEach((g,i)=>{g.visible=near(g.position.z);g.rotation.set(.25*Math.sin(t*.5+i),t*.35+i,0)});
+   blades.forEach((g,i)=>{g.visible=near(g.position.z);g.rotation.set(.5*Math.sin(i*2.1),t*.12+i,.35+i*.7+.05*Math.sin(t*.4+i))});
+   terra.u.fill.value=1.35-.95*ease(travel,-320,20)+.38*ease(travel,700,900);terra.u.gain.value=.80-.52*ease(travel,-200,20)+.32*ease(travel,700,900)};
+ },
+ // Everything here is on its way to one place.
+ nullstar(group,terra,look,world){
+  motes(group,terra,{count:900,box:[80,54,140],drift:[.2,.55,-3.4],sway:.8,size:1.0,color:[.36,.62,1],color2:[.88,.95,1],gain:1.2,flicker:.4});
+  motes(group,terra,{count:240,box:[70,44,120],drift:[0,.35,-2.0],sway:.9,size:1.1,color:[1,.62,.24],color2:[1,.82,.5],gain:1.3,flicker:.7});
+  const banks=[];for(let i=0;i<24;i++)banks.push([(i%2?1:-1)*(16+i%5*13),-26+i%4*4,-120-i*34,120,30,.30]);for(let i=0;i<22;i++)banks.push([(i%2?1:-1)*(44+(i*53)%150),-7+i%3*3,40+i*30,150,18,.42]);for(let i=0;i<9;i++)banks.push([(i%2?1:-1)*(26+i*9),-24,-900-i*24,120,26,.36]);
+  mist(group,terra,banks,{color:[.09,.17,.34],gain:.62});
+  const houses=[],blocks=[];
+  world.then_(w=>{for(let i=0;i<7;i++){const g=w.spawn(16,0,40,-60);g.position.set((i%2?1:-1)*(21+i%3*5),-6+(i*11)%26,-110-i*104);g.scale.setScalar(.7+.18*(i%4));houses.push(g)}
+   for(let i=0;i<12;i++){const g=w.spawn(17,30,40,-60);g.position.set((i%2?1:-1)*(13+i%4*3.5),-5+(i*7)%22,-70-i*62);g.scale.setScalar(.7+.2*(i%3));blocks.push(g)}});
+  return (travel,t)=>{const near=z=>{const d=z+travel;return d<30&&d>-430};
+   houses.forEach((g,i)=>{g.visible=near(g.position.z);g.rotation.set(.35*Math.sin(t*.21+i),t*.07+i,.4*Math.sin(t*.17+i*2))});
+   blocks.forEach((g,i)=>{g.visible=near(g.position.z);g.rotation.set(t*.31+i,t*.17+i*2,t*.23)});
+   terra.u.fill.value=1.5-.40*T.MathUtils.smoothstep(travel,-380,30)};
+ },
+ // The Fleet does not drift. It holds station, and things fly between.
+ mothership(group,terra,look,world){
+  motes(group,terra,{count:360,box:[70,46,120],drift:[.4,.15,0],sway:.8,size:.9,color:[.62,1,.40],color2:[.9,1,.92],gain:.9,flicker:.5});
+  const banks=[];for(let i=0;i<24;i++)banks.push([(i%2?1:-1)*(6+i%4*4),-10+i%3,-24-i*33,44,8,.40]);for(let i=0;i<10;i++)banks.push([(i%2?1:-1)*(16+i*9),-9,-860-i*22,96,16,.40]);
+  mist(group,terra,banks,{color:[.12,.24,.17],gain:.5});
+  // the light that stands behind the iris, all round its rim
+  const crown=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:{value:0}},vertexShader:'varying vec2 p;void main(){p=position.xy*1.75;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`varying vec2 p;uniform float t;void main(){float r=length(p),a=atan(p.y,p.x),d=r-1.04;float ray=.72+.28*sin(a*56.)*sin(a*23.+t*.12)+.18*sin(a*131.-t*.2);
+    float k=d>0.?exp(-d*13.)*ray+exp(-d*4.2)*.20:exp(d*60.);k*=smoothstep(1.75,1.2,r)*smoothstep(-.9,.1,p.y);float s=exp(-abs(p.x)*70.)*.5*smoothstep(1.7,1.0,abs(p.y));
+    float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(vec3(.20,1.,.17)*(k*.62+s*.35)*(.94+.06*sin(t*.7))+(n-.5)/500.,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`}));crown.position.set(0,410,-6260);crown.scale.setScalar(1720*1.75);crown.renderOrder=-30;group.add(crown);
+  const darts=[],pickets=[];
+  world.then_(w=>{for(let i=0;i<14;i++)darts.push(w.spawn(17,0,40,-60));for(let i=0;i<4;i++)pickets.push(w.spawn(18,60,40,-60))});
+  return (travel,t)=>{
+   // threes and fours of them, crossing high over the trench and the anchorage
+   darts.forEach((g,i)=>{const w=i>>2,L=900,x=((t*(62+w*9)+w*270)%L+L)%L-L/2,s=w%2?-1:1,z0=travel<-60?-60+w*90:-travel-150-w*46;g.position.set(s*(x-(i&3)*9),34+w*17+(i&3)*2.5+(travel<-60?30:20),z0-(i&3)*8);g.rotation.set(0,s*Math.PI/2,.25*Math.sin(t*.7+w),'YXZ')});
+   pickets.forEach((g,i)=>{g.position.set((i%2?1:-1)*(150+i*24),60+i*22,travel<-60?80+i*60:-travel-260-i*70);g.rotation.y=(i%2?-1:1)*.35+.02*Math.sin(t*.2+i)});
+   crown.material.uniforms.t.value=t;
+   terra.u.gain.value=.72;terra.u.fill.value=1.9-.75*T.MathUtils.smoothstep(travel,-300,30)-.50*T.MathUtils.smoothstep(travel,700,900)};
+ },
  home(group,terra,look,world){
   motes(group,terra,{count:700,box:[70,46,130],drift:[.5,.22,0],sway:1.1,size:.95,color:[.55,.50,.44],color2:[1,.70,.36],gain:.75,flicker:.35});
   motes(group,terra,{count:160,box:[40,30,90],drift:[.6,-3.4,.4],sway:.6,size:1.15,color:[1,.52,.12],color2:[1,.82,.4],gain:2.6,flicker:.85,high:34});
@@ -200,7 +283,11 @@ function around(world,id){
   g.visible=on};
 }
 // Which lengths of a world can be seen from where.
-const SPAN={hexatron:{gate:[0],land:[],from:-22,bays:[1,12],arena:[13,14],open:true},home:{gate:[3],until:868,deep:900,land:[0,1,2],back:[0,1,3],from:62,bays:[4,12],hall:[16],arena:[17,18]},
+const SPAN={metronox:{gate:[0],land:[1,2],from:-22,bays:[3,12],arena:[15,16],open:true},
+ kagero:{gate:[0],land:[1,2],from:-22,bays:[3,12],arena:[15],long:[[20,12,-254],[21,-186,-452],[22,-384,-650],[23,-582,-848]],open:true},
+ nullstar:{gate:[0],land:[1],from:-22,bays:[2,12],arena:[14,15],open:true,until:340},
+ mothership:{gate:[0],land:[1],from:-22,bays:[3,12],arena:[15,16],open:true},
+ hexatron:{gate:[0],land:[],from:-22,bays:[1,12],arena:[13,14],open:true},home:{gate:[3],until:868,deep:900,land:[0,1,2],back:[0,1,3],from:62,bays:[4,12],hall:[16],arena:[17,18]},
  triarch:{gate:[0],land:[1],bays:[2,13],arena:[15,16,17,18]},
  eclipseSovereign:{gate:[0],land:[1],from:-8,bays:[2,12],arena:[14,15]},
  vantaPrism:{gate:[22],land:[0,1,2,3,4,5,6,7,8,9,10,11],from:60,bays:[12,10],arena:[23,24,25,26,27]}};
@@ -209,12 +296,12 @@ function curtain(world,id){
  return (travel,lift=0)=>{if(!world.ready)return;const put=(c,on)=>{for(const m of world.chunks.get(c)||[])m.visible=on},up=lift>.3;
   for(const c of s.land)put(c,travel<(s.back?4:30)||up&&s.back?.includes(c));for(const c of s.gate)put(c,travel<(s.until||200)||up&&s.back?.includes(c));for(const c of s.hall||[])put(c,travel>-160);
   for(let i=0;i<n;i++){const near=z0-i*66+travel,far=near-66;put(b0+i,far<24&&near>(travel<-120?travel-(s.deep||210):-470))}
-  for(const c of s.arena)put(c,travel>(s.open?-120:300))};
+  for(const c of s.arena)put(c,travel>(s.open?-120:300));for(const [c,near,far]of s.long||[])put(c,far+travel<24&&near+travel>-520)};
 }
 function risen(group,id){
  const look=LOOKS[id],terra=createTerra({...look,lite:dials.lite}),sky=createSky(look),world=raise(group,nameOf(id),terra,{full:id,movers:look.movers||[]}),seen=curtain(world,id);group.userData.terra=true;group.userData.glass=look.optics.glass!==undefined;
  let seed=4839275;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),clock={value:0},points=stars(random,clock);
- const far=look.far.map(q=>orb(...q));if(look.eclipse)far.push(eclipse(clock,...look.eclipse));if(look.bands){const [i,R,v]=look.bands;far.push(bands(far[i],R,v))}
+ const far=look.far.map(q=>orb(...q));if(look.eclipse)far.push(eclipse(clock,...look.eclipse));if(look.maw)far.push(maw(clock,...look.maw));if(look.bands){const [i,R,v]=look.bands;far.push(bands(far[i],R,v))}
  points.renderOrder=-45;group.add(sky.group,points,...far);
  const extra=EXTRAS[id]?.(group,terra,look,world);
  // one that was ready before anyone looked is simply there; one that comes late comes up out of the dark
@@ -228,15 +315,17 @@ function risen(group,id){
   terra.u.born.value=born*born*(3-2*born);seenAt=now;
   if(thick!==dials.parts){thick=dials.parts;for(const [g,n]of terra.air)g.setDrawRange(0,Math.round(n*Math.min(1,thick/1.5)))}
   // pieces behind the glass, or beyond the haze of a deep valley, are not drawn
-  seen(travel,lift);extra?.(travel,time,lift,far);for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
+  seen(travel,lift);extra?.(travel,time,lift,far);if(frame.dusk&&SPAN[id])terra.u.fill.value*=frame.dusk;for(const f of far)if(f.userData.follow)f.position.copy(f.userData.follow.position);
  }
  const star=look.optics.star&&new T.Vector3(...look.optics.star).normalize();
  frame.optics={...look.optics,sun:star||null};frame.terra=terra;frame.rig=look.rig;frame.world=world;frame.around=around(world,id);
  // the owner's second body changes the light it stands in
  if(look.dark){const u=terra.u,q=look.dark,was={fill:1,sunCol:u.sunCol.value.clone(),airLow:u.airLow.value.clone(),airHigh:u.airHigh.value.clone(),tone:u.skyTone.value.clone()},to=k=>new T.Color(...(q[k]||was[k].toArray())),end={sunCol:to('sunCol'),airLow:to('airLow'),airHigh:to('airHigh'),tone:to('tone')};let now=-1;
-  frame.mood=h=>{if(h===now)return;now=h;u.fill.value=1+(q.fill-1)*h;for(const k of['sunCol','airLow','airHigh'])u[k].value.copy(was[k]).lerp(end[k],h);u.skyTone.value.copy(was.tone).lerp(end.tone,h);sky.dome.material.uniforms.tone.value.copy(u.skyTone.value)}}
+  frame.mood=h=>{if(h===now)return;now=h;u.fill.value=frame.dusk=1+(q.fill-1)*h;for(const k of['sunCol','airLow','airHigh'])u[k].value.copy(was[k]).lerp(end[k],h);u.skyTone.value.copy(was.tone).lerp(end.tone,h);sky.dome.material.uniforms.tone.value.copy(u.skyTone.value)}}
  frame.dispose=()=>{world.gone=true;terra.dispose();extra?.dispose?.()};
  return frame;
 }
 export const hasLook=id=>!!LOOKS[id];
+// how far along its road the owner of a realm waits; a realm with no road is all arena
+export const arenaAt=id=>SPAN[id]?935:0;
 export const createRealm=(group,id)=>risen(group,id);

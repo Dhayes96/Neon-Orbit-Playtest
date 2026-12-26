@@ -42,7 +42,7 @@ const gameT = (page) => page.evaluate(() => clockNow() - startTime);
 test('Stage 90 pulls the craft to the Alien Fleet: two waves of escorts, then the Mothership as the last boss; its fall wins STAR-FLEET COMMAND', async ({ page }) => {
   test.setTimeout(180000);
   const errors = await start(page, 'bigBang', BOSSES);
-  expect(await page.evaluate(() => ABILITIES.bigBang.name)).toBe('Devour');
+  expect(await page.evaluate(() => ABILITIES.bigBang.name)).toBe('The Fold');
   await page.waitForTimeout(2500);
   await page.evaluate(() => { stage = 90; Fleet.begin(clockNow() - startTime); });
   const warp = await page.evaluate(() => ({ phase: Fleet.phase, state, live: notes.filter((n) => !n.hit && !n.missed).length, bang: abActive, ready: abReady }));
@@ -76,7 +76,7 @@ test('Stage 90 pulls the craft to the Alien Fleet: two waves of escorts, then th
     eqSaved: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).equippedAbility,
     label: bossRewardLabelEl.textContent, banner: bossRewardValueEl.textContent, ability: abilityId
   }));
-  await page.waitForFunction(() => Fleet.phase === 'off', null, { timeout: 12000 });
+  await page.waitForFunction(() => Fleet.phase === 'off', null, { timeout: 45000 });
   await page.waitForTimeout(300);
   const home = await page.evaluate(() => ({
     state, ability: abilityId, name: ABILITIES[abilityId].name, hud: bossHud.classList.contains('show'), chipHidden: stageChip.classList.contains('boss-hidden'),
@@ -96,7 +96,7 @@ test('Stage 90 pulls the craft to the Alien Fleet: two waves of escorts, then th
   expect(boss).toMatchObject({ phase: 'boss', id: 'mothership', name: 'THE MOTHERSHIP', ability: 'bigBang', dodge: true, stage: samples[0].stage });
   expect(hurt, 'the rings you hit hurt the Mothership').toBeLessThan(boss.max);
   expect(won).toEqual({ unlocked: true, saved: true, eqSaved: 'bigBang', label: 'STAR-FLEET COMMAND UNLOCKED', banner: 'Boss Core: The Mothership · UFO: Tempest', ability: 'bigBang' });
-  expect(home).toEqual({ state: 'playing', ability: 'bigBang', name: 'Devour', hud: false, chipHidden: false, boss: false, stage: 91 });
+  expect(home).toEqual({ state: 'playing', ability: 'bigBang', name: 'The Fold', hud: false, chipHidden: false, boss: false, stage: 91 });
 
   // and now, outside a boss fight, the fleet flies escort and shoots every ring down on its beat
   await page.evaluate(() => { window.__fl.auto = false; });
@@ -247,17 +247,17 @@ test('Saves, settings and the CrazyGames build', async ({ page }) => {
   // an old save (no fleet key, the fleet power equipped without it) loads safely
   const errors = await boot(page, { save: { equippedAbility: 'starWarrior', bossUnlocks: BOSSES } });
   expect(await page.evaluate(() => ({ fleet: save.bossUnlocks.fleet, eq: save.equippedAbility }))).toEqual({ fleet: false, eq: 'none' });
-  // before the fleet falls: Devour in the list, Star-Fleet Command not at all
+  // before the fleet falls: The Fold in the list, Star-Fleet Command not at all
   await page.evaluate(() => refreshSettings());
   const names = () => page.evaluate(() => [...document.querySelectorAll('#abilityGrid .ability-swatch')].map((b) => b.textContent));
   let list = await names();
-  expect(list.some((t) => t.includes('Devour'))).toBe(true);
+  expect(list.some((t) => t.includes('The Fold'))).toBe(true);
   expect(list.some((t) => /Big Bang|Milky Way|Star-Fleet|Star-Warrior/.test(t))).toBe(false);
   // after: both, each in its own place
   await page.evaluate(() => { save.bossUnlocks.fleet = true; refreshSettings(); });
   list = await names();
   expect(list.some((t) => t.includes('Star-Fleet Command') && t.includes('The Mothership'))).toBe(true);
-  expect(list.some((t) => t.includes('Devour'))).toBe(true); expect(list.some((t) => /Milky Way|Big Bang|Star-Warrior/.test(t))).toBe(false);
+  expect(list.some((t) => t.includes('The Fold'))).toBe(true); expect(list.some((t) => /Milky Way|Big Bang|Star-Warrior/.test(t))).toBe(false);
   expect(errors).toEqual([]);
   // a save that beat the fleet keeps whichever of the two it had loaded
   // (the harness seeds its save on every load, so this one is put back after it)

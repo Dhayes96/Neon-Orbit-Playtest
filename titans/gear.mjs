@@ -3,7 +3,7 @@
 // radius of the target. The game is the only clock: everything here is a pure
 // picture of the state it is handed (see `power` in index.html).
 import {turn} from '../hyperdrive/stagehand.mjs';
-import {T,V,PI,TAU,clamp,mix,ease,out,rng,hex,Forge,ngon,sector,neon,halo,rest,grow} from './kit.mjs';
+import {T,V,PI,TAU,clamp,mix,ease,out,rng,hex,Forge,ngon,sector,neon,halo,rest,grow,once} from './kit.mjs';
 import {metals,parts,sawBlade} from './trophies.mjs';
 
 const LIME=0xb4ff2a,VIOLET=0xb070ff;
@@ -204,30 +204,27 @@ async function spikes(m){
  }};
 }
 // --------------------------------------------------------------- PHANTOM STEP
-// The moon over Kagero's water, cut in two, and its brush circle. Every dodge
-// leaves the moments you skipped hanging in the air, each held for a frame.
+// The ring stands up behind the craft, as it stood behind Kagero, and his four swords that are not here
+// yet fan out of it. Every dodge leaves the moments you skipped hanging in the air, each held for a frame,
+// and the swords on that side burn.
 async function phantom(m){
- const {ghost}=await import('../hyperdrive/saucer.mjs'),{circle,WEAVE}=await import('./katana.mjs'),drop=await grow(WEAVE);
- const g=new T.Group(),face=new T.Group();let brush;try{brush=circle({red:0xff2448,pale:0xffc8d4})}finally{drop()}await rest();
- // the moon over its water, and the cut that went through it
- const U={t:{value:0},k:{value:0},hit:{value:0},gap:{value:0}},moon=new T.Mesh(new T.PlaneGeometry(4.6,4.6),sheet(`varying vec3 P;uniform float t,k,hit,gap;
-  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-  void main(){vec2 d=normalize(vec2(1.,.62)),m=vec2(-d.y,d.x);float s=dot(P.xy,m),side=s>0.?1.:-1.;vec2 q=P.xy-m*side*gap-d*side*gap*1.7;float cutE=abs(s)-gap;
-   float r=length(q)/1.40;float in1=smoothstep(1.,.985,r)*step(0.,cutE);
-   float sea=n(q*2.1+4.)*.6+n(q*4.7)*.3+n(q*11.)*.1,lamp=smoothstep(-.7,1.25,dot(q/1.40,normalize(vec2(-.55,.85)))+.35*pow(r,3.));
-   vec3 c=mix(vec3(.16,.24,.44),vec3(.78,.90,1.),smoothstep(.30,.72,sea))*in1*(.10+.62*lamp*lamp)*(.42+.58*pow(r,1.6));
-   c+=vec3(.70,.88,1.)*exp(-pow((r-.985)*(r>1.?14.:26.),2.))*step(0.,cutE)*(.35+.75*lamp);
-   c+=vec3(.28,.50,1.)*exp(-max(0.,r-1.)*3.4)*step(1.,r)*.26;
-   float hot=exp(-pow(cutE*(30.-14.*hit),2.))*smoothstep(1.12,.95,length(P.xy)/1.40);c+=mix(vec3(.35,.90,1.),vec3(1.),.5)*hot*(.75+1.8*hit);
-   gl_FragColor=vec4(c*k,clamp(in1*.62,0.,1.)*k);}`,U));moon.renderOrder=4;
- brush.scale.setScalar(1.66);brush.position.z=.02;brush.renderOrder=5;face.add(moon,brush);g.add(face);
- const past=[0,1,2,3,4].map(()=>{const o=ghost();g.add(o);return o}),TINT=[0xfff0c8,0x46f0ff,0xff4fd0,0x46f0ff,0xff4fd0],HOLD=[1,.95,.82,.62,.40,.20,.08];
+ const [{ghost},{hatGeometry},{ink,band,lamp,spectre},K]=await Promise.all([import('../hyperdrive/saucer.mjs'),import('./drape.mjs'),import('./relic.mjs'),import('./katana.mjs')]);await rest();
+ const g=new T.Group(),face=new T.Group(),ring=new T.Group(),CY=0x58ecff,MG=0xff2cc8,A=hex(CY).convertLinearToSRGB(),B=hex(MG).convertLinearToSRGB(),LA=hex(CY),LB=hex(MG);
+ const rim=new T.Mesh(once('ring-rim',()=>[hatGeometry().rim])[0],m.steel);rim.rotation.x=PI/2;await rest();
+ const edge=lamp(CY,1.5),hoops=[1.004,.778].map((R,i)=>new T.Mesh(new T.TorusGeometry(R,i?.008:.012,6,96),edge));hoops.forEach(o=>o.position.z=.03);
+ const runes=new T.Mesh(band(.806,.962,128),ink(CY,{n:44,seed:61,power:1,run:3}));runes.position.z=.032;const back=halo(CY,3.0,.16,{order:3});back.position.z=-.1;
+ ring.add(rim,...hoops,runes,back);face.add(ring);
+ const swords=[-62,-24,24,62].map((d,i)=>{const o=new T.Group(),q=new T.Group(),u=spectre(CY),run=new T.Mesh(K.grooveGeometry(),ink(CY,{n:30,seed:5,power:1,run:3})),lit=lamp(CY,1.2),st=new T.Mesh(K.steelGeometry(),u),hi=new T.Mesh(K.gripGeometry(),u),la=new T.Mesh(K.glowGeometry(),lit);
+  for(const x of[st,hi])x.renderOrder=8;run.renderOrder=9;q.add(st,hi,run,la);q.scale.setScalar(1.15);q.rotation.y=d<0?PI-.35:.35;o.add(q);o.rotation.z=-d*PI/180;face.add(o);return {o,q,u:u.uniforms,run:run.material.uniforms,lit,d:d*PI/180,hot:0}});
+ g.add(face);await rest();
+ const past=[0,1,2,3,4].map(()=>{const o=ghost();g.add(o);return o}),TINT=[0xe8fdff,0x46f0ff,0xff4fd0,0x46f0ff,0xff4fd0],HOLD=[1,.95,.82,.62,.40,.20,.08];
  return {group:g,face:true,home:true,pose(s){
-  const {t,age,left,dodge}=s,m=!s.reduced,end=clamp(1-left/.4),size=spring(clamp(age/.38))*(1-end),q=dodge?dodge.since:9,f=Math.floor(q*24);
-  face.scale.setScalar(Math.max(.001,size));face.rotation.set(m?-.08+.03*Math.sin(t*.9):0,m?.10*Math.sin(t*.7):0,0);face.position.z=-.75;
-  // it is whole for a moment, then the cut goes through. Every dodge opens it wider.
-  const cut=ease(.34,.42,age),open=q<.45?(1-q/.45)**2:0;U.t.value=m?t:0;U.k.value=ease(.02,.30,age)*(1-end);U.hit.value=Math.max(open,cut*(1-ease(.42,.85,age)));U.gap.value=(.035*cut+.075*open)*(1-end);
-  const b=brush.u;b.t.value=m?t:0;b.k.value=ease(.10,.55,age);b.power.value=(.46+.5*open)*(1-end);b.hot.value=open*.8;brush.rotation.z=m?t*.22:0;
+  const {t,age,left,dodge}=s,m=!s.reduced,end=clamp(1-left/.4),size=spring(clamp(age/.38))*(1-end),q=dodge?dodge.since:9,f=Math.floor(q*24),open=q<.45?(1-q/.45)**2:0;
+  face.position.z=-.75;face.rotation.set(m?-.06+.03*Math.sin(t*.9):0,m?.08*Math.sin(t*.7):0,0);ring.scale.setScalar(Math.max(.001,1.50*size*(1+.05*open)));ring.rotation.z=m?t*.22:0;
+  const on=ease(.02,.30,age)*(1-end);edge.userData.power(on*(.8+.8*open));runes.material.uniforms.t.value=m?t:0;runes.material.uniforms.k.value=on*(.62+.9*open);runes.material.uniforms.hot.value=open*.6;back.power(on*(.7+open));
+  // they come out of the ring one after another; the ones on the side you left by fall
+  swords.forEach((w,i)=>{const come=back1(clamp((age-.16-.06*Math.abs(i-1.5))/.34))*(1-end),side=dodge?Math.max(0,(Math.sign(w.d)*dodge.dx)):0,hot=side*open;w.o.visible=come>.01;if(!w.o.visible)return;
+   w.o.rotation.z=-(w.d+(m?.05*Math.sin(t*1.3+i*1.9):0)+Math.sign(w.d)*hot*.85);w.q.position.set(0,1.22+.12*open*side,0);w.q.scale.setScalar(1.15*come);w.u.t.value=t;w.u.k.value=on*(.72+.28*hot);w.u.hot.value=hot;w.run.t.value=t;w.run.k.value=on*(.9+hot*.6);w.run.tint.value.copy(A).lerp(B,hot);w.lit.color.copy(LA).lerp(LB,hot).multiplyScalar(on*(1+hot))});
   past.forEach((o,i)=>{
    if(s.flat)o.show(0);
    else if(q<.34&&dodge){const u=[0,.30,.62,-.34,1.32][i],D=dodge.counter?.95:1.36,x=dodge.dx*D*u,y=dodge.dy*D*u,k=HOLD[Math.min(6,Math.max(0,f-(i===0?0:i===4?0:1)))]*(i===0?1:.72);
@@ -237,54 +234,98 @@ async function phantom(m){
   });
  }};
 }
-// --------------------------------------------------------------------- DEVOUR
-// What Nullstar was: a hole with a ring of fire leaning round it, and the star's
-// own blades folded in over the edge like teeth. It opens under the craft.
-async function maw(m){
- const g=new T.Group(),o=new T.Group();g.add(o);const fangs=[];
- for(let i=0;i<8;i++){const p=new T.Group(),f=await parts.fang.build(m);f.scale.setScalar(i%2?.62:.92);p.add(f);p.rotation.z=i*PI/4+PI/8;o.add(p);fangs.push(f)}await rest();
- const U={t:{value:0},k:{value:0},hit:{value:0}},plane=new T.PlaneGeometry(7.4,7.4);
- // the disc: lapped by itself, brighter where it comes towards you
- const disc=new T.Mesh(plane,sheet(`varying vec3 P;uniform float t,k,hit;
-  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-  void main(){float r=length(P.xy)/1.05,a=atan(P.y,P.x);if(r<.92||r>3.4)discard;float w=t*3.4/pow(r,1.5);float s=0.,q=.5;vec2 u=vec2((a+w)*2.2,r*3.6);for(int i=0;i<4;i++){float c=cos(a+w),d=sin(a+w);s+=q*n(vec2(c,d)*pow(2.,float(i))*1.9+r*vec2(3.1,2.3)*pow(1.7,float(i)));q*=.5;}
-   float band=smoothstep(.95,1.12,r)*pow(max(0.,1.-(r-1.)/2.4),1.7),heat=band*(.35+1.7*s*s);heat*=1.+.55*sin(a+.6);heat*=1.+.9*hit;
-   vec3 c=mix(vec3(.42,.14,1.),vec3(1.,.52,.22),smoothstep(2.3,1.25,r));c=mix(c,vec3(1.,.95,.86),smoothstep(.55,1.15,heat));float al=clamp(heat*1.25,0.,1.)*k;gl_FragColor=vec4(c*heat*1.75*k,al*.80);}`,U));
- const lean=new T.Group();lean.add(disc);lean.rotation.x=-1.24;disc.renderOrder=6;
- // the hole itself, and the light that never got away from it
- const hole=new T.Mesh(new T.SphereGeometry(1.0,40,28),new T.MeshBasicMaterial({color:0x000000,fog:false}));hole.scale.z=.30;hole.position.z=-.95;hole.renderOrder=5;
- const rim=new T.Mesh(plane,sheet(`varying vec3 P;uniform float t,k,hit;void main(){float r=length(P.xy),a=atan(P.y,P.x);float up=.5+.5*sin(a),e=exp(-pow((r-1.030)*(38.-12.*hit),2.)),bow=exp(-pow((r-1.16-.05*up)*(9.5-3.*hit),2.))*(.30+.70*up)*(.72+.28*sin(a*9.+t*2.6)*sin(a*5.-t*1.7)),lo=exp(-pow((r-1.10)*16.,2.))*.35;vec3 c=vec3(1.,.90,.74)*e*(.85+.8*hit)+mix(vec3(1.,.46,.16),vec3(1.,.86,.62),bow)*bow*(1.0+.6*hit)+vec3(.72,.40,1.)*lo;c+=vec3(.34,.14,.70)*exp(-max(0.,r-1.)*1.9)*.42*step(1.,r);gl_FragColor=vec4(c*k,clamp(e,0.,1.)*k*.6);}`,U));rim.position.z=-.62;rim.renderOrder=7;
- const dust=motesRound();dust.scale.setScalar(2.2);lean.add(dust);o.add(hole,lean,rim);lean.position.z=-.62;
+const back1=u=>{u-=1;return 1+u*u*(2.4*u+1.4)};
+// ------------------------------------------------------------------- THE FOLD
+// Two doors in space. The near one stands behind the craft and takes in whatever comes; the far one hangs
+// at the shoulder of the thing you are fighting, and lets it out again. Blocks of the relic keep them open.
+const SWIRL=`varying vec3 P;uniform float t,k,hit,way;
+ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+ void main(){float r=length(P.xy),a=atan(P.y,P.x);if(r>1.55)discard;
+  // everything in it is on its way round and down (or, on the far side, round and out)
+  float w=a*way+2.6*log(max(r,.02))+t*1.5;vec2 c1=vec2(cos(w),sin(w)),c2=vec2(cos(w*2.+1.),sin(w*2.+1.));float dep=log(max(r,.02))*2.2+t*.9;
+  float s=n(c1*2.6+vec2(dep,1.7))*.55+n(c2*4.4+vec2(dep*1.7,8.3))*.30+n(c1*11.+vec2(dep*3.1,2.))*.15;
+  float arms=pow(.5+.5*sin(w*3.+s*3.2),2.6);float in1=smoothstep(1.02,.985,r),deepIn=smoothstep(.0,.95,r);
+  vec3 c=mix(vec3(.004,.012,.045),vec3(.10,.30,.72),s*deepIn)*(.35+1.25*arms*deepIn)*in1;c+=vec3(.42,.72,1.)*pow(arms*s,1.5)*deepIn*deepIn*1.15*in1;c*=smoothstep(.02,.42,r);
+  // the edge: white, frayed, with light spilling off it
+  float fray=(n(vec2(a*5.+t*.7,t*1.6))-.5)*.05+(n(vec2(a*16.-t*1.3,t*3.))-.5)*.022*(1.+2.*hit);float e=exp(-pow((r-1.+fray)*(34.-14.*hit),2.)),o=exp(-abs(r-1.+fray*1.6)*(8.5-2.5*hit));
+  c+=vec3(.86,.94,1.)*e*(.95+.7*hit)+vec3(.24,.56,1.)*o*(.50+.55*hit)*(.7+.6*n(vec2(a*7.+t,r*5.-t*2.)));
+  gl_FragColor=vec4(c*k,clamp(in1*.96+e,0.,1.)*k);}`;
+const DARTS=(count,seed,out)=>{const r=rng(seed),p=[],d=[],q=[],ix=[];for(let i=0;i<count;i++){const a=r()*TAU,v=.5+r(),l=r(),s=r();for(const [u,w]of[[0,-1],[0,1],[1,-1],[1,1]]){p.push(Math.cos(a),Math.sin(a),0);d.push(v,l,s);q.push(u,w)}const o=i*4;ix.push(o,o+2,o+3,o,o+3,o+1)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('d',new T.Float32BufferAttribute(d,3));g.setAttribute('c',new T.Float32BufferAttribute(q,2));g.setIndex(ix);
+ const u={t:{value:9},k:{value:1},a:{value:new T.Color(1,.78,.42)},b:{value:new T.Color(.55,.80,1)},reach:{value:1}},m=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:u,
+  vertexShader:`attribute vec3 d;attribute vec2 c;uniform float t,reach;varying float e;varying vec2 q;varying float s;void main(){float life=.34+.30*d.y,u=t/life;float x1=1.-pow(max(0.,1.-min(1.,u)),2.2),x0=1.-pow(max(0.,1.-min(1.,max(0.,u-.22))),2.2);float R=${out?'(.12+2.1*d.x*mix(x0,x1,c.x))':'mix(2.5,.15,mix(x0,x1,c.x))*(.6+.5*d.x)'}*reach;vec2 dir=position.xy,sd=vec2(-dir.y,dir.x);vec3 p=vec3(dir*R+sd*c.y*.017*(1.4-d.z)*reach,${out?'(.2+1.6*d.z)*x1*reach':'0.'});e=step(u,1.)*step(0.,t)*(1.-u*u);q=c;s=d.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+  fragmentShader:'uniform vec3 a,b;uniform float k;varying float e,s;varying vec2 q;void main(){float w=(1.-abs(q.y))*pow(q.x,1.5);vec3 c=mix(a,b,step(.62,s));gl_FragColor=vec4((c*w*1.5+vec3(1.)*pow(w,3.))*e*k,1.);}'}),o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=15;o.u=u;return o};
+async function fold(m){
+ const {ink,script}=await import('./relic.mjs');script(18,77);await rest();
+ const g=new T.Group(),plane=new T.PlaneGeometry(3.1,3.1),B=hex(0x8fc8ff);
+ // the blocks: cut stone with one letter lit in each
+ const stone=once('fold-stone',()=>{const f=new Forge(1.6);f.extrude([[-.150,-.085],[.150,-.085],[.128,.085],[-.128,.085]],-.05,.045,{bevel:.018,backBevel:.012,cap:0x39435e,lip:0x9fb6e0,side:0x10131f});f.extrude([[-.105,-.055],[.105,-.055],[.092,.055],[-.092,.055]],.044,.050,{cap:0x05070d,side:0x05070d});return [f.geometry()]})[0];
+ const make=(way,n)=>{const o=new T.Group(),U={t:{value:0},k:{value:0},hit:{value:0},way:{value:way}},disc=new T.Mesh(plane,sheet(SWIRL,U));disc.renderOrder=6;o.add(disc);const wheel=new T.Group(),bits=[];
+  for(let i=0;i<n;i++){const a=i/n*TAU,p=new T.Group(),b=new T.Mesh(stone,m.steel),l=new T.Mesh(once('fold-letter'+i%9,()=>{const q=new T.PlaneGeometry(.15,.094),u=q.attributes.uv;for(let j=0;j<4;j++)u.setX(j,(i%9*2+u.getX(j))/18);return [q]})[0],ink(0x9fd4ff,{n:18,seed:77,power:1.5}));l.position.z=.053;p.add(b,l);p.rotation.z=a;wheel.add(p);bits.push({p,l,a})}
+  const glow=halo(0x5aa0ff,4.2,.22,{order:3});glow.position.z=-.3;o.add(wheel,glow);g.add(o);
+  return {o,U,wheel,bits,glow,set(s,k,hit,spin){const {t}=s,mv=!s.reduced;U.t.value=mv?t:0;U.k.value=k;U.hit.value=hit;glow.power(k*(.8+hit));wheel.rotation.z=mv?t*spin:0;wheel.visible=k>.02;
+   bits.forEach(({p,l,a},i)=>{const r=1.20+.10*Math.sin((mv?t*1.4:0)+i*2.4)+.16*hit+(1-k)*1.4,q=a;p.position.set(Math.sin(q)*r,Math.cos(q)*r,.05*Math.sin((mv?t*1.9:0)+i*1.7));p.rotation.set(.12*Math.sin((mv?t*1.1:0)+i),.16*Math.cos((mv?t*.9:0)+i*2.),-q);p.scale.setScalar(Math.max(.001,k));l.material.uniforms.k.value=k*(1.0+1.3*hit);l.material.uniforms.t.value=0})}}};
+ const near=make(1,13);await rest();const far=make(-1,11);await rest();
+ const goIn=DARTS(46,5,false),goOut=DARTS(90,9,true);goIn.u.a.value.setRGB(.55,.80,1);near.o.add(goIn);far.o.add(goOut);const flare=halo(0xfff0d0,2.6,1,{order:16});far.o.add(flare);
  return {group:g,face:true,home:true,pose(s){
-  const {t,age,pulse=0,shrink=0,hit=0}=s,m=!s.reduced,k=spring(clamp(age/.5))*(1-shrink*.9);o.scale.setScalar(Math.max(.001,k));U.t.value=m?t:0;U.k.value=ease(0,.3,age);U.hit.value=Math.max(hit,pulse*.8);dust.tick(m?t*2.2:0);
-  lean.rotation.y=m?.12*Math.sin(t*.7):0;
-  fangs.forEach((f,i)=>{const v=out(.10+i*.025,.5+i*.025,age),bite=pulse*.16;f.position.set(0,mix(2.6,1.62,v)-bite+(m?.03*Math.sin(t*2.6+i*1.7):0),-.35);f.rotation.x=mix(1.6,.42,v)+bite*1.6;f.rotation.z=PI});
+  const {t,age,pulse=0,shrink=0,hit=0,out:since=9,gush=0}=s,m1=!s.reduced,k=spring(clamp(age/.5))*(1-shrink),k2=spring(clamp((age-.18)/.5))*(1-shrink);
+  // (one is hung low and turned a little, so it is a door and not a disc)
+  near.o.position.set(0,.10,-1.15);near.o.rotation.set(-.30+(m1?.05*Math.sin(t*.8):0),.34+(m1?.06*Math.sin(t*.6):0),0);near.o.scale.setScalar(Math.max(.001,1.42*k));near.set(s,clamp(k),Math.max(hit,pulse*.7),.22);goIn.u.t.value=hit>.02||s.since<.6?s.since:9;goIn.u.k.value=k;
+  const d=s.door||[1.6,3.6],D=s.depth||[0,0,1];                       // where the far one is, at its own distance
+  const z=s.boss?4.9:1.7,w=(s.wide||.8)*z;s.place(far.o.position,d[0],d[1],z);far.o.rotation.set(.10,d[0]<0?.42:-.42,0);far.o.scale.setScalar(Math.max(.001,w*k2));
+  const o=since<.7?Math.exp(-since*6)*Math.min(1.4,gush):0;far.set(s,clamp(k2),o,-.30);goOut.u.t.value=since<.8?since:9;goOut.u.k.value=k2*Math.min(1.6,.5+gush);goOut.u.reach.value=.8+.35*gush;flare.power(o*.9*k2);
  }};
 }
-// ------------------------------------------------------------------- TOTALITY
-// The Sovereign's own eclipse, worn: a black sun behind the craft, its corona
-// longer with everything you feed it, and three bands of the broken crown.
-async function sunless(m){
- const {band}=await import('./eclipse.mjs'),g=new T.Group();await rest();
- const U={t:{value:0},k:{value:0},hit:{value:0},light:{value:0}},corona=new T.Mesh(new T.PlaneGeometry(11,11),sheet(`varying vec3 P;uniform float t,k,hit,light;
-  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-  void main(){float r=length(P.xy)/1.30,a=atan(P.y,P.x);if(r<.97)discard;vec2 c2=vec2(cos(a),sin(a));float s=n(c2*3.1+vec2(t*.12,3.))*.6+n(c2*8.5-vec2(t*.21,1.))*.4,fine=n(c2*26.+vec2(r*.9-t*.7,t*.16));
-   float reach=.16+.34*light+.10*hit,len=reach*(.45+1.9*pow(s,2.2)*(1.+1.3*light));float d=r-1.;
-   float ray=exp(-d/max(.04,len))*(.55+.75*fine),edge=exp(-pow(d*34.,2.))*1.5,glow=exp(-d*2.1)*.20*(1.+light);
-   vec3 c=mix(vec3(1.,.42,.10),vec3(1.,.80,.40),clamp(ray*1.3,0.,1.));c=mix(c,vec3(1.,.97,.88),clamp(ray*1.5-.62+edge,0.,1.));float e=ray*(.85+.7*light+.5*hit)+edge+glow;
-   e*=smoothstep(4.2,2.6,r);gl_FragColor=vec4(c*e*k,clamp(e*.35,0.,.6)*k);}`,U));corona.position.z=-1.0;corona.renderOrder=6;
- const disc=new T.Mesh(new T.SphereGeometry(1.29,44,30),new T.MeshBasicMaterial({color:0x020104,fog:false}));disc.scale.z=.22;disc.position.z=-1.05;disc.renderOrder=5;
- const bands=[[1.62,.1,2.2,.12],[1.86,2.5,4.7,.10],[1.74,4.95,6.1,.11]].map(([r,a,b,w],i)=>{const q=band(r,a,b,w,.055,m.gold,{taper:.7}),p=new T.Group(),z=new T.Group();q.rotation.x=PI/2;z.add(q);p.add(z);p.rotation.set([.16,-.20,.10][i],[.12,.16,-.22][i],0);g.add(p);return z});await rest();
- g.add(disc,corona);
+// ------------------------------------------------------------------ ALIGNMENT
+// Three rings of the Sovereign's crown, black and gold, hung between the craft and its target. Out of line
+// they tumble; every hit draws one of them in. In line, black sunlight goes through all three.
+const crownRing=()=>once('crown-ring',()=>{
+ const f=new Forge(1.3),G=hex(0xf4c878),g2=hex(0xb07a34),K=hex(0x0d0a0e),K2=hex(0x1c1614),n=128,arcP=(r,a)=>[Math.cos(a)*r,Math.sin(a)*r];
+ for(const s of[1,-1]){f.at(0,0,0,0,s>0?0:PI,0);
+  f.frame(ngon(n,1.0),ngon(n,.80),-.001,.050,{bevel:.010,cap:K,lip:K2,side:K,wall:K});
+  for(const [a,b,z]of[[1.040,.985,.066],[.816,.770,.066],[.968,.958,.056],[.842,.834,.056]])f.frame(ngon(n,a),ngon(n,b),0,z,{bevel:.007,cap:G,lip:0xfff0c8,side:g2,wall:g2});
+  // what is laid into the black: strands that cross, and four suns
+  const strand=(r0,r1,a0,a1,w)=>{const k=26,A=[],B=[];for(let i=0;i<=k;i++){const u=i/k,r=mix(r0,r1,.5-.5*Math.cos(u*PI)),a=mix(a0,a1,u),t=w*(.35+.65*Math.sin(u*PI));A.push(arcP(r+t,a));B.push(arcP(r-t,a))}f.extrude(ccw([...A,...B.reverse()]),.046,.060,{bevel:.0022,cap:G,lip:0xfff0c8,side:g2})};
+  for(let q=0;q<4;q++){const c=q*PI/2,h=PI/4;for(const [r0,r1]of[[.945,.858],[.858,.945]]){strand(r0,r1,c+.14,c+h,.0085);strand(r1,r0,c+h,c+2*h-.14,.0085)}strand(.930,.900,c+.13,c+h*.72,.0052);strand(.900,.930,c+h*1.28,c+2*h-.13,.0052);strand(.872,.902,c+.13,c+h*.72,.0052);strand(.902,.872,c+h*1.28,c+2*h-.13,.0052);
+   const [x,y]=arcP(.901,c),[u,v]=arcP(.901,c+h);f.at(0,0,0,0,s>0?0:PI,0);const m0=f.m.clone(),put=(X,Y,a)=>{f.m.copy(m0).multiply(new T.Matrix4().makeRotationZ(a).setPosition(X,Y,0))};
+   put(x,y,c);f.frame(ngon(28,.098),ngon(28,.080),.0,.076,{bevel:.007,cap:G,lip:0xfff0c8,side:g2,wall:g2});f.extrude(ngon(28,.080),.0,.060,{cap:K});f.frame(ngon(24,.050),ngon(24,.041),.0,.070,{bevel:.003,cap:G,side:g2,wall:g2});f.extrude([[.030,0],[0,.056],[-.030,0],[0,-.056]],.058,.076,{bevel:.010,cap:G,lip:0xfff0c8,side:g2});
+   put(u,v,c+h);f.extrude([[.052,0],[0,.030],[-.052,0],[0,-.030]],.046,.070,{bevel:.012,cap:G,lip:0xfff0c8,side:g2});f.m.copy(m0)}
+ }
+ f.at();return [f.geometry()];
+})[0];
+async function align(m){
+ const {lamp}=await import('./relic.mjs'),g=new T.Group(),geo=crownRing();await rest();
+ const rings=[0,1,2].map(i=>{const o=new T.Group(),b=new T.Mesh(geo,m.steel),lit=lamp(0xffb040,1.8),r=new T.Mesh(new T.TorusGeometry(.772,.0085,6,96),lit),r2=new T.Mesh(new T.TorusGeometry(1.040,.0055,6,96),lit),U={k:{value:0},hit:{value:0}},veil=new T.Mesh(new T.PlaneGeometry(2.6,2.6),sheet('varying vec3 P;uniform float k,hit;void main(){float r=length(P.xy);float e=exp(-abs(r-.775)*22.)*.55+exp(-abs(r-.775)*6.)*.20,o=exp(-max(0.,r-1.03)*9.)*step(1.02,r)*.42;float in1=smoothstep(.78,.2,r)*.10*hit;vec3 c=vec3(1.,.62,.22)*(e+o)*(1.+1.4*hit)+vec3(1.,.8,.5)*in1;gl_FragColor=vec4(c*k,0.);}',U));
+  veil.renderOrder=7;const turn=new T.Group();turn.add(b,r,r2,veil);o.add(turn);g.add(o);return {o,turn,lit,U,cur:0,v:0,hot:0,seed:i*2.4}});await rest();
+ // the beam: black in the middle, and the sun all down both its edges
+ const B={k:{value:0},t:{value:0},len:{value:1}},beamG=new T.BufferGeometry();beamG.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(12),3));beamG.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));beamG.setIndex([0,1,3,0,3,2]);
+ const beam=new T.Mesh(beamG,sheet(`varying vec2 q;uniform float t,k,len;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+  void main(){float x=abs(q.x-.5)*2.,y=q.y*len;float wob=(n(vec2(y*3.-t*26.,q.x>.5?3.:9.))-.5)*.045;float d=(x-.36-wob)/.64;float core=1.-smoothstep(-.10,.0,d);
+   float edge=exp(-pow(d*13.,2.))*2.1,glow=exp(-max(0.,d)*5.2)*.95*step(0.,d+.02),run=.75+.5*n(vec2(y*5.-t*40.,x*3.));vec3 c=vec3(1.,.95,.78)*edge+vec3(1.,.56,.14)*glow*run;c*=smoothstep(1.,.80,x);
+   float fil=pow(n(vec2(y*2.2-t*30.,q.x*9.)),5.)*core;c+=vec3(.55,.20,.85)*fil*.55;gl_FragColor=vec4(c*k,clamp(core*.97+edge*.4,0.,1.)*k);}`,B));beam.frustumCulled=false;beam.renderOrder=9;g.add(beam);
+ const burstOut=DARTS(80,21,true),flare=halo(0xffd890,3.2,1,{order:16}),flare2=halo(0xff8a20,6,.6,{order:15}),dome=halo(0xffc060,1.5,.7,{order:14});burstOut.u.a.value.setRGB(1,.62,.20);burstOut.u.b.value.setRGB(1,.92,.72);g.add(burstOut,flare,flare2,dome);
+ // the lines on the floor of its cathedral come with it
+ const F={t:{value:0},k:{value:0},hit:{value:0}},floor=new T.Mesh(new T.PlaneGeometry(9,9),sheet(`varying vec3 P;uniform float t,k,hit;float L(float d,float w){return exp(-pow(d/w,2.));}void main(){vec2 p=P.xy;float r=length(p),e=.012+.006*r;float c=L(r-1.7,e)+L(r-2.5,e)*.7+L(r-3.7,e)*.5;for(int i=0;i<3;i++){float a=float(i)*2.0944+t*.12;c+=L(length(p-vec2(cos(a),sin(a))*1.25)-1.25,e)*.55;}float run=.55+.45*pow(.5+.5*sin(atan(p.y,p.x)*3.-t*1.6),3.);gl_FragColor=vec4(vec3(1.,.66,.24)*c*run*(.42+.8*hit)*smoothstep(4.3,2.,r)*k,0.);}`,F));floor.rotation.x=-1.32;floor.position.y=-.62;floor.renderOrder=3;g.add(floor);await rest();
+ const A=V(),C=V(),D=V(),S=V(),q0=new T.Quaternion(),q1=new T.Quaternion(),Z=V(0,0,1),e=new T.Euler();let last=0;
+ const AT=[.175,.50,.79],DEEP=[1.12,1.75,2.7],BIG=[1.40,1.46,1.52];
  return {group:g,face:true,home:true,pose(s){
-  const {t,age,left,light=0,kick=0,hit=0}=s,m=!s.reduced,end=ease(.35,0,left),k=ease(0,.55,age)*(1-end);U.t.value=m?t:0;U.k.value=k;U.hit.value=Math.max(kick,hit*.4);U.light.value=light;
-  const over=1-ease(0,.6,age);disc.position.x=-3.6*over*over;disc.visible=k>.01;disc.scale.setScalar(1+.12*end);disc.scale.z=.22;
-  bands.forEach((b,i)=>{const v=out(.15+i*.10,.65+i*.10,age)*(1-end);b.rotation.z=(m?t*[.34,-.26,.20][i]:0)+(1-v)*2.4;b.scale.setScalar(mix(2.1,1+.05*kick,v));b.visible=v>.02});
+  const {t,age,left,held=[0,0,0],set=[9,9,9],aim=[0,5],kick=0}=s,m1=!s.reduced,end=ease(.35,0,left),k=ease(0,.45,age)*(1-end),dt=clamp(t-last,0,.05);last=t;
+  const b=s.beam&&s.beam.since<.60?s.beam:null,a=b?b.since:9,fire=b?ease(0,.05,a)*(1-ease(.34,.60,a)):0;
+  s.place(D,aim[0],aim[1],s.boss?3.6:4.6);A.set(0,.34,.10);C.copy(D).sub(A).normalize();
+  rings.forEach((r,i)=>{
+   const goal=b&&b.k>=(i+1)/3-.02?1:held[i]>=1?1:held[i]*.55;r.v+=((goal-r.cur)*(goal>r.cur?210:60)-r.v*(goal>r.cur?17:12))*dt;r.cur+=r.v*dt;if(!(dt>0))r.cur=goal;const c=clamp(r.cur,0,1.15),off=1-Math.min(1,c),w=(m1?t:0)*(.9+.17*i)+r.seed;
+   const come=spring(clamp((age-.09*i)/.45)),lit1=set[i]<.6?Math.exp(-set[i]*5):0,hot=Math.max(lit1,b?Math.exp(-Math.abs(a-.03*i)*9)*b.k:0);
+   s.place(r.o.position,aim[0]*AT[i]+off*Math.sin(w*.9)*(.95-.2*i),.34+(aim[1]-.34)*AT[i]+off*Math.cos(w*.7)*.30,DEEP[i]);
+   // in line: its axis is the beam, laid back a little so you see the ring and not its edge
+   q1.setFromUnitVectors(Z,S.set(-C.x*.7,-.80,.60).normalize());e.set(w*.8,w*1.1+r.seed,w*.5);q0.setFromEuler(e);q1.slerp(q0,off*off*(3-2*off)*.92);r.o.quaternion.copy(q1);r.turn.rotation.z=(m1?t*.25*(i%2?-1:1):0)*(.3+.7*off);
+   r.o.scale.setScalar(Math.max(.001,BIG[i]*come*(1-end)*(1+.10*hot)));r.o.visible=k>.01;r.lit.userData.power(k*(.30+1.0*Math.min(1,c)*Math.min(1,c)+1.6*hot+.25*kick));r.U.k.value=k*(.25+.75*Math.min(1,c));r.U.hit.value=hot});
+  // black sunlight
+  beam.visible=fire>.01;if(beam.visible){const u=1-Math.pow(1-clamp(a/.075),3);C.copy(D).sub(A).multiplyScalar(u).add(A);S.set(-(C.y-A.y),C.x-A.x,0).normalize();const wide=.62*b.k*(1-.5*ease(.34,.60,a))*(1+.06*Math.sin(t*70)),w1=wide*(s.boss?2.2:2.5),p=beamG.attributes.position;p.setXYZ(0,A.x-S.x*wide,A.y-S.y*wide,A.z);p.setXYZ(1,A.x+S.x*wide,A.y+S.y*wide,A.z);p.setXYZ(2,C.x-S.x*w1,C.y-S.y*w1,C.z);p.setXYZ(3,C.x+S.x*w1,C.y+S.y*w1,C.z);p.needsUpdate=true;B.k.value=fire;B.t.value=t;B.len.value=A.distanceTo(D)*.22}
+  const hitAt=b?a-.07:9;burstOut.position.copy(D);burstOut.scale.setScalar(s.boss?3.0:3.4);burstOut.u.t.value=b&&hitAt>0?hitAt:9;burstOut.u.k.value=b?b.k*1.3:0;for(const [h,p]of[[flare,1.1],[flare2,.8]]){h.position.copy(D);h.power(b&&hitAt>0?Math.exp(-hitAt*6)*b.k*p:0)}
+  dome.position.copy(A);dome.power(k*(.25+.5*(held[0]+held[1]+held[2])/3)+fire*1.2);
+  F.t.value=m1?t:0;F.k.value=k;F.hit.value=Math.max(fire,kick*.4);
  }};
 }
-const motesRound=()=>{const n=140,r=rng(3),p=[],k=[];for(let i=0;i<n;i++){const a=r()*TAU,d=.25+.85*Math.sqrt(r());p.push(Math.cos(a)*d,Math.sin(a)*d,(r()-.5)*.16);k.push(r(),r())}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('k',new T.Float32BufferAttribute(k,2));
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,uniforms:{t:{value:0}},vertexShader:`attribute vec2 k;uniform float t;varying float e;void main(){float r=length(position.xy),a=t*.5/(.2+r);mat2 q=mat2(cos(a),-sin(a),sin(a),cos(a));vec3 p=vec3(q*position.xy,position.z);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;float s=length(modelViewMatrix[0].xyz);gl_PointSize=clamp(s*(9.+20.*k.x*k.x)*projectionMatrix[1][1]*4./-v.z,1.,9.);e=.4+.6*sin(t*(2.+k.y*4.)+k.x*30.)*k.y+.2;}`,
-  fragmentShader:'varying float e;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.85,.92,1.)*pow(max(0.,1.-d),2.)*e,1.);}'}),o=new T.Points(geo,mat);o.renderOrder=13;o.frustumCulled=false;o.tick=t=>{mat.uniforms.t.value=t};return o};
 // The ships that answer the call. Nose along x, wings along y, top toward you.
 const LIVERY=[[0x59e02a,0x9dff6a,0xc8ffa0],[0xf03040,0xff5a66,0xffc09a],[0x2f8cff,0x6ccbff,0xc0ecff]];
 function fighter(cls,sq,m,hull){
@@ -336,7 +377,7 @@ async function collar(m){
   const count={};for(const k of made.values())k.g.visible=false;for(const w of s.wing||[]){const key=w.cls+(w.sq%3),n=count[key]=(count[key]??-1)+1;let k=made.get(key+':'+n);if(!k){k=fighter(w.cls,w.sq,m,hull);g.add(k.g);made.set(key+':'+n,k)}k.fly(w,t)}
  }};
 }
-const RIGS={quantize:cage,hexSaw:saw,sawVolley:volley,triLaser:spikes,prismGuard:crystal,phantomStep:phantom,bigBang:maw,eventHorizon:sunless,starWarrior:collar};
+const RIGS={quantize:cage,hexSaw:saw,sawVolley:volley,triLaser:spikes,prismGuard:crystal,phantomStep:phantom,bigBang:fold,eventHorizon:align,starWarrior:collar};
 export {RIGS};
 // ---------------------------------------------------------------- key drawings
 // Three poses of the craft, close to, flattened to four tones and inked. They
@@ -385,7 +426,7 @@ export function createGear({renderer,rehearse,slow=false}){
   while(order.length>3){const j=order.findIndex(q=>q!==shown&&q!==id);if(j<0)break;const e=shelf.get(order[j]);shelf.delete(order[j]);order.splice(j,1);e.seat.removeFromParent();e.seat.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();for(const m of[o.material].flat())if(m&&!m.userData.shared)m.dispose?.()})}
  }
  function hide(){if(seat){seat.visible=false;seat=null}shown=null}
- const up=V(),right=V();
+ const up=V(),right=V(),eye=V(),place=(o,x,y,far=1)=>o.set((eye.x+x)*far-eye.x,(eye.y+y)*far-eye.y,eye.z*(far-1));
  // p: the state of the power, straight from the game; craft: the ship it is worn by
  function pose(scene,cam,craft,p,reduced){
   const e=p&&shelf.get(p.id);if(!e?.rig||!craft.visible)return hide(),false;
@@ -395,7 +436,9 @@ export function createGear({renderer,rehearse,slow=false}){
   seat.position.copy(craft.position);seat.scale.setScalar(k);
   if(rig.home&&p.offset){right.set(1,0,0).applyQuaternion(cam.quaternion);up.set(0,1,0).applyQuaternion(cam.quaternion);seat.position.addScaledVector(right,-p.offset[0]*k).addScaledVector(up,p.offset[1]*k)}
   if(p.flat){seat.position.copy(p.flat);seat.quaternion.copy(FLAT)}else if(rig.face)seat.quaternion.copy(cam.quaternion);else seat.quaternion.copy(craft.quaternion);
-  rig.pose({...p,reduced,pitch:-cam.rotation.x});return true;
+  // `place`: the point that covers (x, y), in ship widths from the ship, seen at `far` times its distance
+  if(rig.face){eye.copy(seat.position).applyMatrix4(cam.matrixWorldInverse).multiplyScalar(1/k)}
+  rig.pose({...p,reduced,pitch:-cam.rotation.x,place});return true;
  }
  return api;
 }

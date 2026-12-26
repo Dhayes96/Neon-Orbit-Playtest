@@ -1,18 +1,21 @@
-/* Rhythm Void | The duel. Kagero's rules (Stage 70), and the blade it leaves you.
+/* Rhythm Void | The duel. Kagero's rules (Stage 70), and the blade he leaves you.
    Classic-script game bindings are read only after the main game initialises.
    Every strike still lands on the song's own beat; the dodge engine keeps the time.
 
    KAGERO fights the way the ship does: a step or a tap, on the beat.
-     iai         it sheathes, waits, there is a glint, and two lanes are cut.
+   The ronin, one sword:
+     iai         he sheathes, waits, there is a glint, and two lanes are cut.
      flurry      a cut on every beat, always where you were: step on every beat.
-     mirage      three of it trade places. The one with a shadow is real. Step away from it.
+     mirage      three of him trade places. The one with a shadow is real. Step away from him.
      clash       steel on steel: the cut fills the row, so there is nowhere to step. TAP as it lands.
-     twin        (two swords) the ends, the middle, the ends.
-     lastBreath  (finale) draw, draw, draw, then three it means to land. Deflect them.
-   POSTURE: a dodge on the beat and a clean deflection wear its guard down. When it breaks, one red
+   The phantom, six arms. The four of light turn magenta over the lane they are about to fall on:
+     wheel       they fall one after another, across the row and back.
+     twin        the ends, the middle, the ends.
+     lastBreath  (finale) draw, draw, draw, then three he means to land. Deflect them.
+   POSTURE: a dodge on the beat and a clean deflection wear his guard down. When it breaks, one red
    ring falls: hit it for a DEATHBLOW.
 
-   THE BLADE: once Kagero is beaten, its sword circles the ship in every boss fight that is fought with
+   THE BLADE: once Kagero is beaten, his sword circles the ship in every boss fight that is fought with
    Phantom Step loaded. Hold your ground and tap as a strike lands, and it turns the strike back on the
    boss. Three times a fight. */
 function createDuel(){
@@ -46,6 +49,7 @@ function createDuel(){
     if(abActive)endAbility('travel');
     abilityId=q.id;abStagesLeft=q.stages;abReady=q.ready;abHeld=q.held;abActive=false;updateAbilityHud();
   }
+  function keep(){lent=null;}
   function begun(){if(here())showToast('PHANTOM STEP',STEEL,'IT IS YOURS HERE · HOLD THE SAUCER');}
   function risen(){if(here()&&!abActive){abReady=true;abStagesLeft=0;updateAbilityHud();}}
 
@@ -97,7 +101,7 @@ function createDuel(){
   }
   function tell(a){                                               // the first time you meet each of them
     if(!here()||told[a.kind])return;told[a.kind]=1;
-    const say={iai:['THE DRAW','LEAVE THE LINE'],flurry:['A THOUSAND CUTS','STEP ON EVERY BEAT'],mirage:['MIRAGE','ONLY ONE HAS A SHADOW'],clash:['STEEL ON STEEL','TAP AS THE BLADES MEET'],twin:['TWO SWORDS','THE ENDS, THEN THE MIDDLE']}[a.kind];
+    const say={iai:['THE DRAW','LEAVE THE LINE'],flurry:['A THOUSAND CUTS','STEP ON EVERY BEAT'],mirage:['MIRAGE','ONLY ONE OF HIM IS SOLID'],clash:['STEEL ON STEEL','TAP AS THE BLADES MEET'],twin:['BOTH ENDS','THEN THE MIDDLE'],wheel:['THE WHEEL','WATCH WHICH ARM BURNS']}[a.kind];
     if(say)showToast(say[0],a.kind==='clash'?GOLD:STEEL,say[1]);
   }
   function call(a){
@@ -105,6 +109,7 @@ function createDuel(){
     if(armed()&&!B.hint&&(save.bladeTold||0)<3){B.hint=true;save.bladeTold=(save.bladeTold||0)+1;persist();showToast('THE BLADE IS READY',STEEL,'STAND YOUR GROUND · TAP AS IT LANDS');}
     if(!sfx())return;const k=a.kind;
     if(k==='iai'){sfxSwish(.30,.03,3200,900);tone(110,.7,'sine',.06,.1);}
+    else if(k==='wheel'){[523,659,784,988].forEach((f,i)=>{tone(f,.30,'sine',.024,i*.10);tone(f*2.01,.12,'triangle',.012,i*.10)});sfxSwish(.5,.035,900,4200,.1);}
     else if(k==='flurry'||k==='twin'){[1319,1760,1319].forEach((f,i)=>tone(f,.05,'triangle',.028,i*.09));sfxSwish(.2,.04,1500,5200,.24);}
     else if(k==='mirage'){[659,698,988].forEach((f,i)=>tone(f,.5,'sine',.026,i*.11));sfxSwish(.5,.03,600,3000,.1);}
     else if(k==='clash'){tone(2637,.30,'sine',.022);tone(1319,.35,'triangle',.028);tone(147,.35,'sine',.08);}
@@ -123,7 +128,7 @@ function createDuel(){
         if(dodge&&dodge.atk!==a&&t>a.last+.8)D.mir=null;}
       if(D.cut&&t-D.cut.t>1)D.cut=null;
       // a deathblow ring nobody hit
-      if(D.wait&&D.wait.note&&D.wait.note.lost&&!D.wait.said){D.wait.said=true;D.posture=45;D.wait=null;showToast('IT RECOVERS','#ffb03a');}
+      if(D.wait&&D.wait.note&&D.wait.note.lost&&!D.wait.said){D.wait.said=true;D.posture=45;D.wait=null;showToast('HE RECOVERS','#ffb03a');}
     }
     if(B&&B.swing&&t-B.swing.t>1)B.swing=null;
   }
@@ -134,7 +139,7 @@ function createDuel(){
   }
   // Out of time: there is nothing in the lane but an afterimage.
   const slips=()=>here()&&phantomActive();
-  function slipped(){showToast('PHANTOM',STEEL,'IT CUT AN AFTERIMAGE');add(4);if(sfx())sfxSwish(.14,.05,5200,1500);}
+  function slipped(){showToast('PHANTOM',STEEL,'HE CUT AN AFTERIMAGE');add(4);if(sfx())sfxSwish(.14,.05,5200,1500);}
   function clang(i,k=1){if(!sfx())return;const f=[2637,2349,3136,2794][i%4];[f,f*1.498,f*2.01].forEach((q,j)=>tone(q,.42-j*.1,'sine',(.026-j*.006)*k,j*.003));tone(1319,.12,'triangle',.03*k);sfxGlide(170,62,.2,'sine',.08*k);sfxSwish(.07,.06*k,7600,3200);}
   function sparks(x,y,n,k=1){for(const c of['#ffffff',GOLD,'#ff9a3a'])createBurst(x,y,c,Math.round(n*k),1.7*k);}
   // A ring was hit: does it mean something here?
@@ -230,21 +235,27 @@ function createDuel(){
     const r=targetR,s=B.swing,a=s&&t-s.t<.5?s.dir*(-1.9+3.8*ease((t-s.t)/.16)):t*1.15,x=tgt.x+Math.sin(a)*r*1.42,y=tgt.y-Math.cos(a)*r*.52-r*.1,g=ctx.createLinearGradient(0,-r,0,r*.4);g.addColorStop(0,'#fff');g.addColorStop(.5,'#9fc4d8');g.addColorStop(1,'#5a7488');
     ctx.save();ctx.globalAlpha=B.left?1:.35;ctx.shadowColor=STEEL;ctx.shadowBlur=8;mark(x,y,r*.62,s&&t-s.t<.5?a:.35+.12*Math.sin(t*1.7),g,B.left?1:.35);ctx.restore();
   }
-  // Kagero without 3D: the helmet, the moon it wears, the face, the sword.
+  // Kagero without 3D: the hat, the hood, two eyes, one sword. In his second body the hat is a ring, and there are six.
   function flat(t,r,o){
-    const {flash=0,low=1}=o||{},K='#12121c',G='#e0b060',beat=Math.pow(1-musicBeatPhase(),2);ctx.save();ctx.lineJoin='round';
-    ctx.globalCompositeOperation='lighter';ctx.strokeStyle='rgba(255,42,76,.75)';ctx.lineWidth=r*.10;ctx.beginPath();ctx.arc(0,-r*.05,r*1.12,2.4,5.0);ctx.stroke();ctx.lineWidth=r*.045;ctx.beginPath();ctx.arc(r*.05,-r*.02,r*1.12,5.25,8.3);ctx.stroke();ctx.globalCompositeOperation='source-over';
-    const shape=(p,c,l)=>{ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x*r,y*r):ctx.moveTo(x*r,y*r));ctx.closePath();ctx.fillStyle=c;ctx.fill();if(l){ctx.strokeStyle=l;ctx.lineWidth=Math.max(1.2,r*.018);ctx.stroke();}};
-    for(let i=0;i<5;i++){const x=-.42+i*.21,s=Math.sin(t*1.6+i)*.05;shape([[x-.10,.42],[x+.12,.42],[x+.16+s,1.05+.06*(i%2)],[x+.02+s,.96],[x-.12+s,1.10]],i%2?'#7c1022':'#5c0a18');}
-    shape([[-.46,-.12],[.46,-.12],[.36,.46],[-.36,.46]],K,G);for(let i=0;i<4;i++){ctx.strokeStyle='#a01530';ctx.lineWidth=r*.02;ctx.beginPath();ctx.moveTo(-r*(.42-.02*i),r*(.02+.11*i));ctx.lineTo(r*(.42-.02*i),r*(.02+.11*i));ctx.stroke();}
-    for(const s of[-1,1])for(let i=0;i<4;i++)shape([[s*.44,-.14+i*.11],[s*(.78+.02*i),-.06+i*.12],[s*(.78+.02*i),.04+i*.12],[s*.46,-.03+i*.11]],K,G);
-    for(const s of[-1,1])shape([[s*.20,-.42],[s*.46,-.18],[s*.30,-.12],[s*.16,-.20]],'#1a1a28',G);
-    shape([[-.21,-.46],[.21,-.46],[.19,-.26],[.08,-.12],[-.08,-.12],[-.19,-.26]],'#4a0e1a');
-    ctx.fillStyle='#e8fbff';ctx.shadowColor='#7df0ff';ctx.shadowBlur=r*.10*(1+beat);for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(s*r*.03,-r*.355);ctx.lineTo(s*r*.16,-r*.42);ctx.lineTo(s*r*.13,-r*.345);ctx.closePath();ctx.fill();}ctx.shadowBlur=0;
-    ctx.fillStyle='#f0e6d6';for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(r*(i*.035-.014),-r*.24);ctx.lineTo(r*(i*.035+.014),-r*.24);ctx.lineTo(r*i*.035,-r*.19);ctx.fill();}
-    ctx.beginPath();ctx.arc(0,-r*.50,r*.26,Math.PI,0);ctx.closePath();ctx.fillStyle='#1a1a28';ctx.fill();ctx.strokeStyle=G;ctx.lineWidth=r*.02;ctx.stroke();shape([[-.30,-.50],[.30,-.50],[.26,-.45],[-.26,-.45]],K,G);
-    ctx.fillStyle='#ffd27a';ctx.beginPath();ctx.arc(0,-r*.80,r*.38,Math.PI*1.12,Math.PI*-.36,true);ctx.arc(0,-r*.86,r*.345,Math.PI*-.34,Math.PI*1.10);ctx.closePath();ctx.fill();
-    ctx.save();ctx.translate(r*.30,r*.28);ctx.rotate(.42);const g=ctx.createLinearGradient(0,-r*1.4,0,0);g.addColorStop(0,'#fff');g.addColorStop(1,'#7f98aa');ctx.fillStyle=g;ctx.shadowColor='#7df0ff';ctx.shadowBlur=r*.06;ctx.beginPath();ctx.moveTo(-r*.03,0);ctx.quadraticCurveTo(-r*.05,-r*.8,r*.04,-r*1.35);ctx.quadraticCurveTo(r*.07,-r*.8,r*.045,0);ctx.fill();ctx.fillStyle=G;ctx.fillRect(-r*.11,0,r*.22,r*.045);ctx.fillStyle='#7c1022';ctx.fillRect(-r*.028,r*.045,r*.056,r*.36);ctx.restore();
+    const {flash=0}=o||{},two=!!(dodge&&dodge.form),beat=Math.pow(1-musicBeatPhase(),2),CY='#58ecff',EYE=two?'#ff4fd4':'#ff4a34',NAVY='#18203a';ctx.save();ctx.lineJoin='round';
+    const shape=(p,c,l)=>{ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x*r,y*r):ctx.moveTo(x*r,y*r));ctx.closePath();ctx.fillStyle=c;ctx.fill();if(l){ctx.strokeStyle=l;ctx.lineWidth=Math.max(1.2,r*.016);ctx.stroke();}},glow=(c,b)=>{ctx.shadowColor=c;ctx.shadowBlur=r*b;};
+    const sword=(x,y,a,len,al=1,ghost=false)=>{ctx.save();ctx.translate(r*x,r*y);ctx.rotate(a);ctx.globalAlpha=al;ctx.globalCompositeOperation=ghost?'lighter':'source-over';const g=ctx.createLinearGradient(0,-r*len,0,0);g.addColorStop(0,ghost?'#d8fbff':'#fff');g.addColorStop(1,ghost?'#1c90a8':'#6d8296');ctx.fillStyle=g;glow(CY,.07);ctx.beginPath();ctx.moveTo(-r*.045,0);ctx.quadraticCurveTo(-r*.06,-r*len*.6,r*.05,-r*len);ctx.quadraticCurveTo(r*.09,-r*len*.55,r*.05,0);ctx.fill();ctx.strokeStyle='#bff8ff';ctx.lineWidth=r*.016;ctx.setLineDash([r*.03,r*.022]);ctx.beginPath();ctx.moveTo(-r*.012,-r*.08);ctx.quadraticCurveTo(-r*.02,-r*len*.6,r*.045,-r*len*.86);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=CY;ctx.beginPath();ctx.ellipse(0,0,r*.13,r*.032,0,0,7);ctx.fill();ctx.shadowBlur=0;if(!ghost){ctx.fillStyle='#14161e';ctx.fillRect(-r*.03,r*.02,r*.06,r*.36);}ctx.restore();};
+    if(two){ // the ring, and what has come out of it
+      ctx.strokeStyle='#10131c';ctx.lineWidth=r*.15;ctx.beginPath();ctx.arc(0,-r*.34,r*.72,0,7);ctx.stroke();ctx.strokeStyle=CY;glow(CY,.10);ctx.lineWidth=r*.022;for(const q of[.80,.64]){ctx.beginPath();ctx.arc(0,-r*.34,r*q,0,7);ctx.stroke();}ctx.lineWidth=r*.07;ctx.globalAlpha=.7+.3*beat;ctx.setLineDash([r*.05,r*.045]);ctx.lineDashOffset=-t*r*.05;ctx.beginPath();ctx.arc(0,-r*.34,r*.72,0,7);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
+      for(const s of[-1,1]){sword(s*.52,-.62,s*(.95+.04*Math.sin(t*1.3)),1.05,.62,true);sword(s*.34,-.86,s*(.36+.04*Math.sin(t*1.1+2)),1.10,.5,true);}
+      for(let i=0;i<7;i++){const x=-.36+i*.12,s=Math.sin(t*1.6+i)*.04;shape([[x-.08,.34],[x+.08,.34],[x+.12+s,.96+.10*(i%2)],[x+s,.86],[x-.10+s,1.02]],i%2?'#1a2236':'#12182a');}
+      shape([[-.44,-.16],[.44,-.16],[.34,.40],[-.34,.40]],'#1c2130','#c8b88e');for(let i=0;i<5;i++){ctx.strokeStyle='#1c7f8c';ctx.lineWidth=r*.016;ctx.beginPath();ctx.moveTo(-r*(.41-.018*i),r*(-.02+.09*i));ctx.lineTo(r*(.41-.018*i),r*(-.02+.09*i));ctx.stroke();}
+      ctx.strokeStyle=ctx.fillStyle=EYE;glow(EYE,.12*(1+beat));ctx.lineWidth=r*.022;ctx.beginPath();ctx.arc(0,-r*.05,r*.085,0,7);ctx.stroke();ctx.beginPath();ctx.arc(0,-r*.05,r*.035,0,7);ctx.fill();ctx.shadowBlur=0;
+      sword(-.46,.20,-2.62,1.05);sword(.46,.20,2.62,1.05);
+    }else{ // the cloak, and what is under it
+      shape([[-.26,-.22],[.26,-.22],[.60,.92],[.44,1.02],[.34,.90],[.20,1.06],[.02,.92],[-.14,1.08],[-.30,.92],[-.46,1.04],[-.64,.90]],'#7a1220');
+      for(const s of[-1,1])shape([[s*.05,-.24],[s*.30,-.20],[s*.78,.88],[s*.62,.98],[s*.52,.84],[s*.36,.96],[s*.26,.80]],NAVY,'#33446e');shape([[-.36,-.22],[.36,-.22],[.46,.10],[.30,.02],[.16,.12],[0,.02],[-.16,.12],[-.30,.02],[-.46,.10]],'#26304a');
+      ctx.fillStyle='#11151f';glow(CY,.10);ctx.beginPath();ctx.ellipse(0,-r*.66,r*.92,r*.25,-.03,0,7);ctx.fill();ctx.strokeStyle=CY;ctx.lineWidth=r*.026;ctx.stroke();for(let i=0;i<14;i++){const a=i/14*Math.PI*2;ctx.fillStyle='#bff8ff';ctx.beginPath();ctx.ellipse(Math.cos(a)*r*.70,-r*.66+Math.sin(a)*r*.18,r*.036,r*.018,0,0,7);ctx.fill();}const w=ctx.createRadialGradient(0,-r*.66,0,0,-r*.66,r*.34);w.addColorStop(0,'rgba(200,250,255,.95)');w.addColorStop(1,'rgba(60,200,230,0)');ctx.fillStyle=w;ctx.beginPath();ctx.ellipse(0,-r*.66,r*.34,r*.12,0,0,7);ctx.fill();ctx.shadowBlur=0;
+    }
+    // the hood and the face it hides
+    shape([[0,-.84],[.17,-.70],[.23,-.46],[.24,-.24],[.34,-.10],[0,-.02],[-.34,-.10],[-.24,-.24],[-.23,-.46],[-.17,-.70]],'#1c2438','#3a4a74');shape([[0,-.68],[.13,-.52],[.14,-.34],[0,-.18],[-.14,-.34],[-.13,-.52]],'#030306');for(let i=0;i<3;i++)shape([[0,-.40+i*.06],[.12,-.43+i*.06],[.11,-.39+i*.06],[0,-.36+i*.06],[-.11,-.39+i*.06],[-.12,-.43+i*.06]],'#2a2f3c');
+    ctx.fillStyle=EYE;glow(EYE,.12*(1+beat));for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(s*r*.02,-r*.455);ctx.lineTo(s*r*.135,-r*.53);ctx.lineTo(s*r*.115,-r*.465);ctx.lineTo(s*r*.04,-r*.435);ctx.closePath();ctx.fill();}ctx.shadowBlur=0;
+    if(!two)sword(.30,.16,-2.18,1.30);
     if(flash>.02){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=flash*.22;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();}
     ctx.restore();
   }
@@ -263,5 +274,5 @@ function createDuel(){
     if(step===0&&bar%2===0){glideVoice(when,midiHz(root+24+(bar%4?8:5)),midiHz(root+24+7),stepDur*13,{type:'sine',gain:g(.026),cutoff:2800,attack:.22,glide:.22,busGain:1});noiseVoice(when,stepDur*9,g(.012),'bandpass',midiHz(root+31),8,1);}
     if(hard>.5&&(step===0||step===3||step===6||step===8||step===11||step===14))guitarChord(when,root,stepDur*(step===0||step===8?1.6:.55),{gain:g(.044*hard),cutoff:2200,drive:58,busGain:1});
   }
-  return {enter,leave,begun,risen,holds,blocks,plan,lock,call,update,grace,slips,slipped,met,missed,dodged,struck,tap,extra,ink,blade,drawBack,drawFront,flat,layer,get open(){return !!(here()&&D.wait)},get lent(){return !!lent},get state(){return {blade:B&&{...B},duel:D&&{posture:D.posture,wait:!!D.wait,broke:D.broke}}}};
+  return {enter,leave,keep,begun,risen,holds,blocks,plan,lock,call,update,grace,slips,slipped,met,missed,dodged,struck,tap,extra,ink,blade,drawBack,drawFront,flat,layer,get open(){return !!(here()&&D.wait)},get lent(){return !!lent},get state(){return {blade:B&&{...B},duel:D&&{posture:D.posture,wait:!!D.wait,broke:D.broke}}}};
 }

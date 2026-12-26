@@ -63,7 +63,7 @@ function create(){
   renderer.setSize(Math.round(w*dpr),Math.round(h*dpr),false);
   layer.style.width=w+'px';layer.style.height=h+'px';
  }
- const AFTER={home:'hexatron',hexatron:'triarch',triarch:'vantaPrism',vantaPrism:'eclipseSovereign'};
+ const AFTER={home:'hexatron',hexatron:'triarch',triarch:'vantaPrism',vantaPrism:'eclipseSovereign',eclipseSovereign:'metronox',metronox:'kagero',kagero:'nullstar',nullstar:'mothership',mothership:'home'};
  // One destination is resident at a time, and the next is put up in the wings before it is needed.
  // What a destination owns goes when it goes.
  let ahead=null;
@@ -94,14 +94,14 @@ function create(){
   keepOnly(new Set([nameOf(id),nameOf(AFTER[id]||id),'rivals',...(titans?.homes||[])]));
   const q=ahead||put(id);ahead=null;body=q.body;renderRealm=q.frame;scene.add(body);
   sector=0;exit=null;last=null;dropBoss();
-  titans?.prepare(id,!!lite);
+  titans?.prepare(id,!!lite,true);
  }
  function landscape(travel,t,lift=0){
   body.position.z=travel;
   renderRealm(travel,t+orbitOffset,reduced,lift,scene.fog);rig.rest();
   if(renderRealm.rig){const q=renderRealm.rig;hemi.color.set(q[0]);hemi.groundColor.set(q[1]);hemi.intensity=q[2];lamps.forEach((l,i)=>{l.color.set(q[3+i*2]);l.intensity=q[4+i*2]})}
   gloom=titans.campaign({t:t+orbitOffset,reduced,titan:giant,held,w:width,h:height,x:sight[0],y:sight[1]},travel,1);
-  const set=titans.mounted?.titan;
+  const set=titans.mounted?.titan;renderRealm.mood?.(set&&giant?set.higher||0:0);
   if(set){titans.light(set,gloom);titans.atmosphere(scene.fog,set,gloom)}
  }
  const glass=createGlass(renderer),hidden=[],stageScene=scene;
@@ -214,7 +214,7 @@ function create(){
  }
  function outside(v){stir();
   // the next realm is raised while this one is still being played, a little in every pause
-  if(!slow&&v.stage<50&&(v.stage%10>=8||v.stage%10===0))lookAhead(AFTER[realm]);
+  if(!slow&&(v.stage%10>=8||v.stage%10===0))lookAhead(AFTER[realm]);
 
   if(live)return;
   select(v.realm||'home');renderRealm?.around?.(false);
