@@ -103,12 +103,26 @@ jobs:
       - name: The Visitor at the cockpit window, and open space past Stage 90
         if: ${{ !cancelled() }}
         run: npx playwright test tests/visitor.spec.js --project=desktop-chrome
-      - name: Odyssey (the five realm flights, ten 3D bosses, no-WebGL fallback, old saves, Stage 50 choice)
-        if: ${{ !cancelled() }}
-        run: npx playwright test tests/odyssey.spec.js --project=desktop-chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fast-results, path: qa/results, retention-days: 14 }
+
+  odyssey:                    # on machines of its own: in one queue with the rest the gate ran out of its 90 minutes
+    name: Odyssey ${{ matrix.part }} of 2 (the realm flights, ten 3D bosses, no-WebGL fallback, old saves, Stage 50 choice)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
+    defaults: { run: { working-directory: qa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: qa/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/odyssey.spec.js --project=desktop-chrome --fully-parallel --workers=1 --shard=${{ matrix.part }}/2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "odyssey-results-${{ matrix.part }}", path: qa/results, retention-days: 14 }
 
   timing:
     name: timing + stress (nightly / manual)
