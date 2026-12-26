@@ -1,7 +1,7 @@
 // v0.5.0 Odyssey: the campaign flies realm to realm, and every boss from Triarch on is a real 3D body in
 // a real 3D arena. The picture is new; the fight is not. These tests hold both halves of that.
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot, jump } = require('./harness');
 const real = (errors) => errors.filter((e) => !/KHR_parallel_shader_compile|GPU stall/i.test(e));
 
 const webgl = (page) => page.evaluate(() => {
@@ -175,7 +175,7 @@ for (const choice of ['Continue', 'Finish']) {
     expect(await page.evaluate(() => [riftEarned(), ownsCore('eventHorizon')]), 'its core, and not Rift Break yet').toEqual([false, true]);
     await page.click(choice === 'Continue' ? '#rvWinContinue' : '#rvWinFinish');
     if (choice === 'Continue') {
-      await page.waitForFunction(() => state === 'playing' && stage === 51, null, { timeout: 15000 });
+      await jump(page, 51);
       expect(await page.evaluate(() => [bossActive, TitanStage.on])).toEqual([false, false]);
     } else {
       await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
@@ -283,7 +283,7 @@ for (const [id, title] of Object.entries(HIGHER)) {
     test.skip(!(await webgl(page)), 'needs WebGL 2');
     await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
     await bot(page);
-    await page.evaluate((id) => { const real = RVCubex.duel; RVCubex.duel = (v) => { window.__seen = v.titan; return real(v); }; return RVCubex.titans.prepare(id, false).then(() => {}); }, id);
+    await page.evaluate((id) => { for (const k of ['duel', 'outside']) { const real = RVCubex[k]; RVCubex[k] = (v) => { if (v && v.titan) window.__seen = v.titan; return real(v); }; } return RVCubex.titans.prepare(id, false).then(() => {}); }, id);
     await enter(page, id);
     await page.waitForFunction(() => state === 'bossBattle' && TitanStage.on, null, { timeout: 40000 });
     expect(await page.evaluate(() => [dodge.form, dodge.asc])).toEqual([0, null]);
@@ -441,19 +441,19 @@ test('Stage 1 from the cockpit: there is ground in every direction', async ({ pa
   expect(light.filter((v) => v < 20).length, `dark directions in ${light}`).toBeLessThanOrEqual(1);   // the canyon behind is allowed to be dark
   expect(real(errors)).toEqual([]);
 });
-test('Metronox from the cockpit: his own hall, dark until it has come, never another place', async ({ page }) => {
+test('Metronox from the cockpit: his own sky until his realm has come, never another place', async ({ page }) => {
   test.setTimeout(200000);
   let open; const gate = new Promise((k) => { open = k; });
-  await page.route(/worlds\/metronox\.bin/, async (r) => { await gate; await r.continue().catch(() => {}); });
+  await page.route(/worlds\/metronox(-lite)?\.bin/, async (r) => { await gate; await r.continue().catch(() => {}); });
   const errors = await run(page, { level: 60 });
   test.skip(!(await webgl(page)), 'needs WebGL 2');
   await page.waitForFunction(() => window.RVCubex?.ready, null, { timeout: 30000 });
   await enter(page, 'metronox'); await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 60000 });
   await sit(page); await page.waitForTimeout(1500);
-  const view = () => page.evaluate(() => ({ world: document.getElementById('rvBridge').classList.contains('rv-live-world'), hall: RVCubex.hall, hidden: document.getElementById('rvFoundry').hidden }));
-  expect(await view()).toEqual({ world: true, hall: false, hidden: true });
+  const view = () => page.evaluate(() => ({ world: document.getElementById('rvBridge').classList.contains('rv-live-world'), realm: RVCubex.realm, up: RVCubex.up }));
+  expect(await view()).toEqual({ world: true, realm: 'metronox', up: false });
   open();
-  await expect.poll(view, { timeout: 90000 }).toEqual({ world: true, hall: true, hidden: false });
+  await expect.poll(view, { timeout: 120000 }).toEqual({ world: true, realm: 'metronox', up: true });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.evaluate(() => requestResume()); await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 60000 });
   expect(real(errors)).toEqual([]);
@@ -502,16 +502,16 @@ test('cores switch in the cockpit: on the dial, in their cradles, and never whil
   expect(real(errors)).toEqual([]);
 });
 test('Midnight, Relic and Tempest are won from their bosses, once, and the choice is kept', async ({ page }) => {
-  test.setTimeout(300000);
+  test.setTimeout(540000);
   const errors = await run(page, { level: 1 });
   expect(await page.evaluate(() => UFOS.map((u) => u.won()))).toEqual([true, true, false, false, false]);
   expect(await page.evaluate(() => { save.craft = 'relic'; const flown = craftFinish(); save.craft = 'saucer'; return flown; }), 'a finish that has not been won is never flown').toBe(0);
   const fall = async (at) => {
-    await page.evaluate((n) => { stage = n; if (n === 90) { Fleet.begin(clockNow() - startTime); return; } startBossEncounter(n); }, at); if (at === 90) await bot(page);
+    await page.evaluate((n) => { stage = n; startBossEncounter(n); }, at);
     await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 150000 });
-    await page.evaluate(() => { window.__said = ''; bossHealth = 0; defeatBoss(); window.__said = bossRewardLabelEl.textContent + ' ' + bossRewardValueEl.textContent; });
-    await page.waitForFunction((n) => !bossActive && stage === n + 1 && state === 'playing', at, { timeout: 90000 });
-    return page.evaluate(() => window.__said);
+    await page.evaluate(() => { bossHealth = 0; defeatBoss(); });
+    const cabin = await jump(page, at + 1); expect(await page.evaluate(() => bossActive)).toBe(false);
+    return cabin.voice;                                             // said in the cabin, once
   };
   const over = async () => {                                      // a run is over: whatever was won in it is handed over there
     await page.evaluate(() => { clearInterval(window.__fed); clearInterval(window.__bot); window.__fed = window.__bot = 0; window.endGame = window.__end || window.endGame; });

@@ -1,7 +1,7 @@
 // The end of the climb (Dennel, Dec 25): Stage 60 the clock, 70 KAGERO and its blade, 80 Nullstar, 90 the
 // Mothership, 100 the door to Rift Break. These hold the rules of what is new there, not its looks.
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot, jump } = require('./harness');
 const real = (errors) => errors.filter((e) => !/KHR_parallel_shader_compile|GPU stall|Failed to load resource/i.test(e));
 const FIVE = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true };
 
@@ -36,14 +36,6 @@ async function fight(page, save = {}) {
   });
   return errors;
 }
-// Past Stage 50 a win docks like 10-40: what was won goes into the ship, then the pilot sends it on.
-async function launch(page, next) {
-  await page.waitForFunction(() => { const b = document.getElementById('rvRouteConfirm'); return document.getElementById('rvBridge').classList.contains('show') && b && !b.hidden && !b.disabled && !IrisBridge.installing; }, null, { timeout: 90000 });
-  const cabin = await page.evaluate(() => ({ title: document.getElementById('rvBridgeTitle').textContent, voice: document.getElementById('rvCoreVoice').textContent, core: FirstJump.reward || null, prize: FirstJump.prize || null }));
-  await page.evaluate(() => document.getElementById('rvRouteConfirm').click());
-  await page.waitForFunction((n) => state === 'playing' && stage === n, next, { timeout: 90000 });
-  return cabin;
-}
 const go = (page, n) => page.evaluate((n) => { stage = n; startBossEncounter(n); }, n);
 
 test('the order of the climb: who stands where, what each gives, and nobody at 100', async ({ page }) => {
@@ -69,7 +61,7 @@ test('KAGERO: Phantom Step is yours on its water, his guard can be broken, the R
   for (const k of ['iai', 'clash', 'flurry', 'mirage', 'twin', 'wheel', 'lastBreath']) expect(q.kinds[k], k).toBeGreaterThan(0);
   expect(said.filter((s) => s === 'GUARD BROKEN').length).toBeGreaterThan(0); const open = said.filter((s) => s === 'GUARD BROKEN').length - q.death.length; expect([0, 1], 'one red ring for every broken guard, unless it falls first').toContain(open);
   expect(said).toContain('DEATHBLOW'); expect(said).toContain('DEFLECT'); expect(q.forms, 'the second form').toBe(1); expect(await page.evaluate(() => [BOSSES[70].subtitle, DODGE_BOSSES.kagero.higher.title])).toEqual(['THE RONIN', 'THE SIX-ARMED PHANTOM']);
-  const cabin = await launch(page, 71); expect(cabin.title).toBe('Kagero secured'); expect(cabin.core).toBe('phantomStep'); expect(cabin.voice).toContain('The counter blade flies with you');
+  const cabin = await jump(page, 71); expect(cabin.title).toBe('Kagero secured'); expect(cabin.core).toBe('phantomStep'); expect(cabin.voice).toContain('The counter blade flies with you');
   expect(await page.evaluate(() => [abilityId, save.equippedAbility]), 'what he left stays loaded').toEqual(['phantomStep', 'phantomStep']);
   expect(await page.evaluate(() => [Duel.lent, save.dossier.id, document.getElementById('postureBar').classList.contains('on')])).toEqual([false, 'kagero', false]);
   expect(real(errors)).toEqual([]);
@@ -153,7 +145,7 @@ test("a boss's last words are said once, put away, and kept on a screen in the s
   const line = page.locator('#rvCoreVoice'); await expect(line).toBeVisible({ timeout: 60000 }); await expect(line).toContainText('four times'); await expect(line).toContainText('Midnight');
   expect(await page.evaluate(() => document.getElementById('lastWords').hidden), 'said in one place only').toBe(true);
   await expect(line, 'it does not stay').toBeHidden({ timeout: 40000 });
-  const cabin = await launch(page, 61); expect([cabin.title, cabin.prize]).toEqual(['Metronox secured', 'overclock']);
+  const cabin = await jump(page, 61); expect([cabin.title, cabin.prize]).toEqual(['Metronox secured', 'overclock']);
   expect(await page.evaluate(() => [save.dossier.id, JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).dossier.id])).toEqual(['metronox', 'metronox']);
   expect(real(errors)).toEqual([]);
 });

@@ -127,4 +127,12 @@ function writeResult(name, obj) {
   const dir = path.join(__dirname, '..', 'results'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify(obj, null, 2));
 }
-module.exports = { boot, installProbes, startBot, stats, pct, writeResult };
+// A guardian is beaten: the ship docks, what was won goes into it, and the pilot sends it on to the next realm.
+async function jump(page, next, timeout = 150000) {
+  await page.waitForFunction(() => { const b = document.getElementById('rvRouteConfirm'); return state === 'paused' && document.getElementById('rvBridge').classList.contains('show') && b && !b.hidden && !b.disabled && !IrisBridge.installing; }, null, { timeout });
+  const cabin = await page.evaluate(() => ({ title: document.getElementById('rvBridgeTitle').textContent, voice: document.getElementById('rvCoreVoice').textContent, core: FirstJump.reward || null, prize: FirstJump.prize || null }));
+  await page.evaluate(() => document.getElementById('rvRouteConfirm').click());
+  await page.waitForFunction((n) => state === 'playing' && stage === n && ['base', 'arrival'].includes(FirstJump.phase), next, { timeout });      // landed
+  return cabin;
+}
+module.exports = { boot, installProbes, startBot, stats, pct, writeResult, jump };
