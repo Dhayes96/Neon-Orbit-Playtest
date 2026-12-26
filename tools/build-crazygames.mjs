@@ -96,18 +96,86 @@ if (left.length) throw new Error('[build-crazygames] banned strings still presen
 if (s === src) throw new Error('[build-crazygames] no changes applied');
 if (!s.includes(`const VERSION = '${CG_VERSION}';`)) throw new Error('[build-crazygames] version label not set to ' + CG_VERSION);
 
+// CrazyGames build: lite 3D worlds only. Without the CrazyGames SDK the whole
+// game counts as the initial download, which must be 50 MB or less
+// (docs.crazygames.com/requirements/technical). The full-detail worlds are
+// ~25 MB, so they stay out of this build, and the World detail setting only
+// offers Light.
+edit('World detail: Light only', '<button data-v="light">Light</button><button data-v="full">Full</button>', '<button data-v="light">Light</button>');
+if (s.includes('data-v="full"')) throw new Error('[build-crazygames] a Full world button is still present');
+
+// CrazyGames gameplay requirements: text must be at least 11 px, and body
+// gets user-select: none with the -webkit-, -moz- and -ms- prefixes
+// (docs.crazygames.com/requirements/gameplay, .../technical). Raise every
+// CSS font size under 11 px to 11 px, in <style> blocks only (scripts are
+// left alone), and add the full user-select rule.
+function fontFloor(css) {
+  let n = 0;
+  const out = css
+    .replace(/(font-size\s*:\s*)(\d+(?:\.\d+)?)px/g, (m, a, v) => (+v < 11 ? (n++, a + '11px') : m))
+    .replace(/(font\s*:\s*(?:[\w-]+\s+){0,3})(\d+(?:\.\d+)?)px/g, (m, a, v) => (+v < 11 ? (n++, a + '11px') : m))
+    .replace(/(clamp\(\s*)(\d+(?:\.\d+)?)px/g, (m, a, v) => (+v < 11 ? (n++, a + '11px') : m));
+  return [out, n];
+}
+{
+  let raised = 0;
+  s = s.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, a, css, b) => { const [o, n] = fontFloor(css); raised += n; return a + o + b; });
+  if (!raised) throw new Error('[build-crazygames] text floor: no small font sizes found; update this script');
+  applied.push(`text at least 11 px (${raised} sizes raised)`);
+  const left = [];
+  for (const m of s.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) for (const f of m[1].matchAll(/(?:font-size\s*:\s*|font\s*:\s*(?:[\w-]+\s+){0,3}|clamp\(\s*)(\d+(?:\.\d+)?)px/g)) if (+f[1] < 11) left.push(f[0]);
+  if (left.length) throw new Error('[build-crazygames] text under 11 px left: ' + left.slice(0, 5).join(', '));
+}
+edit('body user-select with every prefix', '</head>', '<style>/* CrazyGames: no selection or magnifier menus */ body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }</style>\n</head>');
+
 // Only shipped runtime roots and named art/audio files; never include test
 // or design folders in an arcade portal package.
 mkdirSync(OUT_DIR, { recursive: true });
 const html = Buffer.from(s, 'utf8');
 writeFileSync(join(OUT_DIR, 'index.html'), html);
 const entries = [['index.html', html]];
+// Text edits to shipped files, each an exact match that must hit once.
+const FILE_EDITS = {
+  'hyperdrive/orbits.mjs': [['lite worlds from the first frame', 'export const dials={lite:false,parts:1};', 'export const dials={lite:true,parts:1};   // CrazyGames build: lite worlds only']],
+  'assets/graphics.js': [['every preset uses the lite worlds', "if(s().lowGraphics===true)Object.assign(d,PRESETS.low);\n    return d;", "if(s().lowGraphics===true)Object.assign(d,PRESETS.low);\n    d.world='light';   // CrazyGames build: lite worlds only\n    return d;"]],
+};
+const fileEdited = new Set();
+// Full-detail worlds that have a -lite twin are left out (see above).
+// The Signal's film clips (~20 MB of mp4) stay out too: signal.mjs shows each
+// chapter's still picture when its clip can't be fetched, and the words are
+// in index.html either way.
+const isSignalClip = (name) => /^assets\/signal\/[^/]+\.mp4$/.test(name);
+const skippedClips = [];
+function isFullWorld(name){
+  const m = /^worlds\/([^/]+)\.bin$/.exec(name);
+  return !!m && !m[1].endsWith('-lite') && existsSync(join(ROOT, 'worlds', m[1] + '-lite.bin'));
+}
+const skippedWorlds = [];
 function addFile(full){
   const name = relative(ROOT, full).split(sep).join('/');
+  if (isFullWorld(name)) { skippedWorlds.push(name); return; }
+  if (isSignalClip(name)) { skippedClips.push(name); return; }
   const to = join(OUT_DIR, name);
   mkdirSync(dirname(to), { recursive: true });
-  copyFileSync(full, to);
-  entries.push([name, readFileSync(full)]);
+  let data = readFileSync(full);
+  if (FILE_EDITS[name]) {
+    let t = data.toString('utf8');
+    for (const [label, find, replace] of FILE_EDITS[name]) {
+      const n = t.split(find).length - 1;
+      if (n !== 1) throw new Error(`[build-crazygames] "${label}" in ${name}: expected 1 match, found ${n}. Update this script.`);
+      t = t.split(find).join(replace);
+      applied.push(label);
+    }
+    data = Buffer.from(t, 'utf8');
+    fileEdited.add(name);
+  }
+  if (/\.html$/.test(name)) {   // sub-pages get the same 11 px text floor
+    let raised = 0;
+    const t = data.toString('utf8').replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, a, css, b) => { const [o, n] = fontFloor(css); raised += n; return a + o + b; });
+    if (raised) { data = Buffer.from(t, 'utf8'); applied.push(`${name}: text at least 11 px (${raised} sizes raised)`); fileEdited.add(name); }
+  }
+  writeFileSync(to, data);
+  entries.push([name, data]);
 }
 function addRuntime(dir) {
   if (!existsSync(dir)) return;
@@ -119,6 +187,14 @@ function addRuntime(dir) {
   }
 }
 for (const dir of ['assets', 'hyperdrive', 'rift', 'titans', 'worlds']) addRuntime(join(ROOT,dir));
+for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
+if (!skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
+if (!skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
+// CrazyGames: without their SDK the total size is the initial download, 50 MB at most.
+const TOTAL_LIMIT = 50 * 1000 * 1000;
+const totalBytes = entries.reduce((a, [, d]) => a + d.length, 0);
+if (totalBytes > TOTAL_LIMIT) throw new Error(`[build-crazygames] build is ${(totalBytes / 1e6).toFixed(1)} MB, over CrazyGames' 50 MB limit for games without their SDK`);
+if (entries.length > 1500) throw new Error(`[build-crazygames] ${entries.length} files, over CrazyGames' 1,500 file limit`);
 writeFileSync(join(OUT_DIR, 'rhythm-void-crazygames.zip'), zipMany(entries));
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
