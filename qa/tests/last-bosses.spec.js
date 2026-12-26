@@ -1,7 +1,7 @@
 // The end of the climb (Dennel, Dec 25): Stage 60 the clock, 70 KAGERO and its blade, 80 Nullstar, 90 the
 // Mothership, 100 the door to Rift Break. These hold the rules of what is new there, not its looks.
 const { test, expect } = require('@playwright/test');
-const { boot, jump } = require('./harness');
+const { boot, jump, patient } = require('./harness');
 const real = (errors) => errors.filter((e) => !/KHR_parallel_shader_compile|GPU stall|Failed to load resource/i.test(e));
 const FIVE = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, eclipseSovereign: true };
 
@@ -9,7 +9,7 @@ const FIVE = { cubex: true, hexatron: true, triarch: true, vantaPrism: true, ecl
 // __still: stands its ground instead, and answers strikes with a tap (the blade's test).
 async function fight(page, save = {}) {
   const errors = await boot(page, { save: { level: 80, order: 2, hyperTutDone: true, flightDone: true, tutorialDone: true, bossUnlocks: FIVE, ...save, settings: { music: true, sfx: true, lowGraphics: true, ...(save.settings || {}) } } });
-  await page.evaluate(() => startGame(false)); await page.waitForFunction(() => state === 'playing');
+  await patient(page); await page.evaluate(() => startGame(false)); await page.waitForFunction(() => state === 'playing');
   await page.evaluate(() => {
     const q = window.__q = { toasts: [], kinds: {}, broke: 0, death: [], clash: 0, forms: 0, energy: [], lent: null, tapped: 0 };
     const say = window.showToast; window.showToast = function (a, c, b) { q.toasts.push([a, b || '']); return say.apply(this, arguments); };

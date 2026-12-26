@@ -1,7 +1,7 @@
 // v0.5.0 Odyssey: the campaign flies realm to realm, and every boss from Triarch on is a real 3D body in
 // a real 3D arena. The picture is new; the fight is not. These tests hold both halves of that.
 const { test, expect } = require('@playwright/test');
-const { boot, jump } = require('./harness');
+const { boot, jump, patient } = require('./harness');
 const real = (errors) => errors.filter((e) => !/KHR_parallel_shader_compile|GPU stall/i.test(e));
 
 const webgl = (page) => page.evaluate(() => {
@@ -10,15 +10,6 @@ const webgl = (page) => page.evaluate(() => {
 });
 // 3D all the way, with the dials that only cost time on a processor turned down: these check what happens, not how it looks
 const LEAN = { preset: 'custom', from: 'ultra', own: { res: 0.4, aa: 0, world: 'light', mirror: 0, glow: 100, parts: 0.4, blur: false, shafts: false } };
-// A player whose game pauses itself after a freeze presses Resume. A machine that draws 3D on its processor can freeze
-// for seconds, so the tests press it too, and say in the log how often and why.
-const patient = (page) => page.evaluate(() => {
-  window.__pauses = [];
-  setInterval(() => {
-    if (state !== 'paused' || !pauseInfo || pauseInfo.countdownStart || !['freeze', 'audio'].includes(pauseInfo.reason)) return;
-    window.__pauses.push(pauseInfo.reason); requestResume();
-  }, 200);
-});
 test.afterEach(async ({ page }, info) => {
   const pauses = await page.evaluate(() => window.__pauses || []).catch(() => []);
   if (pauses.length) console.log(`the game paused itself ${pauses.length}x (${[...new Set(pauses)].join(', ')}) in: ${info.title}`);
