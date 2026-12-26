@@ -58,7 +58,7 @@ jobs:
       - name: Powers v2 (Hex Saw, Black Prism)
         if: ${{ !cancelled() }}
         run: npx playwright test tests/powers-v2.spec.js --project=desktop-chrome
-      - name: Alien Fleet (Big Bang warp) + STAR-WARRIOR
+      - name: Alien Fleet (Stage 90) + STAR-FLEET COMMAND
         if: ${{ !cancelled() }}
         run: npx playwright test tests/fleet-starwarrior.spec.js --project=desktop-chrome
       - name: Score mode in the combo panel (no floating Fever banner)
@@ -97,7 +97,10 @@ jobs:
       - name: Rift Break stays earned; a 150 streak opens nothing
         if: ${{ !cancelled() }}
         run: npx playwright test tests/rift-release.spec.js --project=desktop-chrome
-      - name: Odyssey (the five realm flights, nine 3D bosses, no-WebGL fallback, old saves, Stage 50 choice)
+      - name: The last bosses (Kagero and the blade, Totality, Devour, last words, Singularity)
+        if: ${{ !cancelled() }}
+        run: npx playwright test tests/last-bosses.spec.js --project=desktop-chrome
+      - name: Odyssey (the five realm flights, ten 3D bosses, no-WebGL fallback, old saves, Stage 50 choice)
         if: ${{ !cancelled() }}
         run: npx playwright test tests/odyssey.spec.js --project=desktop-chrome
       - uses: actions/upload-artifact@v4
