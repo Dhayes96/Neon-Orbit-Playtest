@@ -36,7 +36,7 @@ for (const vibe of VIBES) for (const st of [2, 6, 12, 26]) SCENARIOS.push({ name
 for (const vibe of ['bluePulse', 'goldGroove', 'voidMetal']) for (const st of [3, 8]) SCENARIOS.push({ name: `chill-${vibe}-s${st}`, vibe, stage: st, diff: 'chill' });
 for (const vibe of ['toxicBreaks', 'crimsonDrive', 'hellfire']) SCENARIOS.push({ name: `chaos-${vibe}-s12`, vibe, stage: 12, diff: 'chaos' });
 for (const vibe of ['cyberBounce', 'voidMetal']) SCENARIOS.push({ name: `combo-${vibe}-s12`, vibe, stage: 12, combo: 80 });
-for (const vibe of ['cyberBounce', 'voidMetal']) for (const st of [10, 20, 30, 40, 50, 70, 100]) SCENARIOS.push({ name: `boss${st}-${vibe}`, vibe, stage: st, boss: true });
+for (const vibe of ['cyberBounce', 'voidMetal']) for (const st of [10, 20, 30, 40, 50, 60, 70, 80]) SCENARIOS.push({ name: `boss${st}-${vibe}`, vibe, stage: st, boss: true });
 for (const key of ['abyss', 'planet', 'architect']) SCENARIOS.push({ name: `secret-${key}`, vibe: 'cyberBounce', secret: key });
 
 const ONLY = process.env.BEAT_SYNC_ONLY;
