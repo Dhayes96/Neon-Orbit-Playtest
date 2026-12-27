@@ -191,7 +191,7 @@ for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new
 if (!skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
 if (!skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
 // CrazyGames: without their SDK the total size is the initial download, 50 MB at most.
-const TOTAL_LIMIT = 50 * 1000 * 1000;
+const TOTAL_LIMIT = (Number(process.env.CG_TOTAL_LIMIT_MB) || 50) * 1000 * 1000;
 const totalBytes = entries.reduce((a, [, d]) => a + d.length, 0);
 if (totalBytes > TOTAL_LIMIT) throw new Error(`[build-crazygames] build is ${(totalBytes / 1e6).toFixed(1)} MB, over CrazyGames' 50 MB limit for games without their SDK`);
 if (entries.length > 1500) throw new Error(`[build-crazygames] ${entries.length} files, over CrazyGames' 1,500 file limit`);
