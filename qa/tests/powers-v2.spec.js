@@ -76,8 +76,8 @@ test('Black Prism: swallows every ring on its beat, refracts it, invincible, sha
   let fans = 0;
   for (let i = 0; i < 20; i++) { await page.waitForTimeout(250); fans = Math.max(fans, await page.evaluate(() => prismFans.length)); }
   const mid = await page.evaluate(() => ({ misses: runStats.misses, absorbs: window.__pw.absorbs }));
-  await page.evaluate(() => { if (abActive) endAbility('expired'); });
-  const after = await page.evaluate(() => ({ shards: prismShards.length, live: notes.filter((n) => !n.hit && !n.missed).length }));
+  // end it and look in one step: between two round trips the next stage can begin and send its own first rings
+  const after = await page.evaluate(() => { if (abActive) endAbility('expired'); return { shards: prismShards.length, live: notes.filter((n) => !n.hit && !n.missed).length }; });
   writeResult('powers-v2-prism', { mid, fans, after });
   expect(errors).toEqual([]);
   expect(mid.absorbs.length, 'it swallowed rings').toBeGreaterThan(3);
