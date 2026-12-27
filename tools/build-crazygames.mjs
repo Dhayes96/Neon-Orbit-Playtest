@@ -89,6 +89,48 @@ const CG_VERSION = 'v1.0';
 editRe('version label v1.0 (decision 4A)', /const VERSION = 'v[0-9][0-9A-Za-z.\-]*';/,
   `const VERSION = '${CG_VERSION}';   // CrazyGames build: decision 4A (live site keeps its own VERSION)`);
 
+// 8. CrazyGames SDK (basic integration). With the SDK, CrazyGames counts as the initial download
+//    only what loads before the first gameplayStart, so worlds fetched later in a run don't count
+//    toward the 50 MB (docs.crazygames.com/requirements/technical). gameplayStart/Stop follow the
+//    game's own state; focus changes are left to the platform, as the SDK docs ask. The SDK's
+//    muteAudio setting wins over the in-game switches. Off CrazyGames the SDK disables itself and
+//    every call here is guarded, so the game plays exactly as before.
+const CG_SDK = `<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>
+(function () {
+  var sdk = null, live = false, muted = false, last = '';
+  var PLAY = { playing: 1, bossIntro: 1, bossBattle: 1, bossDefeat: 1, fly: 1, running: 1 };
+  function now() { try { return state; } catch (e) { return ''; } }
+  function call(name) { try { if (sdk && sdk.game && sdk.game[name]) sdk.game[name](); } catch (e) {} }
+  function applyMute() {
+    try { if (masterGain) masterGain.gain.value = muted ? 0 : 0.99; } catch (e) {}
+    try { var m = document.querySelectorAll('video, audio'); for (var i = 0; i < m.length; i++) if (muted) m[i].muted = true; } catch (e) {}
+  }
+  function tick() {
+    var st = now();
+    if (sdk && document.hasFocus()) {
+      var play = !!PLAY[st];
+      if (play && !live) { live = true; call('gameplayStart'); }
+      else if (!play && live) { live = false; call('gameplayStop'); }
+      if (st === 'bossDefeat' && last !== 'bossDefeat') call('happytime');
+    }
+    if (sdk && muted) applyMute();
+    last = st;
+  }
+  try {
+    if (window.CrazyGames && window.CrazyGames.SDK) window.CrazyGames.SDK.init().then(function () {
+      sdk = window.CrazyGames.SDK;
+      try { muted = !!(sdk.game.settings && sdk.game.settings.muteAudio); } catch (e) {}
+      try { sdk.game.addSettingsChangeListener(function (s) { var was = muted; muted = !!(s && s.muteAudio); if (was && !muted) applyMute(); }); } catch (e) {}
+      applyMute();
+    }).catch(function () {});
+  } catch (e) {}
+  setInterval(tick, 200);
+})();
+</script>
+`;
+edit('CrazyGames SDK (basic integration)', '</body>', CG_SDK + '</body>');
+
 // Final guard: none of these may remain anywhere in the CrazyGames file.
 const BANNED = ['googletagmanager', 'gtag(', 'playrhythmvoid.com', 'mailto:', 'DEV:BEGIN', 'DevMode = (', 'devScreen', 'KEY_HASH', '4260230919282620', 'polishLab', 'Visual Lab', 'boss-concepts', 'owner-only', 'rvDev', 'dev.html', 'flight-check', 'rvPractice'];
 const left = BANNED.filter((b) => s.includes(b));
@@ -96,8 +138,8 @@ if (left.length) throw new Error('[build-crazygames] banned strings still presen
 if (s === src) throw new Error('[build-crazygames] no changes applied');
 if (!s.includes(`const VERSION = '${CG_VERSION}';`)) throw new Error('[build-crazygames] version label not set to ' + CG_VERSION);
 
-// CrazyGames build: lite 3D worlds only. Without the CrazyGames SDK the whole
-// game counts as the initial download, which must be 50 MB or less
+// CrazyGames build: lite 3D worlds only. (Before the SDK went in, the whole
+// game counted as the initial download, which must be 50 MB or less.)
 // (docs.crazygames.com/requirements/technical). The full-detail worlds are
 // ~25 MB, so they stay out of this build, and the World detail setting only
 // offers Light.
@@ -190,10 +232,11 @@ for (const dir of ['assets', 'hyperdrive', 'rift', 'titans', 'worlds']) addRunti
 for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
 if (!skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
 if (!skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
-// CrazyGames: without their SDK the total size is the initial download, 50 MB at most.
-const TOTAL_LIMIT = 50 * 1000 * 1000;
+// CrazyGames, with their SDK: 250 MB total; the initial download (up to the first gameplayStart)
+// stays at 50 MB or less, which qa/tests/crazygames-initial-download.spec.js measures.
+const TOTAL_LIMIT = (Number(process.env.CG_TOTAL_LIMIT_MB) || 250) * 1000 * 1000;
 const totalBytes = entries.reduce((a, [, d]) => a + d.length, 0);
-if (totalBytes > TOTAL_LIMIT) throw new Error(`[build-crazygames] build is ${(totalBytes / 1e6).toFixed(1)} MB, over CrazyGames' 50 MB limit for games without their SDK`);
+if (totalBytes > TOTAL_LIMIT) throw new Error(`[build-crazygames] build is ${(totalBytes / 1e6).toFixed(1)} MB, over CrazyGames' total size limit`);
 if (entries.length > 1500) throw new Error(`[build-crazygames] ${entries.length} files, over CrazyGames' 1,500 file limit`);
 writeFileSync(join(OUT_DIR, 'rhythm-void-crazygames.zip'), zipMany(entries));
 

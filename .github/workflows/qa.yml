@@ -53,6 +53,10 @@ jobs:
         if: ${{ !cancelled() }}
         env: { GAME_DIR: '${{ github.workspace }}/dist/crazygames' }
         run: test -f "$GAME_DIR/index.html" || node ../tools/build-crazygames.mjs > /dev/null; npx playwright test tests/crazygames-layout.spec.js --project=desktop-chrome
+      - name: CrazyGames package with the SDK (download before play starts, mute, slow or missing files)
+        if: ${{ !cancelled() }}
+        env: { GAME_DIR: '${{ github.workspace }}/dist/crazygames' }
+        run: test -f "$GAME_DIR/index.html" || node ../tools/build-crazygames.mjs > /dev/null; npx playwright test tests/crazygames-initial-download.spec.js --project=desktop-chrome
       - name: iPhone rotation keeps touches aligned
         if: ${{ !cancelled() }}
         run: npx playwright test tests/rotation-touch.spec.js --project=desktop-chrome

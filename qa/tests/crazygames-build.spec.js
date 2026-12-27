@@ -34,7 +34,9 @@ function zipEntries(file) {
 
 async function bootCG(page, query = '') {
   const external = [];
-  page.on('request', (r) => { const u = r.url(); if (!/^(data:|blob:|about:)/.test(u) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)) external.push(u); });
+  // The CrazyGames SDK is the one outside script, CrazyGames' own; stubbed here so no test reaches it.
+  await page.route('https://sdk.crazygames.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  page.on('request', (r) => { const u = r.url(); if (!/^(data:|blob:|about:)/.test(u) && !/^https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js$/.test(u) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)) external.push(u); });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
@@ -60,7 +62,8 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
     'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/duel.js','titans/dark.js','titans/kagero.mjs','titans/katana.mjs','titans/drape.mjs','titans/mask.mjs','titans/relic.mjs','worlds/kagero.bin','worlds/kagero-lite.bin','worlds/metronox.bin','worlds/nullstar.bin','worlds/mothership.bin','titans/blade.mjs','titans/stage.mjs','titans/triarch.mjs',
     'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
   // Lite worlds only in this build: the full-detail home world stays out (see below).
-  essential.splice(essential.indexOf('worlds/home.bin'), 1);
+  // Lite worlds only: a full-detail world that has a lite twin stays out of the package.
+  for (let i = essential.length - 1; i >= 0; i--) { const m = /^worlds\/(.+)\.bin$/.exec(essential[i]); if (m && !m[1].endsWith('-lite') && fs.existsSync(path.join(GAME, 'worlds', m[1] + '-lite.bin'))) essential.splice(i, 1); }
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));
   // Under CrazyGames' 50 MB limit for games without their SDK: lite worlds only, and
@@ -71,7 +74,12 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
   expect(zip.filter((f) => /^assets\/signal\/[^/]+\.mp4$/.test(f)), "no Signal film clips").toEqual([]);
   expect(zip).toEqual(expect.arrayContaining(['assets/signal/signal.mjs']));
   const total = zip.reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0);
-  expect(total, 'package size in bytes (CrazyGames: 50 MB without the SDK)').toBeLessThanOrEqual(50 * 1000 * 1000);
+  // With the SDK: 250 MB in all; the download before the first gameplayStart (50 MB at most) is
+  // measured by crazygames-initial-download.spec.js.
+  expect(total, 'package size in bytes (CrazyGames: 250 MB with the SDK)').toBeLessThanOrEqual(250 * 1000 * 1000);
+  const cg = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  expect(cg, 'CrazyGames SDK script').toContain('<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>');
+  expect(cg, 'gameplayStart wired').toContain("call('gameplayStart')");
   expect(zip.length, 'file count (CrazyGames: 1,500 at most)').toBeLessThanOrEqual(1500);
   // Two shipped files carry the lite-worlds switch; everything else is byte for byte the source.
   const edited = {
