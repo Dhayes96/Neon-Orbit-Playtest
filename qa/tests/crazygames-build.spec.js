@@ -34,7 +34,9 @@ function zipEntries(file) {
 
 async function bootCG(page, query = '') {
   const external = [];
-  page.on('request', (r) => { const u = r.url(); if (!/^(data:|blob:|about:)/.test(u) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)) external.push(u); });
+  // The CrazyGames SDK is the one outside script, CrazyGames' own; stubbed here so no test reaches it.
+  await page.route('https://sdk.crazygames.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  page.on('request', (r) => { const u = r.url(); if (!/^(data:|blob:|about:)/.test(u) && !/^https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js$/.test(u) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)) external.push(u); });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
@@ -71,7 +73,12 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
   expect(zip.filter((f) => /^assets\/signal\/[^/]+\.mp4$/.test(f)), "no Signal film clips").toEqual([]);
   expect(zip).toEqual(expect.arrayContaining(['assets/signal/signal.mjs']));
   const total = zip.reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0);
-  expect(total, 'package size in bytes (CrazyGames: 50 MB without the SDK)').toBeLessThanOrEqual(50 * 1000 * 1000);
+  // With the SDK: 250 MB in all; the download before the first gameplayStart (50 MB at most) is
+  // measured by crazygames-initial-download.spec.js.
+  expect(total, 'package size in bytes (CrazyGames: 250 MB with the SDK)').toBeLessThanOrEqual(250 * 1000 * 1000);
+  const cg = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  expect(cg, 'CrazyGames SDK script').toContain('<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>');
+  expect(cg, 'gameplayStart wired').toContain("call('gameplayStart')");
   expect(zip.length, 'file count (CrazyGames: 1,500 at most)').toBeLessThanOrEqual(1500);
   // Two shipped files carry the lite-worlds switch; everything else is byte for byte the source.
   const edited = {
