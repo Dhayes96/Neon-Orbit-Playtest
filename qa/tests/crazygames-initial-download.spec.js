@@ -28,6 +28,7 @@ async function intoRun(page) {
     const shown = await page.evaluate(() => [...document.querySelectorAll('.show[id], [role=dialog][id]:not(.hidden), .screen[id]:not(.hidden)')].map((e) => e.id).slice(0, 6).join(','));
     if (st + shown !== prev) { prev = st + shown; console.log(`CGDL   ${i * 3} s: state ${st}; showing ${shown}`); }
     if (st === 'playing' || st === 'bossBattle') return st;
+    if (st === 'menu' && await page.locator('#tutNext').isVisible().catch(() => false)) { await page.click('#tutNext', { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(600); continue; }
     if (st === 'menu' && i % 4 === 1) await page.click('#startBtn', { timeout: 4000 }).catch((e) => console.log('CGDL   start click: ' + String(e).split('\n').slice(0, 3).join(' | ').slice(0, 220)));
     await page.waitForTimeout(3000);
   }
