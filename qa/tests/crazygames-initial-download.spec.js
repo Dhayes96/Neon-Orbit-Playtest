@@ -68,3 +68,56 @@ test('the SDK\'s muteAudio setting silences the game', async ({ page }) => {
   await page.evaluate(() => window.__cg.listen({ muteAudio: false })); await page.waitForTimeout(800);
   expect(await page.evaluate(() => masterGain.gain.value)).toBeGreaterThan(0.5);
 });
+<<<<<<< HEAD
+=======
+
+// What a player sees when CrazyGames' script never arrives, or a boss's world comes slowly or not at all.
+async function seeded(page, worldDelayMs, worldFails) {
+  const seen = [];
+  await page.addInitScript(() => localStorage.setItem('rhythmVoidSave.v1', JSON.stringify({ level: 60, tutorialDone: true, hyperTutDone: true, flightDone: true, settings: { music: true, sfx: true, spaceQuality: 'ultra' } })));
+  await page.route(`${O}/**`, async (r) => {
+    const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\//, '');
+    const f = path.join(dist, rel);
+    if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+    const boss = /^worlds\/(metronox|kagero|nullstar|mothership|eclipseSovereign|hexatron|triarch|vantaPrism)-lite\.bin$/.test(rel);
+    seen.push({ rel, t: Date.now() });
+    if (boss && worldFails) return r.abort('failed');
+    if (boss && worldDelayMs) await new Promise((ok) => setTimeout(ok, worldDelayMs));
+    return r.fulfill({ contentType: CT[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  return seen;
+}
+async function bossWatch(page, label, seen) {
+  const errs = []; page.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
+  await page.goto(`${O}/index.html`); await page.waitForTimeout(6000);
+  await page.click('#startBtn', { timeout: 10000 });
+  await page.waitForFunction(() => state === 'playing', null, { timeout: 120000 });
+  await page.evaluate(() => { window.__fed = setInterval(() => { energy = 100; }, 50); });
+  const t0 = Date.now();
+  await page.evaluate(() => { stage = 60; startBossEncounter(60); });
+  let prev = '', bossAt = null;
+  for (let i = 0; i < 40; i++) {
+    const v = await page.evaluate(() => [state, typeof activeBoss !== 'undefined' && activeBoss ? activeBoss.id : '', [...document.querySelectorAll('.show[id]')].map((e) => e.id).join(',')].join(' | '));
+    if (v !== prev) { prev = v; console.log(`CGSLOW ${label} ${((Date.now() - t0) / 1000).toFixed(1)} s: ${v}`); }
+    if (v.startsWith('bossBattle') && bossAt === null) bossAt = (Date.now() - t0) / 1000;
+    await page.waitForTimeout(1000);
+  }
+  const worlds = seen.filter((s) => /-lite\.bin$/.test(s.rel)).map((s) => s.rel.replace('worlds/', '')).join(', ');
+  console.log(`CGSLOW ${label}: fight began ${bossAt === null ? 'never' : bossAt.toFixed(1) + ' s'} after the boss was called; worlds asked for: ${worlds}; errors ${JSON.stringify(errs.slice(0, 4))}`);
+  return { bossAt, errs };
+}
+test('CrazyGames\' script fails to load: the game still boots and plays', async ({ page }) => {
+  test.setTimeout(240000);
+  const seen = await seeded(page, 0, false);
+  await page.route('https://sdk.crazygames.com/**', (r) => r.abort('failed'));
+  const { bossAt, errs } = await bossWatch(page, 'no SDK', seen);
+  expect(errs).toEqual([]); expect(bossAt).not.toBeNull();
+});
+for (const [label, delay, fails] of [['world 10 s late', 10000, false], ['world never arrives', 0, true]]) test(`a boss world that is ${label}: what the player sees`, async ({ page }) => {
+  test.setTimeout(240000);
+  const seen = await seeded(page, delay, fails);
+  await page.route('https://sdk.crazygames.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub(false) }));
+  const { bossAt, errs } = await bossWatch(page, label, seen);
+  expect(errs).toEqual([]); expect(bossAt, 'the fight still begins').not.toBeNull();
+});
+>>>>>>> crazygames/full-check

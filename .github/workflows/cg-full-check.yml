@@ -1,0 +1,23 @@
+# Test branch only: the CrazyGames copy with full worlds and film.
+name: CrazyGames full detail
+on:
+  push:
+    branches: ['crazygames/full-check']
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: qa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: qa/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build the CrazyGames copy with full worlds and film
+        working-directory: .
+        env: { CG_FULL: '1' }
+        run: node tools/build-crazygames.mjs > /dev/null && du -sh dist/crazygames && ls -l dist/crazygames/*.zip
+      - name: Measure
+        env: { GAME_DIR: '${{ github.workspace }}/dist/crazygames' }
+        run: npx playwright test tests/crazygames-full-detail.spec.js --project=desktop-chrome --reporter=list
