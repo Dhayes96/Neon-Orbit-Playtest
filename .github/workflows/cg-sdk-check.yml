@@ -15,9 +15,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: qa/package-lock.json }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Build the CrazyGames package (size guard raised for the measurement)
+      - name: Build the CrazyGames package
         working-directory: .
-        env: { CG_TOTAL_LIMIT_MB: '250' }
         run: node tools/build-crazygames.mjs > /dev/null
       - name: Measure
         env: { GAME_DIR: '${{ github.workspace }}/dist/crazygames' }

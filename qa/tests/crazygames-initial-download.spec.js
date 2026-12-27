@@ -1,45 +1,66 @@
-// Measures what the CrazyGames package downloads before a run starts, the way CrazyGames counts the
-// initial download once the SDK reports "gameplay start". Test branch only; prints, asserts nothing.
-const { test } = require('@playwright/test');
+// CrazyGames counts as the initial download what loads before the SDK's first gameplayStart.
+// This serves the CrazyGames package with a stand-in SDK, plays a first visit, and measures the
+// bytes fetched before that first call (must be 50 MB or less), then checks the later calls and
+// that the SDK's muteAudio setting silences the game.
+const { test, expect } = require('@playwright/test');
 const fs = require('fs'); const path = require('path');
-const dist = path.resolve(process.env.GAME_DIR);
+const dist = path.resolve(process.env.GAME_DIR || path.resolve(__dirname, '../../dist/crazygames'));
 const O = 'https://cdn.example.test';
 const CT = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
-for (const fresh of ['first visit']) test(`initial download: ${fresh}`, async ({ page }) => {
-  test.setTimeout(420000);
-  const seen = []; let phase = 'menu';
+const stub = (mute) => `window.__cg={calls:[]};window.CrazyGames={SDK:{environment:'crazygames',init:function(){return Promise.resolve()},game:{settings:{muteAudio:${mute}},addSettingsChangeListener:function(f){window.__cg.listen=f},
+  gameplayStart:function(){window.__cg.calls.push('start');if(window.__cgStart)window.__cgStart()},gameplayStop:function(){window.__cg.calls.push('stop')},happytime:function(){window.__cg.calls.push('happy')}}}};`;
+async function serve(page, seen, mute) {
+  await page.route('https://sdk.crazygames.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub(mute) }));
   await page.route(`${O}/**`, (r) => {
     const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\//, '');
     const f = path.join(dist, rel);
-    if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { seen.push({ rel, size: 0, phase, missing: true }); return r.fulfill({ status: 404, body: '' }); }
-    seen.push({ rel, size: fs.statSync(f).size, phase });
+    if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+    seen.push({ rel, size: fs.statSync(f).size, before: !seen.started });
     return r.fulfill({ contentType: CT[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
   });
+}
+const mb = (seen, pick) => seen.filter(pick).reduce((a, s) => a + s.size, 0) / 1e6;
+async function intoRun(page) {
+  await page.evaluate(() => { window.__fed = setInterval(() => { if (typeof energy !== 'undefined') energy = 100; }, 50); });
+  for (let i = 0; i < 40; i++) {
+    const st = await page.evaluate(() => typeof state !== 'undefined' ? state : '?');
+    if (st === 'playing' || st === 'bossBattle') return st;
+    if (st === 'menu' && i % 4 === 1) await page.click('#startBtn').catch(() => {});
+    await page.waitForTimeout(3000);
+  }
+  return await page.evaluate(() => state);
+}
+test('first visit: the download before the first gameplayStart stays at 50 MB or less', async ({ page }) => {
+  test.setTimeout(480000);
+  const seen = []; await serve(page, seen, false);
+  await page.exposeFunction('__cgStart', () => { if (!seen.started) { seen.started = true; seen.at = mb(seen, () => true); } });
   const errs = []; page.on('pageerror', (e) => errs.push(String(e).slice(0, 160)));
-  const mb = (p) => (seen.filter((s) => !p || p.includes(s.phase)).reduce((a, s) => a + s.size, 0) / 1e6).toFixed(1);
   const total = fs.readdirSync(dist, { recursive: true }).map((f) => path.join(dist, f)).filter((f) => fs.statSync(f).isFile() && !f.endsWith('.zip')).reduce((a, f) => a + fs.statSync(f).size, 0) / 1e6;
-  console.log(`CGDL package total ${total.toFixed(1)} MB`);
   await page.goto(`${O}/index.html`);
   await page.waitForTimeout(20000);
-  console.log(`CGDL menu, 20 s idle: ${mb(['menu'])} MB in ${seen.length} files`);
-  phase = 'start';
-  await page.click('#startBtn');
-  await page.evaluate(() => { window.__fed = setInterval(() => { if (typeof energy !== 'undefined') energy = 100; }, 50); });
-  const states = [];
-  for (let i = 0; i < 36; i++) {
-    const st = await page.evaluate(() => typeof state !== 'undefined' ? state : '?');
-    if (states[states.length - 1] !== st) { states.push(st); console.log(`CGDL  state ${st} at ${i * 5} s, ${mb(['menu', 'start'])} MB so far`); }
-    if (st === 'playing' || st === 'bossBattle') break;
-    if (st === 'menu' && i === 2) await page.click('#startBtn').catch(() => {});
-    await page.waitForTimeout(5000);
-  }
-  console.log(`CGDL at first play (gameplay start): ${mb(['menu', 'start'])} MB`);
-  phase = 'play'; await page.waitForTimeout(60000);
-  console.log(`CGDL after 60 s of play: ${mb()} MB; stage ${await page.evaluate(() => typeof stage !== 'undefined' ? stage : '?')}`);
-  phase = 'boss';
-  await page.evaluate(() => { stage = 60; startBossEncounter(60); }).catch((e) => console.log('CGDL boss jump failed', String(e).slice(0, 100)));
+  console.log(`CGDL package ${total.toFixed(1)} MB; menu after 20 s: ${mb(seen, () => true).toFixed(1)} MB; gameplayStart yet: ${!!seen.started}`);
+  const st = await intoRun(page);
+  await page.waitForTimeout(3000);
+  console.log(`CGDL run state ${st}; before first gameplayStart: ${seen.started ? seen.at.toFixed(1) : 'never called'} MB`);
+  await page.waitForTimeout(45000);
+  await page.evaluate(() => { stage = 60; startBossEncounter(60); }).catch(() => {});
   await page.waitForTimeout(30000);
-  console.log(`CGDL after jumping to the Stage 60 boss: ${mb()} MB`);
-  for (const s of seen.filter((s) => s.size > 250000 || s.missing)) console.log(`CGDL  ${s.phase} ${(s.size / 1e6).toFixed(2)} ${s.rel}${s.missing ? ' MISSING' : ''}`);
-  console.log('CGDL errors', JSON.stringify(errs.slice(0, 5)));
+  console.log(`CGDL after play and the Stage 60 boss: ${mb(seen, () => true).toFixed(1)} MB fetched; later than gameplayStart: ${mb(seen, (s) => !s.before).toFixed(1)} MB`);
+  for (const s of seen.filter((s) => s.size > 400000)) console.log(`CGDL  ${s.before ? 'before' : 'after '} ${(s.size / 1e6).toFixed(2)} ${s.rel}`);
+  await page.evaluate(() => requestPause && requestPause()).catch(() => {}); await page.waitForTimeout(1500);
+  const calls = await page.evaluate(() => window.__cg.calls);
+  console.log(`CGDL SDK calls ${JSON.stringify(calls.slice(0, 12))}; errors ${JSON.stringify(errs.slice(0, 4))}`);
+  expect(seen.started, 'gameplayStart is called once a run starts').toBe(true);
+  expect(seen.at, 'initial download, MB').toBeLessThanOrEqual(50);
+});
+test('the SDK\'s muteAudio setting silences the game', async ({ page }) => {
+  test.setTimeout(240000);
+  const seen = []; await serve(page, seen, true);
+  await page.goto(`${O}/index.html`); await page.waitForTimeout(8000);
+  await intoRun(page); await page.waitForTimeout(3000);
+  const g = await page.evaluate(() => masterGain ? masterGain.gain.value : null);
+  console.log(`CGDL muted master gain ${g}`);
+  expect(g).toBe(0);
+  await page.evaluate(() => window.__cg.listen({ muteAudio: false })); await page.waitForTimeout(800);
+  expect(await page.evaluate(() => masterGain.gain.value)).toBeGreaterThan(0.5);
 });
