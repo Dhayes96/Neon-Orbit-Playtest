@@ -143,8 +143,9 @@ if (!s.includes(`const VERSION = '${CG_VERSION}';`)) throw new Error('[build-cra
 // (docs.crazygames.com/requirements/technical). The full-detail worlds are
 // ~25 MB, so they stay out of this build, and the World detail setting only
 // offers Light.
-edit('World detail: Light only', '<button data-v="light">Light</button><button data-v="full">Full</button>', '<button data-v="light">Light</button>');
-if (s.includes('data-v="full"')) throw new Error('[build-crazygames] a Full world button is still present');
+const FULL = process.env.CG_FULL === '1';   // test branch: full worlds and film
+if (!FULL) edit('World detail: Light only', '<button data-v="light">Light</button><button data-v="full">Full</button>', '<button data-v="light">Light</button>');
+if (!FULL && s.includes('data-v="full"')) throw new Error('[build-crazygames] a Full world button is still present');
 
 // CrazyGames gameplay requirements: text must be at least 11 px, and body
 // gets user-select: none with the -webkit-, -moz- and -ms- prefixes
@@ -195,12 +196,12 @@ function isFullWorld(name){
 const skippedWorlds = [];
 function addFile(full){
   const name = relative(ROOT, full).split(sep).join('/');
-  if (isFullWorld(name)) { skippedWorlds.push(name); return; }
-  if (isSignalClip(name)) { skippedClips.push(name); return; }
+  if (!FULL && isFullWorld(name)) { skippedWorlds.push(name); return; }
+  if (!FULL && isSignalClip(name)) { skippedClips.push(name); return; }
   const to = join(OUT_DIR, name);
   mkdirSync(dirname(to), { recursive: true });
   let data = readFileSync(full);
-  if (FILE_EDITS[name]) {
+  if (FILE_EDITS[name] && !FULL) {
     let t = data.toString('utf8');
     for (const [label, find, replace] of FILE_EDITS[name]) {
       const n = t.split(find).length - 1;
@@ -229,9 +230,9 @@ function addRuntime(dir) {
   }
 }
 for (const dir of ['assets', 'hyperdrive', 'rift', 'titans', 'worlds']) addRuntime(join(ROOT,dir));
-for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
-if (!skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
-if (!skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
+if (!FULL) for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
+if (!FULL && !skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
+if (!FULL && !skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
 // CrazyGames, with their SDK: 250 MB total; the initial download (up to the first gameplayStart)
 // stays at 50 MB or less, which qa/tests/crazygames-initial-download.spec.js measures.
 const TOTAL_LIMIT = (Number(process.env.CG_TOTAL_LIMIT_MB) || 250) * 1000 * 1000;
