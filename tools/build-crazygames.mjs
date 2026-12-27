@@ -230,15 +230,9 @@ function addRuntime(dir) {
   }
 }
 for (const dir of ['assets', 'hyperdrive', 'rift', 'titans', 'worlds']) addRuntime(join(ROOT,dir));
-<<<<<<< HEAD
-for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
-if (!skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
-if (!skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
-=======
 if (!FULL) for (const name of Object.keys(FILE_EDITS)) if (!fileEdited.has(name)) throw new Error('[build-crazygames] expected to ship and edit ' + name);
 if (!FULL && !skippedClips.length) throw new Error('[build-crazygames] no Signal clips found to leave out; update this script');
 if (!FULL && !skippedWorlds.length) throw new Error('[build-crazygames] no full-detail worlds found to leave out; update this script');
->>>>>>> crazygames/full-check
 // CrazyGames, with their SDK: 250 MB total; the initial download (up to the first gameplayStart)
 // stays at 50 MB or less, which qa/tests/crazygames-initial-download.spec.js measures.
 const TOTAL_LIMIT = (Number(process.env.CG_TOTAL_LIMIT_MB) || 250) * 1000 * 1000;
