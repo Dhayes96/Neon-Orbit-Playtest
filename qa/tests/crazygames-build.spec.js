@@ -62,7 +62,8 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
     'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/duel.js','titans/dark.js','titans/kagero.mjs','titans/katana.mjs','titans/drape.mjs','titans/mask.mjs','titans/relic.mjs','worlds/kagero.bin','worlds/kagero-lite.bin','worlds/metronox.bin','worlds/nullstar.bin','worlds/mothership.bin','titans/blade.mjs','titans/stage.mjs','titans/triarch.mjs',
     'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
   // Lite worlds only in this build: the full-detail home world stays out (see below).
-  essential.splice(essential.indexOf('worlds/home.bin'), 1);
+  // Lite worlds only: a full-detail world that has a lite twin stays out of the package.
+  for (let i = essential.length - 1; i >= 0; i--) { const m = /^worlds\/(.+)\.bin$/.exec(essential[i]); if (m && !m[1].endsWith('-lite') && fs.existsSync(path.join(GAME, 'worlds', m[1] + '-lite.bin'))) essential.splice(i, 1); }
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));
   // Under CrazyGames' 50 MB limit for games without their SDK: lite worlds only, and
