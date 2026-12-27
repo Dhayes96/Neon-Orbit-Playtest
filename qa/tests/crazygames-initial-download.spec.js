@@ -22,10 +22,13 @@ async function serve(page, seen, mute) {
 const mb = (seen, pick) => seen.filter(pick).reduce((a, s) => a + s.size, 0) / 1e6;
 async function intoRun(page) {
   await page.evaluate(() => { window.__fed = setInterval(() => { if (typeof energy !== 'undefined') energy = 100; }, 50); });
+  let prev = '';
   for (let i = 0; i < 40; i++) {
     const st = await page.evaluate(() => typeof state !== 'undefined' ? state : '?');
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.show[id], [role=dialog][id]:not(.hidden), .screen[id]:not(.hidden)')].map((e) => e.id).slice(0, 6).join(','));
+    if (st + shown !== prev) { prev = st + shown; console.log(`CGDL   ${i * 3} s: state ${st}; showing ${shown}`); }
     if (st === 'playing' || st === 'bossBattle') return st;
-    if (st === 'menu' && i % 4 === 1) await page.click('#startBtn').catch(() => {});
+    if (st === 'menu' && i % 4 === 1) await page.click('#startBtn', { timeout: 4000 }).catch((e) => console.log('CGDL   start click: ' + String(e).split('\n').slice(0, 3).join(' | ').slice(0, 220)));
     await page.waitForTimeout(3000);
   }
   return await page.evaluate(() => state);
