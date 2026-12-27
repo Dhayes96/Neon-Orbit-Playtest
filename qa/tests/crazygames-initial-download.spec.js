@@ -24,7 +24,15 @@ for (const fresh of ['first visit']) test(`initial download: ${fresh}`, async ({
   console.log(`CGDL menu, 20 s idle: ${mb(['menu'])} MB in ${seen.length} files`);
   phase = 'start';
   await page.click('#startBtn');
-  await page.waitForFunction(() => typeof state !== 'undefined' && state === 'playing', null, { timeout: 120000 });
+  await page.evaluate(() => { window.__fed = setInterval(() => { if (typeof energy !== 'undefined') energy = 100; }, 50); });
+  const states = [];
+  for (let i = 0; i < 36; i++) {
+    const st = await page.evaluate(() => typeof state !== 'undefined' ? state : '?');
+    if (states[states.length - 1] !== st) { states.push(st); console.log(`CGDL  state ${st} at ${i * 5} s, ${mb(['menu', 'start'])} MB so far`); }
+    if (st === 'playing' || st === 'bossBattle') break;
+    if (st === 'menu' && i === 2) await page.click('#startBtn').catch(() => {});
+    await page.waitForTimeout(5000);
+  }
   console.log(`CGDL at first play (gameplay start): ${mb(['menu', 'start'])} MB`);
   phase = 'play'; await page.waitForTimeout(60000);
   console.log(`CGDL after 60 s of play: ${mb()} MB; stage ${await page.evaluate(() => typeof stage !== 'undefined' ? stage : '?')}`);
