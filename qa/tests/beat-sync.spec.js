@@ -101,7 +101,7 @@ function installEars() {
 
 async function drive(page, sc) {
   const save = { level: 90, flightDone: true, bossUnlocks: UNLOCKS, difficulty: sc.diff || 'arcade',
-    settings: { musicVibe: sc.vibe, autoMatchVibe: false, lowGraphics: true } };
+    settings: { musicVibe: sc.vibe, autoMatchVibe: false, lowGraphics: !process.env.BEAT_FULL, ...(process.env.BEAT_FULL ? { gfx: { preset: 'high' } } : {}) } };
   const errors = await boot(page, { save });
   await page.evaluate(installEars);
   if (sc.secret) {

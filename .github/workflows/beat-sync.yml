@@ -38,7 +38,7 @@ jobs:
         working-directory: .
         run: CG_FULL=1 node tools/build-crazygames.mjs > /dev/null && echo "GAME_DIR=$GITHUB_WORKSPACE/dist/crazygames" >> "$GITHUB_ENV"
       - name: Beat sync
-        env: { BEAT_SYNC_LABEL: '${{ matrix.game }}' }
+        env: { BEAT_SYNC_LABEL: '${{ matrix.game }}', BEAT_FULL: '1' }
         run: npx playwright test tests/beat-sync.spec.js --project=beat-sync --workers=3
       - name: Summary table
         if: always()
