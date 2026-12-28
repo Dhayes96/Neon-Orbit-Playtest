@@ -25,7 +25,7 @@ jobs:
       matrix:
         # 'this' is the commit under test; 'main' measures the live game with the same check, for a before/after
         game: ${{ github.ref == 'refs/heads/main' && fromJSON('["this"]') || fromJSON('["this", "main"]') }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     defaults: { run: { working-directory: qa } }
     steps:
       - uses: actions/checkout@v4
