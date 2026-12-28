@@ -77,7 +77,7 @@ async function seeded(page, worldDelayMs, worldFails) {
     const rel = decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\//, '');
     const f = path.join(dist, rel);
     if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
-    const boss = /^worlds\/(metronox|kagero|nullstar|mothership|eclipseSovereign|hexatron|triarch|vantaPrism)-lite\.bin$/.test(rel);
+    const boss = /^worlds\/(metronox|kagero|nullstar|mothership|eclipseSovereign|hexatron|triarch|vantaPrism)(-lite)?\.bin$/.test(rel);
     seen.push({ rel, t: Date.now() });
     if (boss && worldFails) return r.abort('failed');
     if (boss && worldDelayMs) await new Promise((ok) => setTimeout(ok, worldDelayMs));
@@ -93,15 +93,18 @@ async function bossWatch(page, label, seen) {
   await page.evaluate(() => { window.__fed = setInterval(() => { energy = 100; }, 50); });
   const t0 = Date.now();
   await page.evaluate(() => { stage = 60; startBossEncounter(60); });
-  let prev = '', bossAt = null;
+  let prev = '', bossAt = null, pauses = 0;
   for (let i = 0; i < 40; i++) {
+    // The game pauses itself after a long freeze (a slow test machine building a full world);
+    // a player taps Resume, so the test does the same and counts it.
+    if (await page.evaluate(() => state === 'paused')) { pauses++; await page.evaluate(() => requestResume()).catch(() => {}); }
     const v = await page.evaluate(() => [state, typeof activeBoss !== 'undefined' && activeBoss ? activeBoss.id : '', [...document.querySelectorAll('.show[id]')].map((e) => e.id).join(',')].join(' | '));
     if (v !== prev) { prev = v; console.log(`CGSLOW ${label} ${((Date.now() - t0) / 1000).toFixed(1)} s: ${v}`); }
     if (v.startsWith('bossBattle') && bossAt === null) bossAt = (Date.now() - t0) / 1000;
     await page.waitForTimeout(1000);
   }
-  const worlds = seen.filter((s) => /-lite\.bin$/.test(s.rel)).map((s) => s.rel.replace('worlds/', '')).join(', ');
-  console.log(`CGSLOW ${label}: fight began ${bossAt === null ? 'never' : bossAt.toFixed(1) + ' s'} after the boss was called; worlds asked for: ${worlds}; errors ${JSON.stringify(errs.slice(0, 4))}`);
+  const worlds = seen.filter((s) => /\.bin$/.test(s.rel)).map((s) => s.rel.replace('worlds/', '')).join(', ');
+  console.log(`CGSLOW ${label}: fight began ${bossAt === null ? 'never' : bossAt.toFixed(1) + ' s'} after the boss was called; automatic pauses resumed: ${pauses}; worlds asked for: ${worlds}; errors ${JSON.stringify(errs.slice(0, 4))}`);
   return { bossAt, errs };
 }
 test('CrazyGames\' script fails to load: the game still boots and plays', async ({ page }) => {
