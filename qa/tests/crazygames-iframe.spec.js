@@ -19,6 +19,7 @@ const fs = require('fs');
 const GAME_ORIGIN = 'https://cdn.example.test';
 const GAME_URL = `${GAME_ORIGIN}/rhythm-void/index.html`;     // different origin from the host
 const HOST_URL = 'https://portal.example.test/play.html';
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4' };
 const SIZES = [[907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607]];
 const FRAMES = {
   typical: 'allow="autoplay"',
@@ -28,8 +29,13 @@ const FRAMES = {
 test.beforeAll(() => { execFileSync(process.execPath, [path.join(GAME, 'tools', 'build-crazygames.mjs')], { cwd: GAME }); });
 
 async function openHost(page, attrs, w, h) {
-  const gameHtml = fs.readFileSync(path.join(GAME, 'dist', 'crazygames', 'index.html'));
-  await page.route(GAME_URL, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: gameHtml }));
+  // The whole package, as a portal serves it: the page, its scripts and its pictures.
+  const dist = path.join(GAME, 'dist', 'crazygames');
+  await page.route(`${GAME_ORIGIN}/**`, (r) => {
+    const f = path.join(dist, decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/rhythm-void\//, ''));
+    if (!f.startsWith(dist) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+    return r.fulfill({ contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
   await page.route(HOST_URL, (r) => r.fulfill({ contentType: 'text/html', body:
     `<!DOCTYPE html><html><body style="margin:0;background:#222"><button id="outside" style="position:fixed;right:0;bottom:0">outside</button>` +
     `<iframe id="game" src="${GAME_URL}" ${attrs} style="border:0;width:${w}px;height:${h}px;display:block"></iframe></body></html>` }));

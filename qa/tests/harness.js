@@ -25,13 +25,19 @@ async function boot(page, { seed = 1234, save = {}, collect } = {}) {
     Math.random = function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     // Seam #2: pre-seeded save (skip tutorial, pick vibe).
-    if (save) localStorage.setItem('rhythmVoidSave.v1', JSON.stringify(save));
+    if (window === window.top && save) localStorage.setItem('rhythmVoidSave.v1', JSON.stringify(save));
     // Long-task observer for perf budgets.
     window.__longTasks = [];
     try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__longTasks.push({ start: e.startTime, dur: e.duration }))).observe({ type: 'longtask', buffered: true }); } catch {}
   }, { seed, save: SEED_SAVE(save) });
   await page.goto('index.html');
   await page.waitForFunction(() => typeof clockNow === 'function' && typeof state === 'string');
+  // Since v0.5.0 a boss gate opens the realm flight before the fight (odyssey.spec.js flies all five). Suites that
+  // are about the fight itself clear the gate for real, then land at once, exactly as FirstJump.land() does.
+  await page.evaluate(() => { window.qaGate = (st) => {
+    hitsTotal = stageHitsNeeded(st, diff); stageUp(st);
+    if (typeof FirstJump !== 'undefined' && FirstJump.phase === 'descent') { FirstJump.reset(); Flight.abort(); startBossEncounter(st); }
+  }; });
   return errors;
 }
 
@@ -121,4 +127,28 @@ function writeResult(name, obj) {
   const dir = path.join(__dirname, '..', 'results'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify(obj, null, 2));
 }
-module.exports = { boot, installProbes, startBot, stats, pct, writeResult };
+// A guardian is beaten: the ship docks, what was won goes into it, and the pilot sends it on to the next realm.
+async function jump(page, next, timeout = 150000) {
+  await page.waitForFunction(() => { const b = document.getElementById('rvRouteConfirm'); return state === 'paused' && document.getElementById('rvBridge').classList.contains('show') && b && !b.hidden && !b.disabled && !IrisBridge.installing; }, null, { timeout });
+  const cabin = await page.evaluate(() => ({ title: document.getElementById('rvBridgeTitle').textContent, voice: document.getElementById('rvCoreVoice').textContent, core: FirstJump.reward || null, prize: FirstJump.prize || null }));
+  // pressed again if the first press came a moment too early, as anyone would
+  try {
+    await page.waitForFunction((n) => {
+      const b = document.getElementById('rvRouteConfirm'), here = state === 'paused' && document.getElementById('rvBridge').classList.contains('show');
+      if (here && !b.hidden && !b.disabled && !IrisBridge.installing && !(window.__pressed > performance.now() - 1500)) { window.__pressed = performance.now(); b.click(); }
+      return state === 'playing' && stage === n && ['base', 'arrival'].includes(FirstJump.phase);
+    }, next, { timeout, polling: 100 });
+  } catch (e) {
+    throw Error(e.message.split('\n')[0] + ' :: ' + await page.evaluate(() => JSON.stringify({ state, stage, jump: FirstJump.phase, why: pauseInfo && pauseInfo.reason, count: pauseInfo && !!pauseInfo.countdownStart, installing: !!IrisBridge.installing, off: document.getElementById('rvRouteConfirm').disabled, audio: audioCtx && audioCtx.state, up: window.RVCubex && RVCubex.up })).catch(() => 'page gone'));
+  }
+  return cabin;
+}
+// A machine that draws 3D on its processor can freeze for seconds; the game then pauses itself, and a player presses Resume.
+const patient = (page) => page.evaluate(() => {
+  window.__pauses = [];
+  setInterval(() => {
+    if (state !== 'paused' || !pauseInfo || pauseInfo.countdownStart || !['freeze', 'audio'].includes(pauseInfo.reason)) return;
+    window.__pauses.push(pauseInfo.reason); requestResume();
+  }, 200);
+});
+module.exports = { boot, installProbes, startBot, stats, pct, writeResult, jump, patient };

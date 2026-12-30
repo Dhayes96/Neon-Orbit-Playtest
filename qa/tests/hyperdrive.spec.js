@@ -1,10 +1,10 @@
-// Hyperdrive (combo 150): a 30-second chase-camera flight between rocks and rings (the first-flight
+// The retired Hyperdrive route: a 30-second chase-camera flight between rocks and rings (the first-flight
 // controls card is covered by hyperdrive-v3.spec.js; these flights are seeded as already seen).
 // Nov 13 regression: with Project Zero's craft switch, Hyperdrive's own local drawCraft called
 // itself until the stack overflowed. Every frame of the flight threw, left thousands of canvas
 // save()s unrestored, and the play field stayed black for the rest of the run.
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot } = require('./flight-probes');
 
 const fxErrors = (errors) => errors.filter((e) => /\[fx\]|Maximum call stack|RangeError/.test(e));
 // how much of the play field is lit (0..1), sampled on a coarse grid of the canvas
@@ -27,7 +27,7 @@ async function fly(page, save) {
       const t = clockNow() - startTime;
       if (!Hyper.active) { for (const n of notes) if (!n.hit && !n.missed && Math.abs(t - (n.hitTime + audioOffset())) < 0.03) { handleTap(null, true); break; } }
     }, 8);
-    combo = 149; comboTier = 3; perfectRun = 50;               // the next hit reaches combo 150
+    Hyper.request();
   });
   await page.waitForFunction(() => Hyper.active, null, { timeout: 15000 });
   return errors;

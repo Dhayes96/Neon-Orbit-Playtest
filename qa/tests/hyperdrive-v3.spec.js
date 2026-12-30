@@ -2,7 +2,7 @@
 // mouse unchanged), 30 seconds instead of 60, a first-flight controls card that freezes time until
 // Continue (once; Reset Tutorial brings it back), and the new space-time tunnel and black hole.
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot } = require('./flight-probes');
 
 const fxErrors = (errors) => errors.filter((e) => /\[fx\]|Maximum call stack|RangeError|TypeError|ReferenceError/.test(e));
 const lit = (page) => page.evaluate(() => {

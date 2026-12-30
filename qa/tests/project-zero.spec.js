@@ -28,7 +28,7 @@ const caseState = (page) => page.evaluate(() => ({
 test('before LVL 100 and stage 100: no case, no media', async ({ page }) => {
   const { errors, media } = await bootZ(page, { level: 99, bestStage: 99 });
   expect(await caseState(page)).toEqual({ visible: false, armed: false });
-  expect(await page.evaluate(() => document.getElementById('craftBlock').classList.contains('hidden'))).toBe(true);
+  expect(await page.evaluate(() => { refreshSettings(); return [...document.querySelectorAll('#craftGrid button')].map((b) => b.dataset.ufo); }), 'no word of Zero Form among the UFOs').toEqual(['saucer', 'original', 'midnight', 'relic', 'tempest']);
   expect(media, 'the secret files are not downloaded').toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -45,10 +45,10 @@ for (const [name, save, lights] of [
     const r = await page.evaluate(() => ({
       overlays: document.querySelectorAll('#zeroFiles:not(.hidden)').length, phase: ZeroFiles.phase, granted: ZeroFiles.granted,
       lvl: document.getElementById('zfLightLvl').className, stage: document.getElementById('zfLightStage').className,
-      status: document.getElementById('zfStatus').textContent, opened: save.zero.opened, craftBlock: document.getElementById('craftBlock').classList.contains('hidden')
+      status: document.getElementById('zfStatus').textContent, opened: save.zero.opened, zeroForm: (refreshSettings(), !!document.querySelector('#craftGrid [data-ufo=zero]'))
     }));
     expect(r).toEqual({ overlays: 1, phase: 'case', granted: false, lvl: 'zf-light ' + lights[0], stage: 'zf-light ' + lights[1],
-      status: 'ACCESS DENIED · 1 OF 2 CLEARANCES', opened: false, craftBlock: true });
+      status: 'ACCESS DENIED · 1 OF 2 CLEARANCES', opened: false, zeroForm: false });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => ({ open: ZeroFiles.open, state }))).toEqual({ open: false, state: 'menu' });
@@ -65,7 +65,7 @@ test('both clearances: the files open, the media loads only now, Skip lands on t
   await page.click('#zeroCase');
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => ({ granted: ZeroFiles.granted, opened: save.zero.opened, saved: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).zero.opened }))).toEqual({ granted: true, opened: true, saved: true });
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(2600); await expect.poll(() => page.evaluate(() => ZeroFiles.phase === 'doc' && document.getElementById('zfT1').textContent), { timeout: 15000 }).toBe('PROJECT ZERO');
   const doc = await page.evaluate(() => ({ phase: ZeroFiles.phase, t1: document.getElementById('zfT1').textContent, t3: document.getElementById('zfT3').textContent }));
   expect(doc.phase).toBe('doc');
   expect(doc.t1).toBe('PROJECT ZERO');
@@ -87,13 +87,13 @@ test('both clearances: the files open, the media loads only now, Skip lands on t
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => ({ open: ZeroFiles.open, media: ZeroFiles.media, state, armed: document.getElementById('zeroCase').classList.contains('armed') })))
     .toEqual({ open: false, media: { video: null, audio: null, failed: false, playing: false }, state: 'menu', armed: false });
-  // after a reload: still equipped, the Craft picker is there, and the saucer can come back
+  // after a reload: still equipped, it is among the UFOs, and the saucer can come back
   // (the harness seeds its save on every load, so carry the real one across the reload)
   await page.evaluate(() => sessionStorage.setItem('__pzKeep', localStorage.getItem('rhythmVoidSave.v1')));
   await page.addInitScript(() => { const k = sessionStorage.getItem('__pzKeep'); if (k) localStorage.setItem('rhythmVoidSave.v1', k); });
   await page.reload(); await page.waitForTimeout(500);
-  const after = await page.evaluate(() => { showScreen('settings'); return { craft: save.craft, zero: craftIsZero(), block: document.getElementById('craftBlock').classList.contains('hidden'), n: document.querySelectorAll('#craftGrid button').length }; });
-  expect(after).toEqual({ craft: 'zero', zero: true, block: false, n: 2 });
+  const after = await page.evaluate(() => { showScreen('settings'); return { craft: save.craft, zero: craftIsZero(), worn: document.querySelector('#craftGrid .equipped').dataset.ufo, n: document.querySelectorAll('#craftGrid button').length }; });
+  expect(after).toEqual({ craft: 'zero', zero: true, worn: 'zero', n: 6 });
   await page.click('#craftGrid button:first-child');
   expect(await page.evaluate(() => ({ craft: save.craft, zero: craftIsZero() }))).toEqual({ craft: 'saucer', zero: false });
   expect(errors.filter((e) => !/project-zero/.test(e)), 'no page errors (a missing media file is reported, not thrown)').toEqual([]);
@@ -193,9 +193,19 @@ for (const [W, H] of [[844, 390], [667, 375], [390, 844], [1024, 768]]) {
     await page.waitForTimeout(1300);
     expect(await inView(['zfCase', 'zfClose']), 'the case').toEqual([]);
     await page.waitForFunction(() => ZeroFiles.phase === 'doc', null, { timeout: 8000 });
-    await page.waitForTimeout(2300);
-    expect(await inView(['zfDoc', 'zfSkip']), 'the dossier').toEqual([]);
-    expect(await page.evaluate(() => { const p = document.querySelector('.zf-paper').getBoundingClientRect(), t = document.querySelector('.zf-top').getBoundingClientRect(); return p.top >= t.bottom - 1 || p.right <= t.left + 1; }), 'the dossier clears the top buttons').toBe(true);
+    // measured in the page: the dossier turns to the evidence by itself, and a busy test machine could look too late
+    const doc = await page.evaluate(async () => {
+      let last = null;
+      for (let i = 0; i < 80 && ZeroFiles.phase === 'doc'; i++) {
+        const r = document.getElementById('zfDoc').getBoundingClientRect(), k = document.getElementById('zfSkip').getBoundingClientRect(), p = document.querySelector('.zf-paper').getBoundingClientRect(), t = document.querySelector('.zf-top').getBoundingClientRect();
+        const ok = (q) => q.width > 0 && q.left >= -1 && q.top >= -1 && q.right <= innerWidth + 1 && q.bottom <= innerHeight + 1;
+        if (r.width) last = { doc: ok(r), skip: ok(k), clear: p.top >= t.bottom - 1 || p.right <= t.left + 1 };
+        if (i > 22 && last) break;
+        await new Promise((go) => setTimeout(go, 100));
+      }
+      return last;
+    });
+    expect(doc, 'the dossier fits and clears the top buttons').toEqual({ doc: true, skip: true, clear: true });
     await page.waitForFunction(() => ZeroFiles.phase === 'evidence', null, { timeout: 8000 });
     expect(await inView(['zfFrame', 'zfClock']), 'the evidence frame').toEqual([]);
     expect(await page.evaluate(() => document.getElementById('zfFrame').getBoundingClientRect().height), 'a usable frame height').toBeGreaterThan(Math.min(260, H - 120));
@@ -379,7 +389,7 @@ test('Zero Form rebirth (Nov 13): passive alongside any Boss Core; the orb opens
   expect(errors).toEqual([]);
 });
 
-test('the saucer has no Second Life; dev preview changes nothing saved', async ({ page }) => {
+test('the saucer has no Second Life; the former preview cannot unlock or equip Zero Form', async ({ page }) => {
   const { errors } = await bootZ(page, { level: 100, bestStage: 100, craft: 'saucer' });
   await page.evaluate(() => startGame(false));
   await page.waitForFunction(() => state === 'playing');
@@ -388,14 +398,15 @@ test('the saucer has no Second Life; dev preview changes nothing saved', async (
   expect(await page.evaluate(() => state)).toBe('gameover');
   await page.evaluate(() => returnToMenu());
   await page.waitForTimeout(300);
-  // preview: both lights forced green, nothing written
+  // Obsolete preview flags cannot force the two locks or grant the form.
   await page.evaluate(() => { save.zero.opened = false; save.level = 5; save.bestStage = 5; persist(); ZeroFiles.openCase({ preview: true }); });
   await page.waitForTimeout(200);
   await page.evaluate(() => ZeroFiles.skip());
   await page.waitForTimeout(200);
-  await page.click('#zfEquip');
+  await expect(page.locator('#zfEquip')).toBeHidden();
+  await page.evaluate(() => document.getElementById('zfEquip').click());
   const r = await page.evaluate(() => ({ granted: ZeroFiles.granted, opened: save.zero.opened, craft: save.craft, session: craftIsZero(), saved: JSON.parse(localStorage.getItem('rhythmVoidSave.v1')).craft }));
-  expect(r).toEqual({ granted: true, opened: false, craft: 'saucer', session: true, saved: 'saucer' });
+  expect(r).toEqual({ granted: false, opened: false, craft: 'saucer', session: false, saved: 'saucer' });
   expect(errors.filter((e) => !/project-zero/.test(e))).toEqual([]);
 });
 

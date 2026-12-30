@@ -1,3 +1,4 @@
+// Daily uses the seven original canvas encounters; Arcade 3D is covered by rift-release.
 // FREE FLIGHT: Hyperdrive is now an encounter you pilot (Dennel's brief, Nov 14: "Replace the tunnel
 // with distinct, beautiful space-flight encounters... Allow movement in any direction within a roomy
 // encounter area"). First environment: the ASTEROID FIELD.
@@ -9,12 +10,12 @@
 //   fairness: a safe point (Flight._safe) no large rock may close: a pilot who rides it is never hit
 //   quality: the same rocks, sizes and timing at every setting (only the art differs)
 const { test, expect } = require('@playwright/test');
-const { boot } = require('./harness');
+const { boot } = require('./flight-probes');
 
 const real = (errors) => errors.filter((e) => !/Failed to load resource/.test(e));
 async function fly(page, save = {}, opts = {}) {
   const errors = await boot(page, { save: Object.assign({ level: 60, flightDone: true }, save) });
-  await page.evaluate(() => startGame(false));
+  await page.evaluate(() => startGame(true));
   await page.waitForFunction(() => state === 'playing');
   await page.waitForTimeout(600);
   await page.evaluate((opts) => {
@@ -27,7 +28,7 @@ async function fly(page, save = {}, opts = {}) {
   return errors;
 }
 
-test('Hyperdrive opens the ASTEROID FIELD: 30 s, free of the ring game, and back to it with the combo intact', async ({ page }) => {
+test('Daily Hyperdrive opens the ASTEROID FIELD: 30 s, free of the ring game, and back to it with the combo intact', async ({ page }) => {
   test.setTimeout(90000);
   const errors = await fly(page, {}, { line: true });
   const s0 = await page.evaluate(() => ({ flight: Hyper.flight, scene: Hyper.scene(clockNow() - startTime), title: Flight.title, notes: notes.length, body: document.body.classList.contains('hyper-on') }));
@@ -74,7 +75,7 @@ for (const [env, P] of Object.entries(PLACES)) {
   test(`the safe point in the ${env}: every hazard of a whole flight stays off it (bars, sweeps, pulses and their shots included)`, async ({ page }) => {
     test.setTimeout(90000);
     const errors = await boot(page, { save: { level: 60, flightDone: true } });
-    await page.evaluate((env) => { Flight._env(env); startGame(false); }, env);
+    await page.evaluate((env) => { Flight._env(env); startGame(true); }, env);
     await page.waitForFunction(() => state === 'playing');
     await page.waitForTimeout(500);
     await page.evaluate(() => {
@@ -234,7 +235,7 @@ for (const env of Object.keys(PLACES)) {
     const runs = [];
     for (const [sq, low] of [['ultra', false], ['high', false], ['lite', false], ['high', true]]) {
       const errors = await boot(page, { save: { level: 60, flightDone: true, settings: { spaceQuality: sq, lowGraphics: low } } });
-      await page.evaluate((env) => { Flight._env(env); startGame(false); }, env);
+      await page.evaluate((env) => { Flight._env(env); startGame(true); }, env);
       await page.waitForFunction(() => state === 'playing');
       const r = await page.evaluate(async () => {
         startTime = clockNow() - 100.5;
@@ -307,7 +308,10 @@ test('the ones that fight back: one holds ahead, gathers a shot for a beat and f
   await page.evaluate(() => Flight._quiet(true));
   const r = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => clockNow() - startTime, out = {};
-    const s0 = Flight._s(), side = Flight._safe(now() + 2)[0] > 0 ? -1 : 1, X = side * s0.G.X * 0.8;   // (away from the safe point: a shot is never aimed onto it)
+    const s0 = Flight._s(), W = s0.G.X * 0.8, t0 = now();
+    // (away from the safe point, wherever it goes while the shot is gathered and in the air: a shot is never aimed onto it)
+    const room = (x) => { let m = 9; for (let u = 1; u < 5.5; u += 0.1) m = Math.min(m, Math.abs(Flight._safe(t0 + u)[0] - x)); return m; };
+    const side = room(-W) > room(W) ? -1 : 1, X = side * W;
     Flight._set({ gx: X, gy: 0, snap: true });
     const f = Flight._foe('raider', { hp: 999 });
     const shot = () => Flight._s().rocks.find((o) => o.from && !o.__seen);

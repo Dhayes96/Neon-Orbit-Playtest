@@ -3,7 +3,8 @@
 //  - The top-centre combo panel is the mode indicator: its label reads the mode ("FEVER ×1.5",
 //    "SUPERNOVA ×2", "SINGULARITY ×3") above the combo count, and it keeps a subtle glow in the
 //    mode's colour.
-//  - Going UP a mode plays a ~1 s celebration on the panel (pulse, ring, energy sweep) that stays
+//  - Going UP a mode celebrates on the panel: Fever and Singularity pulse; Supernova lights
+//    the flame crown without moving the combo panel. Both effects stay
 //    inside the HUD: it never reaches the saucer, the boss, the boss name/bar or the stage chip.
 //  - It plays only when the mode goes up: not on combo increments, not when Singularity drops to
 //    Supernova, not when Fever ends. Winning Singularity back does celebrate.
@@ -51,30 +52,36 @@ for (const [name, w, h, dpr, touch] of SIZES) {
       await page.evaluate(() => { window.breakCombo = function () {}; setInterval(() => { energy = 100; }, 100); perfectRun = 300; });
       if (boss) {
         // (this test stands still to look at the HUD; a boss hit would take a score mode, which boss-dodge.spec.js covers)
-        await page.evaluate(() => { window.dodgeHit = function () {}; hitsTotal = stageHitsNeeded(20, diff); stageUp(20); });
+        await page.evaluate(() => { window.dodgeHit = function () {}; qaGate(20); });
         await page.waitForFunction(() => state === 'bossBattle', null, { timeout: 20000 });
       }
       await page.waitForTimeout(600);
       expect(await page.evaluate(() => document.getElementById('feverBanner')), 'no floating Fever banner').toBeNull();
       const res = { levels: {} };
       for (const lv of [1, 2, 3]) {
-        await page.evaluate((lv) => setFeverLevel(lv), lv);
-        const start = await page.evaluate(() => ({ cls: comboPanel.className, label: comboLabel.textContent }));
-        const bad = new Set(), scales = [];
-        const t0 = Date.now();
-        while (Date.now() - t0 < 1200) {
-          const s = await page.evaluate(() => {
+        // Sampled in the page, once a drawn frame: the pulse peaks 154 ms in, and a poll from out here can step over it.
+        await page.evaluate((lv) => { setFeverLevel(lv); window.__seen = new Promise((done) => {
+          const bad = new Set(), scales = [], t0 = performance.now();
+          (function look() {
             const r = comboPanel.getBoundingClientRect(), k = r.width / comboPanel.offsetWidth;
             const cx = (r.left + r.right) / 2, rw = comboPanel.offsetWidth, rh = comboPanel.offsetHeight;
             // the ring at its widest (2 px out on the sides and top, scale(1.12, 1.06) from the bottom
             // edge), on top of the panel's pulse as drawn right now (also from the bottom edge)
             const hw = (rw / 2 + 2) * 1.12 * k, hh = (rh + 2) * 1.06 * k;
-            const z = { l: cx - hw, r: cx + hw, t: r.bottom - hh, b: r.bottom };
-            return { k, bad: clearOf(z), up: comboPanel.classList.contains('mode-up') };
-          });
-          scales.push(s.k); s.bad.forEach((b) => bad.add(b));
-          await page.waitForTimeout(40);
-        }
+            clearOf({ l: cx - hw, r: cx + hw, t: r.bottom - hh, b: r.bottom }).forEach((b) => bad.add(b)); scales.push(k);
+            if (performance.now() - t0 < 1200) requestAnimationFrame(look); else done({ bad: [...bad], scales });
+          })();
+        }); }, lv);
+        const start = await page.evaluate(() => {
+          const crown = comboPanel.querySelector('.nova-crown');
+          const plume = crown?.querySelector('.nf-plume');
+          return { cls: comboPanel.className, label: comboLabel.textContent,
+            fireVisible: !!crown && getComputedStyle(crown).display !== 'none',
+            fireAnimating: !!plume && /nfPlume/.test(getComputedStyle(plume).animationName),
+          };
+        });
+        const seen = await page.evaluate(() => window.__seen);
+        const bad = new Set(seen.bad), scales = seen.scales;
         await page.waitForTimeout(150);
         const settled = await page.evaluate(() => {
           const cs = getComputedStyle(comboPanel), lab = getComputedStyle(comboLabel);
@@ -94,8 +101,16 @@ for (const [name, w, h, dpr, touch] of SIZES) {
         const L = res.levels[lv];
         expect(L.start.cls, `L${lv}: the panel takes the mode and celebrates`).toBe(`panel center mode-${lv} mode-up`);
         expect(L.start.label).toBe(LABELS[lv]);
-        expect(L.scales[1], `L${lv}: it pulses`).toBeGreaterThan(1.03);
-        expect(L.scales[1], `L${lv}: a small pulse`).toBeLessThan(1.12);
+        if (lv === 2) {
+          expect(L.start.fireVisible, 'Supernova lights the combo panel').toBe(true);
+          expect(L.start.fireAnimating, 'Supernova flame animates').toBe(true);
+          expect(L.scales[0], 'Supernova keeps the hit area still').toBeCloseTo(1, 2);
+          expect(L.scales[1], 'Supernova keeps the combo panel still').toBeCloseTo(1, 2);
+        } else {
+          expect(L.start.fireVisible, 'no flame outside Supernova').toBe(false);
+          expect(L.scales[1], `L${lv}: it pulses`).toBeGreaterThan(1.03);
+          expect(L.scales[1], `L${lv}: a small pulse`).toBeLessThan(1.12);
+        }
         expect(L.bad, `L${lv}: the celebration stays inside the HUD`).toEqual([]);
         expect(L.settled.up, `L${lv}: done after about a second`).toBe(false);
         expect(L.settled.cls).toBe(`panel center mode-${lv}`);
@@ -140,7 +155,7 @@ test('the celebration plays only when the mode goes up', async ({ page }) => {
   await page.waitForTimeout(100);
   const c3 = await page.evaluate(() => ({ ups: __ups, level: feverLevel, label: comboLabel.textContent }));
   await page.waitForTimeout(1300);
-  await page.evaluate(() => setFever(false));
+  await page.evaluate(() => { combo = 7; setFever(false); });
   await page.waitForTimeout(100);
   const c4 = await page.evaluate(() => ({ ups: __ups, cls: comboPanel.className, label: comboLabel.textContent }));
   writeResult('combo-mode-only-on-change', { c0, c1, c2, c3, c4 });
@@ -153,7 +168,7 @@ test('the celebration plays only when the mode goes up', async ({ page }) => {
   expect(c2.cls).toBe('panel center mode-2');
   expect(c2.label).toBe('Supernova ×2');
   expect(c3, 'winning Singularity back celebrates').toEqual({ ups: 3, level: 3, label: 'Singularity ×3' });
-  expect(c4, 'Fever ending is quiet and resets the panel').toEqual({ ups: 3, cls: 'panel center', label: 'Combo' });
+  expect(c4, 'Fever ending is quiet and shows the remaining hits').toEqual({ ups: 3, cls: 'panel center fever-pending', label: 'Fever in 18' });
 });
 
 test('presentation only: thresholds, multipliers and the milestone flow are unchanged', async ({ page }) => {
@@ -166,12 +181,12 @@ test('presentation only: thresholds, multipliers and the milestone flow are unch
   expect(k.fm).toBe(1.5);
   expect(k.ms).toEqual([[25, 1, 250], [50, 0, 750], [100, 2, 2500], [150, 0, 4000], [175, 0, 5000], [250, 3, 10000]]);
   const steps = await page.evaluate(() => {
-    window.breakCombo = function () {}; Hyper.request = function () {};
+    window.breakCombo = function () {};
     const out = [];
     for (const c of [24, 25, 99, 100, 249, 250]) { combo = c; perfectRun = c; checkComboMilestones(); out.push([c, fever, feverLevel, comboLabel.textContent]); }
     return out;
   });
-  expect(steps).toEqual([[24, false, 0, 'Combo'], [25, true, 1, 'Fever ×1.5'], [99, true, 1, 'Fever ×1.5'], [100, true, 2, 'Supernova ×2'],
+  expect(steps).toEqual([[24, false, 0, 'Fever in 1'], [25, true, 1, 'Fever ×1.5'], [99, true, 1, 'Fever ×1.5'], [100, true, 2, 'Supernova ×2'],
     [249, true, 2, 'Supernova ×2'], [250, true, 3, 'Singularity ×3']]);
   expect(errors).toEqual([]);
 });

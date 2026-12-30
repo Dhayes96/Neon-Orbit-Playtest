@@ -36,16 +36,19 @@ async function positionalBot(page) {
     requestAnimationFrame(tick);
   });
 }
-// Make innerWidth/innerHeight report `size` until released (iOS mid-rotation behaviour).
+// Make every size the page can read report `size` until released (iOS mid-rotation behaviour). The
+// layout reads visualViewport first since v0.5.0, so a stale rotation has to hold that back too.
 const staleSize = (page, size) => page.evaluate(({ width, height }) => {
   window.__realIW = Object.getOwnPropertyDescriptor(window, 'innerWidth');
   window.__realIH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
   Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => width });
   Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => height });
+  const vv = window.visualViewport; if (vv) { Object.defineProperty(vv, 'width', { configurable: true, get: () => width }); Object.defineProperty(vv, 'height', { configurable: true, get: () => height }); }
 }, size);
 const releaseSize = (page) => page.evaluate(() => {
   Object.defineProperty(window, 'innerWidth', window.__realIW);
   Object.defineProperty(window, 'innerHeight', window.__realIH);
+  const vv = window.visualViewport; if (vv) { delete vv.width; delete vv.height; }
 });
 
 for (const variant of ['clean', 'stale']) {

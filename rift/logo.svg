@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 225" fill-rule="evenodd" stroke-linejoin="round">
+  <defs>
+    <path id="R" d="M0 90V0H51L63 12V43L49 55L65 90H41L28 59H22V90ZM22 18V40H38L42 36V22L38 18Z"/>
+    <path id="I" d="M0 90V0H23V90Z"/>
+    <path id="F" d="M0 90V0H58L55 20H22V36H50L48 56H22V90Z"/>
+    <path id="T" d="M0 19V0H64L61 19H42V90H20V19Z"/>
+    <path id="B" d="M0 0H53L63 10V35L54 44L65 53V77L53 90H0ZM22 17V35H38L42 31V21L38 17ZM22 53V72H39L43 68V57L39 53Z"/>
+    <path id="E" d="M0 0H59L55 19H22V35H51L49 53H22V71H60L56 90H0Z"/>
+    <path id="A" d="M-3 90L13 0H55L68 90H45L43 73H22L19 90ZM25 55H41L35 16H32Z"/>
+    <path id="K" d="M0 0H22V38L42 0H67L42 44L66 90H41L22 53V90H0Z"/>
+    <g id="top" transform="translate(13 0) scale(1.32 1.02)">
+      <use xlink:href="#R"/><use xlink:href="#I" x="70"/><use xlink:href="#F" x="99"/><use xlink:href="#T" x="160"/>
+    </g>
+    <g id="btm" transform="translate(0 97)"><use xlink:href="#B"/><use xlink:href="#R" x="70"/><use xlink:href="#E" x="140"/><use xlink:href="#A" x="203"/><use xlink:href="#K" x="274"/></g>
+    <g id="word"><use xlink:href="#top"/><use xlink:href="#btm"/></g>
+  </defs>
+  <g transform="translate(44,27) rotate(-3) skewX(-10)">
+   <path fill="#ff337f" d="M-30 8L34 -5L13 182L-41 198L16 180L-40 173L27 161L-35 108L-8 114L-42 91L20 77ZM255 19L345 -23L300 24L366 10L316 42L350 52L280 102Z"/>
+   <use xlink:href="#word" x="5" y="10" stroke="#090819" stroke-width="12" fill="#090819"/>
+   <use xlink:href="#word" x="3" y="7" stroke="#ff337f" stroke-width="7" fill="#ff337f"/>
+   <use xlink:href="#word" stroke="#090819" stroke-width="9" fill="#090819"/>
+   <use xlink:href="#top" fill="#fffdf0"/><use xlink:href="#btm" fill="#cdff4e"/>
+   <path fill="#090819" d="M-10 81L67 71L-9 86ZM330 22L262 33L331 19ZM-24 140L37 132L-24 144ZM357 149L264 161L363 153Z"/>
+  </g>
+</svg>
