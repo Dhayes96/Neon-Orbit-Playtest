@@ -34,7 +34,9 @@ function zipEntries(file) {
 
 async function bootCG(page, query = '') {
   const external = [];
-  page.on('request', (r) => { const u = r.url(); if (!/^(data:|blob:|about:)/.test(u) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)) external.push(u); });
+  // The CrazyGames SDK is the one outside script, CrazyGames' own; stubbed here so no test reaches it.
+  await page.route('https://sdk.crazygames.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  page.on('request', (r) => { const u = r.url(); if (!/^(data:|blob:|about:)/.test(u) && !/^https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js$/.test(u) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)) external.push(u); });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text()); });
@@ -48,6 +50,7 @@ async function bootCG(page, query = '') {
   return { external, errors };
 }
 
+const LITE = process.env.CG_LITE === '1';   // the light-only fallback copy
 test('CrazyGames build: file contents, ZIP and the live index.html are as required', async () => {
   const html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
   const banned = ['googletagmanager', 'gtag(', 'playrhythmvoid.com', 'mailto:'].filter((b) => html.includes(b));
@@ -59,13 +62,63 @@ test('CrazyGames build: file contents, ZIP and the live index.html are as requir
     'rift/index.html','rift/game.js','rift/graveyard3d.mjs',
     'hyperdrive/cubex.mjs','assets/drive-effects.js','assets/space/triarch.webp','titans/bridge.js','titans/duel.js','titans/dark.js','titans/kagero.mjs','titans/katana.mjs','titans/drape.mjs','titans/mask.mjs','titans/relic.mjs','worlds/kagero.bin','worlds/kagero-lite.bin','worlds/metronox.bin','worlds/nullstar.bin','worlds/mothership.bin','titans/blade.mjs','titans/stage.mjs','titans/triarch.mjs',
     'assets/graphics.js','hyperdrive/terra.mjs','worlds/home.bin','worlds/home-lite.bin','worlds/rivals.bin','worlds/scan-rock-a.jpg','worlds/scan-rock-n.jpg','hyperdrive/stagehand.mjs','titans/recipes.mjs'];
+  // Light-only fallback: a full-detail world that has a lite twin stays out of the package.
+  if (LITE) for (let i = essential.length - 1; i >= 0; i--) { const m = /^worlds\/(.+)\.bin$/.exec(essential[i]); if (m && !m[1].endsWith('-lite') && fs.existsSync(path.join(GAME, 'worlds', m[1] + '-lite.bin'))) essential.splice(i, 1); }
   expect(zip[0]).toBe('index.html');
   expect(zip).toEqual(expect.arrayContaining(essential));
+  // Under CrazyGames' 50 MB limit for games without their SDK: lite worlds only, and
+  // The Signal without its film clips (it shows each chapter's still instead).
+  const fullWithLite = fs.readdirSync(path.join(GAME, 'worlds')).filter((f) => /\.bin$/.test(f) && !/-lite\.bin$/.test(f) && fs.existsSync(path.join(GAME, 'worlds', f.replace(/\.bin$/, '-lite.bin'))));
+  expect(fullWithLite.length, 'full-detail worlds with a lite twin exist in the source').toBeGreaterThan(0);
+  if (LITE) {
+    expect(zip.filter((f) => fullWithLite.includes(f.replace(/^worlds\//, '')) && f.startsWith('worlds/')), 'no full-detail world that has a lite twin').toEqual([]);
+    expect(zip.filter((f) => /^assets\/signal\/[^/]+\.mp4$/.test(f)), "no Signal film clips").toEqual([]);
+  } else {
+    expect(zip, 'every full-detail world ships').toEqual(expect.arrayContaining(fullWithLite.map((f) => 'worlds/' + f)));
+    const clips = fs.readdirSync(path.join(GAME, 'assets', 'signal')).filter((f) => /\.mp4$/.test(f)).map((f) => 'assets/signal/' + f);
+    expect(clips.length, "The Signal's film clips exist in the source").toBeGreaterThan(0);
+    expect(zip, "The Signal's film clips ship").toEqual(expect.arrayContaining(clips));
+  }
+  expect(zip).toEqual(expect.arrayContaining(['assets/signal/signal.mjs']));
+  const total = zip.reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0);
+  // With the SDK: 250 MB in all; the download before the first gameplayStart (50 MB at most) is
+  // measured by crazygames-initial-download.spec.js.
+  expect(total, 'package size in bytes (CrazyGames: 250 MB with the SDK)').toBeLessThanOrEqual(250 * 1000 * 1000);
+  const cg = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+  expect(cg, 'CrazyGames SDK script').toContain('<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>');
+  expect(cg, 'gameplayStart wired').toContain("call('gameplayStart')");
+  expect(zip.length, 'file count (CrazyGames: 1,500 at most)').toBeLessThanOrEqual(1500);
+  // Two shipped files carry the lite-worlds switch; everything else is byte for byte the source.
+  const edited = !LITE ? {} : {
+    'hyperdrive/orbits.mjs': ['export const dials={lite:false,parts:1};', 'export const dials={lite:true,parts:1};'],
+    'assets/graphics.js': ["Object.assign(d,PRESETS.low);\n    return d;", "Object.assign(d,PRESETS.low);\n    d.world='light';"],
+  };
   for(const file of zip.slice(1)){
     expect(file).toMatch(/^(?:assets\/|hyperdrive\/|rift\/|titans\/|worlds\/)/);
     expect(file).not.toMatch(/(?:^|\/)(?:boss-concepts|preview|qa-phone|qa-pad|qa-audio|dev\.html|flight-check|soundtrack)(?:[./-]|$)/i);
+    if (/\.html$/.test(file) && !edited[file]) {
+      // sub-pages only get the 11 px text floor: same text once every font size is set to the floor
+      const norm = (t) => t.replace(/(font-size\s*:\s*|font\s*:\s*(?:[\w-]+\s+){0,3}|clamp\(\s*)(\d+(?:\.\d+)?)px/g, (m, a, v) => a + (+v < 11 ? 11 : v) + 'px');
+      expect(norm(fs.readFileSync(path.join(OUT, file), 'utf8')), file).toBe(norm(fs.readFileSync(path.join(GAME, file), 'utf8')));
+      continue;
+    }
+    if (edited[file]) {
+      const [was, now] = edited[file];
+      expect(fs.readFileSync(path.join(GAME, file), 'utf8'), file + ' source').toContain(was);
+      expect(fs.readFileSync(path.join(OUT, file), 'utf8'), file + ' in the build').toContain(now);
+      continue;
+    }
     expect(fs.readFileSync(path.join(OUT,file))).toEqual(fs.readFileSync(path.join(GAME,file)));
   }
+  if (LITE) expect(html, 'World detail offers Light only').not.toContain('data-v="full"');
+  else expect(html, 'World detail offers Full').toContain('data-v="full"');
+  // Text at least 11 px in every stylesheet, and body user-select with every prefix (CrazyGames gameplay + technical rules).
+  for (const file of zip.filter((f) => /\.html$/.test(f))) {
+    const t = fs.readFileSync(path.join(OUT, file), 'utf8');
+    const small = [...t.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((m) => [...m[1].matchAll(/(?:font-size\s*:\s*|font\s*:\s*(?:[\w-]+\s+){0,3}|clamp\(\s*)(\d+(?:\.\d+)?)px/g)]).filter((f) => +f[1] < 11).map((f) => f[0]);
+    expect(small, file + ': CSS text under 11 px').toEqual([]);
+  }
+  for (const p of ['-webkit-user-select: none', '-moz-user-select: none', '-ms-user-select: none']) expect(html, 'body ' + p).toContain(p);
   expect(build.liveAfter, 'live index.html unchanged by the build').toBe(build.liveBefore);
   expect(html).toContain('id="renameBtn" hidden');
   expect(html).not.toContain('id="feedbackLink"');
